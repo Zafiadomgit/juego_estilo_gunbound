@@ -301,8 +301,8 @@ desde el hito 1, pero solo se prueba y se balancea después del lanzamiento.
 
 ## Decisiones pendientes (para hablar)
 
-1. **Nombre:** ¿mantenemos "Fendaria Clash" tras buscar la marca o vamos a una de las
-   alternativas?
+1. ~~**Nombre:** ¿mantenemos "Fendaria Clash" o vamos a una alternativa?~~ **Provisional:**
+   *Fendaria: Skyfire* (falta la búsqueda en registros de marcas).
 2. **Estilo visual:** ¿generamos ya las 3 propuestas (pintado a mano, vectorial,
    *pixel art* HD)?
 3. **Orden de turnos:** ¿alternos simples en el MVP o el sistema de "peso del turno"

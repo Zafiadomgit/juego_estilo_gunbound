@@ -1,4 +1,4 @@
-# Fendaria (nombre provisional)
+# Fendaria: Skyfire (nombre provisional)
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
@@ -6,6 +6,7 @@ Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supab
 - Hito 0, marca y propuestas de estilo: [`docs/hito0.md`](docs/hito0.md)
 - Guía de estilo visual: [`docs/guia-estilo.md`](docs/guia-estilo.md)
 - Conceptos de Brasa y maqueta del HUD: [`docs/arte/conceptos-brasa-hud.md`](docs/arte/conceptos-brasa-hud.md)
+- Herramientas de arte con licencia comercial: [`docs/herramientas-arte.md`](docs/herramientas-arte.md)
 - Reciclaje de assets de Fendaria: [`docs/reciclaje-fendaria.md`](docs/reciclaje-fendaria.md)
 
 Todo el arte y el audio son propios, generados o con licencia libre; la fuente de cada
