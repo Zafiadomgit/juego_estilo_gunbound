@@ -36,7 +36,8 @@ falta probarlo en un móvil real.
   repetición determinista y un **vector de referencia** para la futura versión en
   TypeScript del servidor.
 - **CI en GitHub Actions**: en cada *push* pasa las pruebas y genera el **APK** de
-  depuración.
+  depuración. Ahora está parada por un bloqueo de facturación de la cuenta de GitHub; ver
+  abajo.
 
 ## Capturas
 
@@ -50,17 +51,20 @@ Sacadas con `game/tests/captura.gd`:
 
 ### Opción A: APK ya generado (lo más fácil)
 
-1. En GitHub, abre el repo → pestaña **Actions** → la última ejecución verde de
-   **"Pruebas y APK"** de la rama `claude/bold-lovelace-p7a03l`.
-2. Abajo, en **Artifacts**, descarga `fendaria-skyfire-apk-debug` (es un .zip con el APK
-   dentro). Hace falta haber iniciado sesión en GitHub.
-3. **En tu celular Android:**
+1. **Consigue el APK** `fendaria-skyfire-debug.apk` (86 MB). Ahora mismo se entrega
+   directamente en la sesión de Claude.
+   - La CI de GitHub (pestaña **Actions** → **"Pruebas y APK"** → **Artifacts**) lo
+     genera sola, pero el 2026-12-18 GitHub no arrancó el job: *"your account is locked
+     due to a billing issue"*.
+   - Se arregla en GitHub → **Settings → Billing and plans** (en un repo privado, las
+     Actions consumen minutos del plan).
+2. **En tu celular Android:**
    1. Pasa el `.apk` al teléfono (por cable, Drive o correo).
    2. Ábrelo. Android te pedirá permitir **"Instalar apps desconocidas"** para la app con
       la que lo abriste (Archivos, Chrome…). Acéptalo e instala.
    3. Es un APK de depuración: Play Protect puede avisar de que la app es desconocida.
       Es normal; elige "Instalar de todas formas".
-4. **En el emulador (Android Studio):**
+3. **En el emulador (Android Studio):**
    1. Arranca el emulador.
    2. **Arrastra el `.apk` encima de la ventana del emulador** y se instala solo.
    3. También se puede instalar desde una terminal: `adb install fendaria-skyfire-debug.apk`.
