@@ -52,8 +52,9 @@ OFL). El logo del juego nuevo llevará su propio subtítulo (ver la revisión de
 **Son solo provisionales** para los hitos 1 y 2:
 - Son **pixel art**, y el estilo elegido es **vectorial** (B). Mezclarlos rompería la
   coherencia visual.
-- Están generados con **SpriteCook/Leonardo**, y su uso comercial depende del plan que
-  tenías al generarlos (ver más abajo).
+- Se generaron con **planes de pago** de SpriteCook/Leonardo (confirmado el
+  2026-12-18), así que la licencia permite el uso comercial. El único motivo para
+  rehacerlos es el estilo.
 
 Los iconos finales se rehacen en vectorial; ya hay versiones SVG en la
 [maqueta del HUD](arte/hud-maqueta/hud.html).
@@ -70,10 +71,7 @@ Los iconos finales se rehacen en vectorial; ya hay versiones SVG en la
 
 ## Pendiente de confirmar por ti
 
-1. **¿Qué planes de SpriteCook y Leonardo usaste** al generar el arte de Fendaria? En los
-   planes gratuitos de Leonardo, por ejemplo, las imágenes son públicas y los derechos
-   son limitados. Así sabremos si los iconos provisionales pueden quedarse en la versión
-   publicada.
+1. ~~¿Qué planes de SpriteCook y Leonardo usaste?~~ **Resuelto:** planes de pago.
 2. **Aviso sobre Fendaria:** los nombres de clases y monstruos de otro juego y el prompt
    con el nombre de otro juego son un riesgo para la propia Fendaria si está publicada
    o va a publicarse en Play. Conviene renombrarlos y regenerar esos sprites sin
