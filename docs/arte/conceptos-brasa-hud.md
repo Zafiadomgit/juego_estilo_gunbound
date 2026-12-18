@@ -33,6 +33,10 @@ imágenes de Canva está bloqueado en este entorno. El original a tamaño comple
 tu cuenta: [abrir en Canva](https://www.canva.com/M/MAHeGNxBPVk). Muestra 5 poses
 (frente, perfil, 3/4, disparo y golpe) y la paleta.
 
+> **Decisión (2026-12-18):** la silueta oficial de Brasa es la del **golem de lava de la
+> escena B** (encorvado, de bloques sueltos, con mucha lava y el cañón a la espalda). La
+> hoja de Canva se descarta como referencia de silueta.
+
 **Lo que hay que corregir en la siguiente iteración:**
 - La **silueta no coincide** con la escena B. En la hoja es un humanoide erguido, más
   parecido a un robot con armadura y con menos grietas de lava. En la escena B es un
