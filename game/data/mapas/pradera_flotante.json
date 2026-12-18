@@ -6,24 +6,56 @@
   "alto": 1200,
   "islas": [
     {
-      "x0": 140, "x1": 1130,
-      "altura_base": 600, "grosor": 300,
-      "amplitud_superficie": 70, "paso_superficie": 220,
-      "amplitud_panza": 60, "caida_bordes": 90
+      "x0": 140,
+      "x1": 1130,
+      "altura_base": 600,
+      "grosor": 300,
+      "amplitud_superficie": 70,
+      "paso_superficie": 220,
+      "amplitud_panza": 60,
+      "caida_bordes": 90
     },
     {
-      "x0": 1060, "x1": 1340,
-      "altura_base": 470, "grosor": 110,
-      "amplitud_superficie": 25, "paso_superficie": 120,
-      "amplitud_panza": 25, "caida_bordes": 40
+      "x0": 1060,
+      "x1": 1340,
+      "altura_base": 470,
+      "grosor": 110,
+      "amplitud_superficie": 25,
+      "paso_superficie": 120,
+      "amplitud_panza": 25,
+      "caida_bordes": 40
     },
     {
-      "x0": 1270, "x1": 2260,
-      "altura_base": 620, "grosor": 300,
-      "amplitud_superficie": 70, "paso_superficie": 220,
-      "amplitud_panza": 60, "caida_bordes": 90
+      "x0": 1270,
+      "x1": 2260,
+      "altura_base": 620,
+      "grosor": 300,
+      "amplitud_superficie": 70,
+      "paso_superficie": 220,
+      "amplitud_panza": 60,
+      "caida_bordes": 90
     }
   ],
-  "aparicion_x": [460, 1940],
-  "aparicion_variacion": 120
+  "aparicion_x": [
+    460,
+    1940
+  ],
+  "aparicion_variacion": 120,
+  "nombre_en": "Floating meadow",
+  "musica": "res://assets/audio/music/village.ogg",
+  "ambiente": "polen",
+  "paleta": {
+    "musgo": "#7FB04A",
+    "musgo_claro": "#A8CE68",
+    "roca": "#675951",
+    "roca_clara": "#857468",
+    "sombra": "#383C3A",
+    "veta": "#FF7A1A",
+    "veta_fuerza": 60,
+    "cielo_arriba": "#5EA3B9",
+    "cielo_abajo": "#C3D4CF",
+    "sol": "#F3E4CB",
+    "islas_lejanas": "#8FBFCB",
+    "nube": "#E2E2DA"
+  }
 }

@@ -15,6 +15,11 @@ const POTENCIA_POR_TICK := 1
 
 var partida: Partida
 var semilla: int = 0
+## Configuración de la partida: {"mapa": id, "personajes": [id, id], "ia": nivel o -1}.
+## Con "ia" >= 0, el jugador 2 lo controla la máquina.
+var config: Dictionary = {}
+var _ia: IA = null
+var _pausado: bool = false
 ## Entradas no vacías de la partida: [tick, entrada]. Con la semilla basta para
 ## reproducirla (y en el hito 3, para validarla en el servidor).
 var registro: Array = []
@@ -40,16 +45,56 @@ var _contador_angulo: int = 0
 var _pasos_sonido: int = 0
 var _ultima_explosion: Vector2 = Vector2.ZERO
 var _teclas_previas: Dictionary = {}
+var _item_pendiente: String = ""
 
 
-func iniciar(p_semilla: int, fuente: Font, negrita: Font) -> void:
+## El botón "atrás" de Android abre la pausa en vez de cerrar el juego.
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_WM_GO_BACK_REQUEST and _hud and not _pausado:
+		_hud._mostrar_pausa(true)
+
+
+## Muestra el tutorial (pausa la partida mientras está abierto).
+func mostrar_tutorial() -> void:
+	_pausado = true
+	var t := Tutorial.new()
+	t.fuente = _negrita
+	_hud.add_child(t)
+	t.cerrado.connect(func() -> void:
+		_pausado = false
+		Config.tutorial_visto = true
+		Config.guardar())
+
+
+func _reiniciar_controles() -> void:
+	_dir_mover = 0
+	_dir_angulo = 0
+	_cargando = false
+	_soltar_disparo = false
+	_especial = false
+	_item_pendiente = ""
+
+
+## Le toca a la IA (el HUD se bloquea y las entradas las pone ella).
+func _turno_ia() -> bool:
+	return _ia != null and partida.activo == _ia.id_jugador
+
+
+func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) -> void:
 	semilla = p_semilla
+	config = p_config
 	_fuente = fuente
 	_negrita = negrita
-	partida = Datos.partida_hito1(semilla)
+	partida = Datos.partida(semilla, str(config["mapa"]), config["personajes"])
+	var nivel_ia: int = int(config.get("ia", -1))
+	_ia = IA.new(nivel_ia, 1, semilla) if nivel_ia >= 0 else null
 	registro.clear()
+	_pausado = false
+	_reiniciar_controles()
 	_construir_escena()
-	_sonido.musica("res://assets/audio/music/village.ogg")
+	_sonido.musica(str(partida.mapa.get("musica", "res://assets/audio/music/village.ogg")))
+	if not Config.tutorial_visto:
+		mostrar_tutorial.call_deferred()
 	# Eventos del primer turno (los generó Partida.nueva).
 	_manejar_eventos([{"tipo": "turno", "jugador": partida.activo, "turno": 1, "viento": partida.viento}])
 
@@ -62,9 +107,10 @@ func _construir_escena() -> void:
 	capa_fondo.layer = -10
 	add_child(capa_fondo)
 	_fondo = Fondo.new()
+	_fondo.configurar(partida.mapa)
 	capa_fondo.add_child(_fondo)
 	_terreno_render = TerrenoRender.new()
-	_terreno_render.configurar(partida.terreno)
+	_terreno_render.configurar(partida.terreno, partida.mapa.get("paleta", {}))
 	add_child(_terreno_render)
 	for j in partida.jugadores:
 		var r := PersonajeRender.new()
@@ -85,7 +131,13 @@ func _construir_escena() -> void:
 	add_child(capa_hud)
 	_hud = Hud.new()
 	capa_hud.add_child(_hud)
+	_hud.nombres = [Textos.t("JUGADOR_N", [1]),
+			Textos.t("IA_NOMBRE") if _ia else Textos.t("JUGADOR_N", [2])]
 	_hud.configurar(partida, _fuente, _negrita)
+	_hud.item_pedido.connect(func(item: String) -> void: _item_pendiente = item)
+	_hud.pausa_cambiada.connect(func(p: bool) -> void:
+		_pausado = p
+		_reiniciar_controles())
 	_hud.mover_cambiado.connect(func(d: int) -> void: _dir_mover = d)
 	_hud.angulo_cambiado.connect(func(d: int) -> void:
 		_dir_angulo = d
@@ -95,7 +147,8 @@ func _construir_escena() -> void:
 	_hud.especial_alternado.connect(func(activo: bool) -> void:
 		_especial = activo
 		_sonido.sfx("click"))
-	_hud.revancha_pedida.connect(func() -> void: iniciar(Time.get_ticks_usec() & 0x7FFFFFFF, _fuente, _negrita))
+	_hud.revancha_pedida.connect(func() -> void:
+		iniciar(Time.get_ticks_usec() & 0x7FFFFFFF, config, _fuente, _negrita))
 	_hud.menu_pedido.connect(func() -> void: salir_al_menu.emit())
 	_sonido = Sonido.new()
 	add_child(_sonido)
@@ -114,10 +167,14 @@ func _terminar_carga() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if partida == null:
+	if partida == null or _pausado:
 		return
-	_leer_teclado()
-	var entrada := _armar_entrada()
+	var entrada: Dictionary
+	if _turno_ia():
+		entrada = _ia.entrada(partida) if partida.fase == Partida.Fase.APUNTAR else {}
+	else:
+		_leer_teclado()
+		entrada = _armar_entrada()
 	if not entrada.is_empty():
 		registro.append([partida.tick + 1, entrada])
 	var eventos := partida.paso(entrada)
@@ -131,6 +188,9 @@ func _armar_entrada() -> Dictionary:
 		_soltar_disparo = false
 		return entrada
 	var j := partida.jugador_activo()
+	if _item_pendiente != "":
+		entrada["item"] = _item_pendiente
+		_item_pendiente = ""
 	if _dir_mover != 0 and not _cargando:
 		entrada["mover"] = _dir_mover
 	if _dir_angulo != 0:
@@ -148,8 +208,8 @@ func _armar_entrada() -> Dictionary:
 	return entrada
 
 
-## Teclado para probar en el PC: flechas (mover y ángulo), espacio (cargar y
-## disparar) y E (especial).
+## Teclado para probar en el PC: flechas o WASD (mover y ángulo), espacio (cargar y
+## disparar), E (especial), 1/2/3 (ítems: curación, doble, escudo) y Esc (pausa).
 func _leer_teclado() -> void:
 	var izq := Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var der := Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
@@ -169,6 +229,13 @@ func _leer_teclado() -> void:
 			_terminar_carga()
 	if _cambio("e", e) and e:
 		_hud._alternar_especial()
+	var esc := Input.is_key_pressed(KEY_ESCAPE)
+	if _cambio("esc", esc) and esc:
+		_hud._mostrar_pausa(true)
+	for k in 3:
+		var tecla := Input.is_key_pressed(KEY_1 + k)
+		if _cambio("item%d" % k, tecla) and tecla:
+			_item_pendiente = Partida.ITEMS[k]
 
 
 ## Devuelve true si la tecla cambió de estado desde el tick anterior.
@@ -185,7 +252,14 @@ func _process(_delta: float) -> void:
 	for r in _personajes:
 		r.es_activo = r.jugador == j and partida.fase != Partida.Fase.FIN
 		r.mostrar_guia = r.es_activo and partida.fase == Partida.Fase.APUNTAR
-	_hud.potencia_cargando = _potencia if _cargando else -1
+	if _turno_ia():
+		_hud.potencia_cargando = _ia.potencia_cargando
+		_hud.bloqueado = true
+		_hud.ia_pensando = _ia.pensando()
+	else:
+		_hud.potencia_cargando = _potencia if _cargando else -1
+		_hud.bloqueado = false
+		_hud.ia_pensando = false
 	# Objetivo de la cámara según la fase.
 	match partida.fase:
 		Partida.Fase.APUNTAR:
@@ -206,17 +280,58 @@ func _manejar_eventos(eventos: Array) -> void:
 				_especial = false
 				_hud.especial_activo = false
 				_camara.volver_a_seguir()
-				_hud.mostrar_banner("Turno del Jugador %d" % (int(e["jugador"]) + 1))
+				_hud.mostrar_banner(Textos.t("TURNO_DE", [_hud.nombres[int(e["jugador"])]]))
 				_sonido.sfx("turno", -8.0)
 			"disparo":
 				_camara.volver_a_seguir()
-				_sonido.sfx("especial" if e["especial"] else "disparo")
+				var j := partida.jugadores[int(e["jugador"])]
+				var datos: Dictionary = j.personaje["especial"] if e["especial"] else j.personaje["disparo"]
+				match str(datos.get("tipo", "bala")):
+					"rafaga":
+						_sonido.sfx("rafaga")
+					"semilla", "muro":
+						_sonido.sfx("semilla")
+					_:
+						_sonido.sfx("especial" if e["especial"] else "disparo")
 			"explosion":
 				_ultima_explosion = Vector2(e["x"], e["y"])
 				_camara.objetivo = _ultima_explosion
-				_efectos.explosion(_ultima_explosion, float(e["radio"]))
-				_camara.temblar(14.0 if not e["especial"] else 8.0)
-				_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
+				var tipo: String = str(e.get("proyectil", "bala"))
+				_efectos.explosion(_ultima_explosion, float(e["radio"]), tipo)
+				if tipo == "muro":
+					_camara.temblar(6.0)
+					_sonido.sfx("muro", -2.0)
+				else:
+					_camara.temblar(14.0 if not e["especial"] else 8.0)
+					_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
+			"excavando":
+				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORTEZA, 10)
+			"empuje":
+				var j := partida.jugadores[int(e["jugador"])]
+				_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Color.WHITE, 50.0)
+			"item":
+				var j := partida.jugadores[int(e["jugador"])]
+				var pos := Vector2(j.x, j.centro_y()) / Fijo.ESCALA
+				match str(e["item"]):
+					"curacion":
+						_efectos.chispas(pos, Paleta.MUSGO.lightened(0.3), 18)
+						_efectos.texto(pos + Vector2(0, -50), Textos.t("CURA", [j.vida_max
+								* int(partida.reglas["curacion_porcentaje"]) / 100]), Paleta.MUSGO.lightened(0.2))
+						_sonido.sfx("curacion")
+					"escudo":
+						_efectos.anillo(pos, Paleta.AZUL_EQUIPO.lightened(0.4), 60.0)
+						_hud.mostrar_banner(Textos.t("ESCUDO_LISTO"))
+						_sonido.sfx("escudo")
+					"doble":
+						_efectos.anillo(pos, Paleta.MAGMA, 50.0)
+						_hud.mostrar_banner(Textos.t("DOBLE_LISTO"))
+						_sonido.sfx("doble")
+			"escudo":
+				var j := partida.jugadores[int(e["jugador"])]
+				_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Color.WHITE, 45.0)
+				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -90),
+						Textos.t("BLOQUEADO"), Paleta.CIELO_CLARO)
+				_sonido.sfx("bloqueado", -4.0)
 			"dano":
 				var j := partida.jugadores[int(e["jugador"])]
 				_personajes[j.id].golpe()
@@ -225,7 +340,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				_sonido.sfx("dano", -4.0)
 			"muerte":
 				var j := partida.jugadores[int(e["jugador"])]
-				var texto := "¡Al vacío!" if e["causa"] == "vacio" else "¡K.O.!"
+				var texto := Textos.t("AL_VACIO") if e["causa"] == "vacio" else Textos.t("KO")
 				_efectos.texto(Vector2(j.x, mini(j.centro_y(), partida.terreno.alto * Fijo.ESCALA)) / Fijo.ESCALA
 						+ Vector2(0, -80), texto, Color.WHITE)
 				_sonido.sfx("muerte")
@@ -234,10 +349,12 @@ func _manejar_eventos(eventos: Array) -> void:
 				if _pasos_sonido % 14 == 0:
 					_sonido.sfx("paso", -12.0, randf_range(0.9, 1.1))
 			"tiempo_agotado":
-				_hud.mostrar_banner("¡Se acabó el tiempo!")
+				_hud.mostrar_banner(Textos.t("TIEMPO_AGOTADO"))
 			"fin":
 				var ganador: int = int(e["ganador"])
-				var texto := "¡Empate!" if ganador < 0 else "¡Gana el Jugador %d!" % (ganador + 1)
+				var texto := Textos.t("EMPATE") if ganador < 0 else Textos.t("GANA", [_hud.nombres[ganador]])
 				_hud.mostrar_fin(texto)
-				_sonido.musica("res://assets/audio/music/victory.ogg", false)
+				# Si gana la IA suena la música de derrota.
+				var perdio := _ia != null and ganador == _ia.id_jugador
+				_sonido.musica("res://assets/audio/music/%s.ogg" % ("defeat" if perdio else "victory"), false)
 				print("Partida terminada. Semilla %d, %d entradas, hash %d" % [semilla, registro.size(), partida.hash_estado()])

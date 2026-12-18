@@ -1,0 +1,71 @@
+{
+  "_comentario": "Bosque de cristal: cuatro islas medianas a distintas alturas, con huecos entre ellas. Premia moverse y usar el viento; caer al vacío es fácil.",
+  "id": "bosque_cristal",
+  "nombre": "Bosque de cristal",
+  "nombre_en": "Crystal forest",
+  "ancho": 2600,
+  "alto": 1200,
+  "islas": [
+    {
+      "x0": 120,
+      "x1": 760,
+      "altura_base": 640,
+      "grosor": 250,
+      "amplitud_superficie": 60,
+      "paso_superficie": 160,
+      "amplitud_panza": 60,
+      "caida_bordes": 80
+    },
+    {
+      "x0": 820,
+      "x1": 1280,
+      "altura_base": 500,
+      "grosor": 200,
+      "amplitud_superficie": 40,
+      "paso_superficie": 140,
+      "amplitud_panza": 50,
+      "caida_bordes": 70
+    },
+    {
+      "x0": 1340,
+      "x1": 1800,
+      "altura_base": 560,
+      "grosor": 200,
+      "amplitud_superficie": 40,
+      "paso_superficie": 140,
+      "amplitud_panza": 50,
+      "caida_bordes": 70
+    },
+    {
+      "x0": 1860,
+      "x1": 2480,
+      "altura_base": 660,
+      "grosor": 250,
+      "amplitud_superficie": 60,
+      "paso_superficie": 160,
+      "amplitud_panza": 60,
+      "caida_bordes": 80
+    }
+  ],
+  "aparicion_x": [
+    420,
+    2180
+  ],
+  "aparicion_variacion": 130,
+  "musica": "res://assets/audio/music/cristal.ogg",
+  "ambiente": "cristal",
+  "paleta": {
+    "musgo": "#5FB3A1",
+    "musgo_claro": "#9BE3D0",
+    "roca": "#3F4566",
+    "roca_clara": "#56608A",
+    "sombra": "#1E2236",
+    "veta": "#7FE8FF",
+    "veta_fuerza": 120,
+    "cielo_arriba": "#2A3060",
+    "cielo_abajo": "#8C7FC0",
+    "sol": "#E8E6FF",
+    "islas_lejanas": "#4F578F",
+    "nube": "#A9A8D8"
+  }
+}

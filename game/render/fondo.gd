@@ -6,6 +6,15 @@ extends Node2D
 ## Es solo decorado: usa `float` y tiempo real, porque no afecta a la simulación.
 
 var camara: Camera2D
+## Colores del bioma (se rellenan con `configurar`; por defecto, la pradera).
+var cielo_arriba: Color = Paleta.CIELO_DIA
+var cielo_abajo: Color = Paleta.CIELO_CLARO.lerp(Paleta.CREMA_SOL, 0.35)
+var color_sol: Color = Paleta.CREMA_SOL
+var color_islas: Color = Paleta.CIELO_CLARO.lerp(Paleta.CIELO_DIA, 0.25)
+var color_nube: Color = Paleta.NUBE
+## Partículas de ambiente: "polen", "ceniza" o "cristal".
+var ambiente: String = "polen"
+var _motas: Array[Dictionary] = []
 var _tiempo: float = 0.0
 var _nubes: Array[Dictionary] = []
 var _islas_lejanas: Array[PackedVector2Array] = []
@@ -26,6 +35,23 @@ func _ready() -> void:
 			_islas_lejanas.append(_isla_lejana(rng, capa))
 
 
+## Aplica la paleta y el ambiente del JSON del mapa.
+func configurar(mapa: Dictionary) -> void:
+	var p: Dictionary = mapa.get("paleta", {})
+	cielo_arriba = Color(str(p.get("cielo_arriba", cielo_arriba.to_html())))
+	cielo_abajo = Color(str(p.get("cielo_abajo", cielo_abajo.to_html())))
+	color_sol = Color(str(p.get("sol", color_sol.to_html())))
+	color_islas = Color(str(p.get("islas_lejanas", color_islas.to_html())))
+	color_nube = Color(str(p.get("nube", color_nube.to_html())))
+	ambiente = str(mapa.get("ambiente", "polen"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	_motas.clear()
+	for i in 40:
+		_motas.append({"x": rng.randf(), "y": rng.randf(), "vel": rng.randf_range(0.01, 0.04),
+				"fase": rng.randf_range(0.0, TAU), "tam": rng.randf_range(1.5, 4.0)})
+
+
 func _process(delta: float) -> void:
 	_tiempo += delta
 	queue_redraw()
@@ -38,20 +64,19 @@ func _draw() -> void:
 		desplazamiento = camara.get_screen_center_position()
 	# Cielo: degradado vertical de cielo-día a cielo-claro y un toque crema abajo.
 	var cielo := PackedVector2Array([Vector2(0, 0), Vector2(tam.x, 0), Vector2(tam.x, tam.y), Vector2(0, tam.y)])
-	var colores := PackedColorArray([Paleta.CIELO_DIA, Paleta.CIELO_DIA,
-			Paleta.CIELO_CLARO.lerp(Paleta.CREMA_SOL, 0.35), Paleta.CIELO_CLARO.lerp(Paleta.CREMA_SOL, 0.35)])
+	var colores := PackedColorArray([cielo_arriba, cielo_arriba, cielo_abajo, cielo_abajo])
 	draw_polygon(cielo, colores)
 	# Sol con halo (la "luz de A").
 	var sol := Vector2(tam.x * 0.78 - desplazamiento.x * 0.02, tam.y * 0.2)
 	for k in 6:
 		var a := 0.07 - k * 0.01
-		draw_circle(sol, 60.0 + k * 38.0, Color(Paleta.CREMA_SOL, a))
-	draw_circle(sol, 46.0, Paleta.CREMA_SOL.lerp(Paleta.ORO_ATARDECER, 0.25))
+		draw_circle(sol, 60.0 + k * 38.0, Color(color_sol, a))
+	draw_circle(sol, 46.0, color_sol.lerp(Paleta.ORO_ATARDECER, 0.25))
 	# Islas lejanas (dos capas, más claras cuanto más lejos).
 	for i in _islas_lejanas.size():
 		var capa: int = i / 4
 		var factor := 0.05 + capa * 0.06
-		var color := Paleta.CIELO_CLARO.lerp(Paleta.CIELO_DIA, 0.25 + capa * 0.2)
+		var color := color_islas.lerp(cielo_arriba, 0.1 + capa * 0.2)
 		var forma := _islas_lejanas[i]
 		var mov := Vector2(-desplazamiento.x * factor, -desplazamiento.y * factor * 0.5)
 		# Se envuelve la isla entera (no cada punto) para que no se deforme.
@@ -67,11 +92,35 @@ func _draw() -> void:
 				- desplazamiento.x * 0.04 * n["capa"], tam.x * 1.3) - tam.x * 0.15
 		var y: float = n["y"] * tam.y
 		_dibujar_nube(Vector2(x, y), n["escala"])
+	_dibujar_motas(tam)
+
+
+## Partículas de ambiente: polen que flota, ceniza que cae o destellos de cristal.
+func _dibujar_motas(tam: Vector2) -> void:
+	for m in _motas:
+		var fase: float = m["fase"]
+		var x: float
+		var y: float
+		var color: Color
+		match ambiente:
+			"ceniza":
+				x = fposmod(m["x"] + sin(_tiempo * 0.5 + fase) * 0.01 + _tiempo * 0.006, 1.0) * tam.x
+				y = fposmod(m["y"] + _tiempo * m["vel"], 1.0) * tam.y
+				color = Color(0.85, 0.8, 0.78, 0.55) if int(fase * 10.0) % 4 else Color(Paleta.MAGMA, 0.8)
+			"cristal":
+				x = m["x"] * tam.x
+				y = fposmod(m["y"] - _tiempo * m["vel"] * 0.3, 1.0) * tam.y
+				color = Color(0.65, 0.95, 1.0, 0.35 + 0.45 * absf(sin(_tiempo * 1.5 + fase)))
+			_:
+				x = fposmod(m["x"] + _tiempo * m["vel"] * 0.5, 1.0) * tam.x
+				y = (m["y"] + sin(_tiempo * 0.8 + fase) * 0.02) * tam.y
+				color = Color(Paleta.CREMA_SOL, 0.45)
+		draw_circle(Vector2(x, y), m["tam"], color)
 
 
 func _dibujar_nube(c: Vector2, s: float) -> void:
-	var color := Color(Paleta.NUBE, 0.92)
-	var sombra := Color(Paleta.CIELO_CLARO.lerp(Paleta.NUBE, 0.4), 0.9)
+	var color := Color(color_nube, 0.92)
+	var sombra := Color(cielo_abajo.lerp(color_nube, 0.4), 0.9)
 	draw_circle(c + Vector2(-34, 6) * s, 22.0 * s, sombra)
 	draw_circle(c + Vector2(30, 8) * s, 20.0 * s, sombra)
 	draw_circle(c + Vector2(-30, 2) * s, 22.0 * s, color)

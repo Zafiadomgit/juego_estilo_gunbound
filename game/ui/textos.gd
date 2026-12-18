@@ -1,0 +1,145 @@
+class_name Textos
+## Textos del juego en español e inglés.
+##
+## Se registran en el `TranslationServer` de Godot al arrancar (`Textos.registrar()`),
+## así que en los nodos funciona `tr("CLAVE")` y fuera de ellos `Textos.t("CLAVE")`.
+## El idioma se detecta del sistema la primera vez y luego se guarda en la
+## configuración. Para añadir un idioma basta con otra columna en `TABLA`.
+
+const IDIOMAS: Array[String] = ["es", "en"]
+
+## clave → [español, inglés]. Los %s / %d se rellenan con `Textos.t(clave, [args])`.
+const TABLA := {
+	# Menú principal
+	"SUBTITULO": ["Prototipo · Hito 2", "Prototype · Milestone 2"],
+	"JUGAR_IA": ["Contra la IA", "Versus AI"],
+	"JUGAR_LOCAL": ["2 jugadores en este móvil", "2 players on this phone"],
+	"AJUSTES": ["Ajustes", "Settings"],
+	"COMO_JUGAR": ["Cómo jugar", "How to play"],
+	"VOLVER": ["Volver", "Back"],
+	"SIGUIENTE": ["Siguiente", "Next"],
+	"EMPEZAR": ["¡A jugar!", "Let's play!"],
+	# Dificultad
+	"DIFICULTAD": ["Dificultad de la IA", "AI difficulty"],
+	"FACIL": ["Fácil", "Easy"],
+	"NORMAL": ["Normal", "Normal"],
+	"DIFICIL": ["Difícil", "Hard"],
+	"FACIL_DESC": ["Apunta a ojo y falla a menudo.", "Eyeballs its shots and misses often."],
+	"NORMAL_DESC": ["Calcula el viento, pero no siempre acierta.", "Reads the wind, but doesn't always hit."],
+	"DIFICIL_DESC": ["Casi no falla y usa bien los ítems.", "Rarely misses and uses items well."],
+	# Selección
+	"ELIGE_PERSONAJE": ["Elige personaje", "Choose your character"],
+	"ELIGE_PERSONAJE_J": ["Jugador %d: elige personaje", "Player %d: choose your character"],
+	"ELIGE_RIVAL": ["Elige al rival de la IA", "Choose the AI's character"],
+	"ELIGE_MAPA": ["Elige mapa", "Choose a map"],
+	"ALEATORIO": ["Aleatorio", "Random"],
+	"VIDA": ["Vida", "Health"],
+	"MOVILIDAD": ["Movilidad", "Mobility"],
+	"BLINDAJE": ["Blindaje", "Armor"],
+	"DISPARO": ["Disparo", "Shot"],
+	"ESPECIAL": ["Especial", "Special"],
+	# HUD
+	"TURNO": ["TURNO", "TURN"],
+	"VIENTO": ["VIENTO", "WIND"],
+	"POTENCIA": ["POTENCIA", "POWER"],
+	"ANT": ["ANT.", "PREV."],
+	"DISPARAR": ["DISPARAR", "FIRE"],
+	"JUGADOR_N": ["Jugador %d", "Player %d"],
+	"IA_NOMBRE": ["IA", "AI"],
+	"TURNO_DE": ["Turno de %s", "%s's turn"],
+	"PENSANDO": ["La IA está pensando…", "The AI is thinking…"],
+	"TIEMPO_AGOTADO": ["¡Se acabó el tiempo!", "Time's up!"],
+	"AL_VACIO": ["¡Al vacío!", "Into the void!"],
+	"KO": ["¡K.O.!", "K.O.!"],
+	"EMPATE": ["¡Empate!", "Draw!"],
+	"GANA": ["¡Gana %s!", "%s wins!"],
+	"REVANCHA": ["Revancha", "Rematch"],
+	"MENU": ["Menú", "Menu"],
+	"PAUSA": ["Pausa", "Paused"],
+	"SEGUIR": ["Seguir", "Resume"],
+	"ABANDONAR": ["Salir al menú", "Quit to menu"],
+	"BLOQUEADO": ["¡Bloqueado!", "Blocked!"],
+	"CURA": ["+%d", "+%d"],
+	"DOBLE_LISTO": ["¡Doble disparo!", "Double shot!"],
+	"ESCUDO_LISTO": ["¡Escudo!", "Shield!"],
+	# Ítems
+	"ITEM_curacion": ["Curación", "Heal"],
+	"ITEM_doble": ["Doble", "Double"],
+	"ITEM_escudo": ["Escudo", "Shield"],
+	# Ajustes
+	"IDIOMA": ["Idioma", "Language"],
+	"MUSICA": ["Música", "Music"],
+	"EFECTOS": ["Efectos", "Sound effects"],
+	"SI": ["Sí", "On"],
+	"NO": ["No", "Off"],
+	"VER_TUTORIAL": ["Ver el tutorial otra vez", "Show the tutorial again"],
+	# Tutorial (una página por clave)
+	"TUTO_1_T": ["Mueve y apunta", "Move and aim"],
+	"TUTO_1": ["◀ ▶ mueven a tu personaje (gastan combustible, la barra amarilla).\n▲ ▼ cambian el ángulo del cañón.",
+			"◀ ▶ move your character (uses fuel, the yellow bar).\n▲ ▼ change the cannon angle."],
+	"TUTO_2_T": ["Carga y dispara", "Charge and fire"],
+	"TUTO_2": ["Mantén DISPARAR para cargar la potencia y suelta para tirar.\nLa marca ANT. recuerda tu último tiro.",
+			"Hold FIRE to charge power and release to shoot.\nThe PREV. mark remembers your last shot."],
+	"TUTO_3_T": ["Lee el viento", "Read the wind"],
+	"TUTO_3": ["El viento cambia cada turno y desvía los proyectiles.\nLa flecha de arriba indica hacia dónde y cuánto.",
+			"The wind changes every turn and pushes projectiles.\nThe arrow at the top shows its direction and strength."],
+	"TUTO_4_T": ["Especial e ítems", "Special and items"],
+	"TUTO_4": ["El botón redondo activa tu especial (luego necesita recargarse).\nLos ítems de la izquierda: curación, doble disparo y escudo. Uno por turno.",
+			"The round button arms your special (it needs to recharge afterwards).\nItems on the left: heal, double shot and shield. One per turn."],
+	"TUTO_5_T": ["Cuidado con el vacío", "Mind the void"],
+	"TUTO_5": ["Si caes de las islas, quedas eliminado.\nLas caídas largas también hacen daño. ¡Suerte!",
+			"If you fall off the islands, you're out.\nLong falls also hurt. Good luck!"],
+	"TUTO_OK": ["¡Entendido!", "Got it!"],
+}
+
+
+## Crea las traducciones y las registra. Llamar una vez al arrancar.
+static func registrar() -> void:
+	for i in IDIOMAS.size():
+		var t := Translation.new()
+		t.locale = IDIOMAS[i]
+		for clave in TABLA:
+			t.add_message(clave, TABLA[clave][i])
+		TranslationServer.add_translation(t)
+
+
+## Idioma del sistema si está soportado; si no, inglés.
+static func idioma_sistema() -> String:
+	var l := OS.get_locale_language()
+	return l if l in IDIOMAS else "en"
+
+
+static func cambiar_idioma(idioma: String) -> void:
+	TranslationServer.set_locale(idioma)
+
+
+static func idioma() -> String:
+	var l := TranslationServer.get_locale().substr(0, 2)
+	return l if l in IDIOMAS else "en"
+
+
+## Traduce una clave (y rellena %s / %d si se pasan argumentos).
+static func t(clave: String, args: Array = []) -> String:
+	var texto := String(TranslationServer.translate(clave))
+	return texto % args if not args.is_empty() else texto
+
+
+## Campo traducible de los JSON: {"es": "...", "en": "..."} o un texto suelto.
+static func de_datos(valor: Variant) -> String:
+	if valor is Dictionary:
+		return str(valor.get(idioma(), valor.get("es", "")))
+	return str(valor)
+
+
+## Nombre del disparo o especial de un personaje en el idioma actual.
+static func nombre_ataque(datos: Dictionary) -> String:
+	if idioma() == "en" and datos.has("nombre_en"):
+		return str(datos["nombre_en"])
+	return str(datos.get("nombre", ""))
+
+
+## Nombre de un mapa en el idioma actual.
+static func nombre_mapa(mapa: Dictionary) -> String:
+	if idioma() == "en" and mapa.has("nombre_en"):
+		return str(mapa["nombre_en"])
+	return str(mapa.get("nombre", ""))

@@ -1,0 +1,40 @@
+{
+  "_comentario": "Cirro, planeador de velas. Poca vida y mucho combustible. Su dardo pesa poco: el viento le afecta el doble que a los demás (viento_mil). El especial es una ráfaga que empuja.",
+  "id": "cirro",
+  "nombre": "Cirro",
+  "descripcion": {
+    "es": "Planeador ágil y frágil. Su dardo sigue al viento.",
+    "en": "Agile, fragile glider. Its dart rides the wind."
+  },
+  "vida": 850,
+  "combustible": 160,
+  "velocidad_movimiento": 1100,
+  "costo_movimiento": 1,
+  "costo_subida": 1,
+  "subida_maxima": 7,
+  "angulo_minimo": 5,
+  "angulo_maximo": 85,
+  "radio_cuerpo": 20,
+  "altura_centro": 22,
+  "disparo": {
+    "tipo": "bala",
+    "nombre": "Dardo de viento",
+    "nombre_en": "Wind dart",
+    "dano": 280,
+    "radio_crater": 34,
+    "radio_dano": 56,
+    "viento_mil": 2000,
+    "velocidad_mil": 1050
+  },
+  "especial": {
+    "tipo": "rafaga",
+    "nombre": "Ráfaga",
+    "nombre_en": "Gust",
+    "dano": 160,
+    "radio_crater": 18,
+    "radio_dano": 110,
+    "empuje": 9000,
+    "viento_mil": 1500,
+    "enfriamiento_turnos": 3
+  }
+}

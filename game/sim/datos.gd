@@ -31,3 +31,17 @@ static func personaje(id: String) -> Dictionary:
 static func partida_hito1(semilla: int) -> Partida:
 	var brasa := personaje("brasa")
 	return Partida.nueva(semilla, reglas(), mapa("pradera_flotante"), [brasa, brasa.duplicate(true)])
+
+
+## Personajes jugables, en el orden de la pantalla de selección.
+const PERSONAJES: Array[String] = ["brasa", "cirro", "raiz"]
+## Mapas, en el orden de la pantalla de selección.
+const MAPAS: Array[String] = ["pradera_flotante", "canon_ceniza", "bosque_cristal"]
+
+
+## Crea una partida con los personajes y el mapa elegidos (un id por jugador).
+static func partida(semilla: int, id_mapa: String, ids_personajes: Array) -> Partida:
+	var lista: Array = []
+	for id in ids_personajes:
+		lista.append(personaje(str(id)))
+	return Partida.nueva(semilla, reglas(), mapa(id_mapa), lista)

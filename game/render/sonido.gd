@@ -12,6 +12,13 @@ const SFX := {
 	"paso": "res://assets/audio/sfx/step.ogg",
 	"click": "res://assets/audio/sfx/click.ogg",
 	"turno": "res://assets/audio/sfx/level.ogg",
+	"curacion": "res://assets/audio/sfx/heal.ogg",
+	"escudo": "res://assets/audio/sfx/shield.ogg",
+	"doble": "res://assets/audio/sfx/loot.ogg",
+	"rafaga": "res://assets/audio/sfx/shoot2.ogg",
+	"semilla": "res://assets/audio/sfx/shoot3.ogg",
+	"muro": "res://assets/audio/sfx/hit3.ogg",
+	"bloqueado": "res://assets/audio/sfx/hit2.ogg",
 }
 
 var _reproductores: Array[AudioStreamPlayer] = []
@@ -20,12 +27,15 @@ var _cache: Dictionary = {}
 
 
 func _ready() -> void:
+	Config.aplicar_sonido()  # Crea los buses si aún no existen.
 	for i in 8:
 		var r := AudioStreamPlayer.new()
+		r.bus = "Efectos"
 		add_child(r)
 		_reproductores.append(r)
 	_musica = AudioStreamPlayer.new()
 	_musica.volume_db = -10.0
+	_musica.bus = "Musica"
 	add_child(_musica)
 
 

@@ -13,18 +13,26 @@
   "radio_cuerpo": 22,
   "altura_centro": 24,
   "disparo": {
+    "tipo": "bala",
     "nombre": "Bola de magma",
     "dano": 300,
     "radio_crater": 46,
-    "radio_dano": 70
+    "radio_dano": 70,
+    "nombre_en": "Magma ball"
   },
   "especial": {
+    "tipo": "bala",
     "nombre": "Lluvia de brasas",
     "cantidad": 3,
     "separacion_angulo": 5,
     "dano": 130,
     "radio_crater": 28,
     "radio_dano": 46,
-    "enfriamiento_turnos": 3
+    "enfriamiento_turnos": 3,
+    "nombre_en": "Ember rain"
+  },
+  "descripcion": {
+    "es": "Gólem de forja. Equilibrado y contundente.",
+    "en": "Forge golem. Balanced and hard-hitting."
   }
 }

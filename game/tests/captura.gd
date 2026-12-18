@@ -1,49 +1,116 @@
 extends SceneTree
-## Saca capturas del juego (menú, apuntando, proyectil en vuelo, impacto) para
-## revisar el aspecto sin un móvil. Necesita una ventana real (no --headless):
-##   xvfb-run godot --rendering-driver opengl3 -s res://tests/captura.gd -- <carpeta>
+## Saca capturas del juego (menús, tutorial y combates en los tres mapas) para revisar
+## el aspecto sin un móvil. Necesita una ventana real (no --headless):
+##   xvfb-run -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
+##       --resolution 1280x720 -s res://tests/captura.gd -- <carpeta> [es|en]
 
 var _main: Node
 var _frame: int = 0
 var _carpeta: String = "user://capturas"
+var _pasos: Array = []
+var _idioma: String = "es"
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_carpeta = args[0]
+	if args.size() > 1:
+		_idioma = args[1]
 	DirAccess.make_dir_recursive_absolute(_carpeta)
 	_main = load("res://escenas/main.tscn").instantiate()
 	root.add_child(_main)
+	# Guion: [frame, acción]. Las acciones llaman a las mismas funciones que los botones.
+	_pasos = [
+		[20, func() -> void:
+			Config.idioma = _idioma
+			Textos.cambiar_idioma(_idioma)
+			Config.tutorial_visto = true
+			_main.call("_pantalla_inicio")],
+		[40, _capturar.bind("01-inicio")],
+		[42, func() -> void:
+			_main.set("_modo_ia", true)
+			_main.call("_ir_a", Callable(_main, "_pantalla_dificultad"))],
+		[60, _capturar.bind("02-dificultad")],
+		[62, func() -> void: _main.call("_ir_a", Callable(_main, "_pantalla_personaje").bind(0))],
+		[90, _capturar.bind("03-personaje")],
+		[92, func() -> void:
+			(_main.get("_personajes") as Array)[1] = "raiz"
+			_main.call("_ir_a", Callable(_main, "_pantalla_mapa"))],
+		[110, func() -> void:
+			_main.set("_mapa", "canon_ceniza")
+			_main.call("_pantalla_mapa")],
+		[130, _capturar.bind("04-mapa")],
+		[132, func() -> void: _main.call("_pantalla_ajustes")],
+		[150, _capturar.bind("05-ajustes")],
+		# Combate 1: Cirro contra Raíz (IA) en el Cañón de ceniza.
+		[152, func() -> void: _jugar("canon_ceniza", ["cirro", "raiz"], 2)],
+		[160, func() -> void: _juego().mostrar_tutorial()],
+		[190, _capturar.bind("06-tutorial")],
+		[192, func() -> void:
+			for c in _juego()._hud.get_children():
+				if c is Tutorial:
+					c.emit_signal("cerrado")
+					c.queue_free()],
+		[200, func() -> void: _preparar_turno_humano(52)],
+		[260, _capturar.bind("07-ceniza-apuntando")],
+		[262, func() -> void: _soltar(58)],
+		[290, _capturar.bind("08-ceniza-vuelo")],
+		# Combate 2: Raíz contra Brasa en el Bosque de cristal (muro de raíces).
+		[700, func() -> void: _jugar("bosque_cristal", ["raiz", "brasa"], 1)],
+		[720, func() -> void: _preparar_turno_humano(45, true)],
+		[780, _capturar.bind("09-cristal-apuntando")],
+		[782, func() -> void: _soltar(50)],
+		[900, _capturar.bind("10-cristal-muro")],
+		# Combate 3: Brasa contra Cirro en la Pradera; turno de la IA.
+		[1100, func() -> void: _jugar("pradera_flotante", ["brasa", "cirro"], 1)],
+		[1110, func() -> void:
+			var p: Partida = _juego().partida
+			p.activo = 1
+			p.jugadores[1].vida = 520
+			p.jugadores[0].items["curacion"] = 0],
+		[1160, _capturar.bind("11-pradera-ia-pensando")],
+	]
+
+
+func _juego() -> Juego:
+	return _main.get("_juego")
+
+
+func _jugar(mapa: String, ids: Array, nivel: int) -> void:
+	if _juego():
+		_juego().salir_al_menu.emit()
+	(_main.get("_personajes") as Array).assign(ids)
+	_main.set("_mapa", mapa)
+	_main.set("_nivel_ia", nivel)
+	_main.set("_modo_ia", true)
+	_main.call("_jugar")
+
+
+## Le da el turno al jugador humano y empieza a cargar.
+func _preparar_turno_humano(angulo: int, especial: bool = false) -> void:
+	var p: Partida = _juego().partida
+	p.activo = 0
+	p.jugadores[0].mirando = 1
+	p.jugadores[0].angulo = angulo
+	p.jugadores[0].doble_pendiente = not especial
+	p.jugadores[1].escudo = 200
+	if especial:
+		_juego()._hud._alternar_especial()
+	_juego().call("_empezar_carga")
+
+
+func _soltar(potencia: int) -> void:
+	_juego().set("_potencia", potencia)
+	_juego().call("_terminar_carga")
 
 
 func _process(_delta: float) -> bool:
 	_frame += 1
-	var juego: Juego = _main.get("_juego")
-	match _frame:
-		30:
-			_capturar("1-menu")
-			_main.call("_jugar")
-		120:
-			juego = _main.get("_juego")
-			juego.partida.jugador_activo().angulo = 58
-			juego.call("_empezar_carga")
-		200:
-			_capturar("2-apuntando")
-		210:
-			juego.set("_potencia", 52)
-			juego.call("_terminar_carga")
-		230:
-			_capturar("3-vuelo")
-	if _frame > 230 and juego and juego.partida.fase == Partida.Fase.ASENTANDO and not has_meta("explosion"):
-		set_meta("explosion", true)
-		set_meta("frame_explosion", _frame)
-	if has_meta("frame_explosion") and _frame == int(get_meta("frame_explosion")) + 4:
-		_capturar("4-impacto")
-	if has_meta("frame_explosion") and _frame == int(get_meta("frame_explosion")) + 90:
-		_capturar("5-tras-impacto")
-		return true
-	return _frame > 1500
+	for paso in _pasos:
+		if paso[0] == _frame:
+			(paso[1] as Callable).call()
+	return _frame > 1300
 
 
 func _capturar(nombre: String) -> void:

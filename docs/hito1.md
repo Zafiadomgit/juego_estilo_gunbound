@@ -135,7 +135,7 @@ godot --headless -s res://tests/ejecutar_pruebas.gd
 | Las pruebas de repetición pasan | ✅ 15/15 |
 | ≥ 30 fps en un móvil real | ⏳ **Pendiente: hay que probarlo en tu teléfono** (y, si puedes, en uno de gama baja) |
 
-## Pendiente para el hito 2
+## Pendiente para el hito 2 (hecho: ver [hito 2](hito2.md))
 
 - Personajes Cirro y Raíz, y los mapas *Cañón de ceniza* y *Bosque de cristal*.
 - Ítems: curación, doble disparo y escudo.

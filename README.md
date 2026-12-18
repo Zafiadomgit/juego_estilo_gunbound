@@ -2,7 +2,8 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
-- **Hito 1, prototipo jugable (cómo probarlo en el PC, el emulador y el móvil):** [`docs/hito1.md`](docs/hito1.md)
+- **Hito 2, contenido del MVP offline (3 personajes, 3 mapas, ítems, IA, tutorial, ES/EN):** [`docs/hito2.md`](docs/hito2.md)
+- Hito 1, prototipo jugable (cómo probarlo en el PC, el emulador y el móvil): [`docs/hito1.md`](docs/hito1.md)
 - Código del juego (proyecto de Godot 4.8): [`game/`](game/)
 - Indicaciones por departamento y plan de hitos: [`docs/indicaciones-departamentos.md`](docs/indicaciones-departamentos.md)
 - Hito 0, marca y propuestas de estilo: [`docs/hito0.md`](docs/hito0.md)

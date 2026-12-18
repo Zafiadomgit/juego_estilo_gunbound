@@ -11,7 +11,9 @@ uniform vec4 color_musgo_claro : source_color = vec4(0.659, 0.808, 0.408, 1.0);
 uniform vec4 color_roca : source_color = vec4(0.404, 0.349, 0.318, 1.0);
 uniform vec4 color_roca_clara : source_color = vec4(0.522, 0.455, 0.408, 1.0);
 uniform vec4 color_sombra : source_color = vec4(0.220, 0.235, 0.227, 1.0);
-uniform vec4 color_magma : source_color = vec4(1.0, 0.478, 0.102, 1.0);
+uniform vec4 color_veta : source_color = vec4(1.0, 0.478, 0.102, 1.0);
+// Intensidad de las vetas brillantes (magma o cristal) según el bioma: 0..1,5.
+uniform float veta_fuerza = 0.6;
 
 float solido(vec2 uv) {
 	return step(0.5, texture(mascara, uv).r);
@@ -54,9 +56,9 @@ void fragment() {
 		c *= 0.94 + 0.06 * ruido(floor(mundo / 3.0));
 		// Oscurece hacia la panza.
 		c = mix(c, color_sombra.rgb, (1.0 - smoothstep(0.0, 10.0, abajo)) * 0.55);
-		// Vetas de magma muy sutiles en lo profundo.
-		float veta_magma = smoothstep(0.985, 1.0, sin(mundo.x * 0.031 + mundo.y * 0.017) * sin(mundo.y * 0.045));
-		c = mix(c, color_magma.rgb, veta_magma * step(14.5, arriba) * step(10.5, abajo) * 0.6);
+		// Vetas brillantes (magma o cristal) en lo profundo; su fuerza depende del bioma.
+		float veta_magma = smoothstep(1.0 - 0.012 * veta_fuerza / 0.6, 1.0, sin(mundo.x * 0.031 + mundo.y * 0.017) * sin(mundo.y * 0.045));
+		c = mix(c, color_veta.rgb, veta_magma * step(14.5, arriba) * step(10.5, abajo) * min(veta_fuerza, 1.0));
 		// Césped: banda de 9 px con el borde superior más claro.
 		if (arriba <= 9.0) {
 			c = arriba <= 3.0 ? color_musgo_claro.rgb : color_musgo.rgb;

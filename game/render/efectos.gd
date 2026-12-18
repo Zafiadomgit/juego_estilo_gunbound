@@ -11,11 +11,26 @@ var _estelas: Array[Dictionary] = []
 var _explosiones: Array[Dictionary] = []
 var _particulas: Array[Dictionary] = []
 var _textos: Array[Dictionary] = []
+## Anillos que se expanden (ráfaga, escudo, curación).
+var _anillos: Array[Dictionary] = []
 var _t: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
-func explosion(pos: Vector2, radio: float) -> void:
+## `tipo` es el tipo de proyectil ("bala", "semilla", "rafaga", "muro").
+func explosion(pos: Vector2, radio: float, tipo: String = "bala") -> void:
+	if tipo == "muro":
+		# El muro no explota: polvo y astillas de raíz.
+		for i in 26:
+			var a := _rng.randf_range(PI * 1.1, PI * 1.9)
+			_particulas.append({"pos": pos + Vector2(_rng.randf_range(-35, 35), 0),
+					"vel": Vector2(cos(a), sin(a)) * _rng.randf_range(80.0, 260.0),
+					"vida": _rng.randf_range(0.4, 0.9), "t": 0.0, "r": _rng.randf_range(2.0, 4.0),
+					"color": [DibujoPersonajes.COLOR_CORTEZA, Paleta.MUSGO, Paleta.CREMA_SOL][_rng.randi() % 3]})
+		return
+	if tipo == "rafaga":
+		_anillos.append({"pos": pos, "t": 0.0, "color": Color.WHITE, "radio": 110.0})
+		radio = maxf(radio, 22.0)
 	_explosiones.append({"pos": pos, "radio": radio, "t": 0.0})
 	for i in int(radio * 0.6) + 8:
 		var a := _rng.randf_range(PI * 1.05, PI * 1.95)  # Sobre todo hacia arriba.
@@ -25,6 +40,19 @@ func explosion(pos: Vector2, radio: float) -> void:
 			"t": 0.0, "r": _rng.randf_range(2.0, 4.5),
 			"color": [Paleta.ROCA, Paleta.ROCA_SOMBRA, Paleta.MUSGO, Paleta.MAGMA][_rng.randi() % 4],
 		})
+
+
+func anillo(pos: Vector2, color: Color, radio: float = 60.0) -> void:
+	_anillos.append({"pos": pos, "t": 0.0, "color": color, "radio": radio})
+
+
+## Chispas que suben (curación) o polvo (excavando).
+func chispas(pos: Vector2, color: Color, cantidad: int = 14) -> void:
+	for i in cantidad:
+		_particulas.append({"pos": pos + Vector2(_rng.randf_range(-20, 20), _rng.randf_range(-10, 10)),
+				"vel": Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-260, -120)),
+				"vida": _rng.randf_range(0.5, 0.9), "t": 0.0, "r": _rng.randf_range(2.0, 3.5),
+				"color": color, "flota": true})
 
 
 func texto(pos: Vector2, cadena: String, color: Color) -> void:
@@ -38,7 +66,7 @@ func _process(delta: float) -> void:
 		for p in partida.proyectiles:
 			if p.activo:
 				_estelas.append({"pos": Vector2(p.x, p.y) / Fijo.ESCALA, "t": 0.0,
-						"especial": p.tipo == "especial"})
+						"especial": p.especial, "color": _color_estela(p)})
 	for e in _estelas:
 		e["t"] += delta
 	_estelas = _estelas.filter(func(e: Dictionary) -> bool: return e["t"] < 0.45)
@@ -47,11 +75,15 @@ func _process(delta: float) -> void:
 	_explosiones = _explosiones.filter(func(e: Dictionary) -> bool: return e["t"] < 0.6)
 	for p in _particulas:
 		p["t"] += delta
-		p["vel"] += Vector2(0, 900.0) * delta
+		if not p.get("flota", false):
+			p["vel"] += Vector2(0, 900.0) * delta
 		p["pos"] += p["vel"] * delta
 	_particulas = _particulas.filter(func(p: Dictionary) -> bool: return p["t"] < p["vida"])
 	for t in _textos:
 		t["t"] += delta
+	for a in _anillos:
+		a["t"] += delta
+	_anillos = _anillos.filter(func(a: Dictionary) -> bool: return a["t"] < 0.5)
 	_textos = _textos.filter(func(t: Dictionary) -> bool: return t["t"] < 1.4)
 	queue_redraw()
 
@@ -60,11 +92,16 @@ func _draw() -> void:
 	for e in _estelas:
 		var k: float = 1.0 - e["t"] / 0.45
 		var r := (4.0 if e["especial"] else 6.0) * k
-		draw_circle(e["pos"], r, Color(Paleta.MAGMA.lerp(Paleta.ORO_ATARDECER, 1.0 - k), 0.55 * k))
+		var c: Color = e["color"]
+		draw_circle(e["pos"], r, Color(c.lerp(Color.WHITE, (1.0 - k) * 0.5), 0.55 * k))
 	if partida:
 		for p in partida.proyectiles:
-			if p.activo:
-				_dibujar_bola(Vector2(p.x, p.y) / Fijo.ESCALA, 6.0 if p.tipo == "especial" else 9.0)
+			if p.activo and not p.perforando:
+				_dibujar_proyectil(p)
+	for a in _anillos:
+		var k: float = a["t"] / 0.5
+		draw_arc(a["pos"], a["radio"] * (0.3 + k), 0.0, TAU, 48, Color(a["color"], 0.8 * (1.0 - k)),
+				6.0 * (1.0 - k) + 1.0, true)
 	for e in _explosiones:
 		var k: float = e["t"] / 0.6
 		var r: float = e["radio"] * (0.6 + k * 0.8)
@@ -86,6 +123,54 @@ func _draw() -> void:
 					HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(Paleta.TINTA, alfa))
 			draw_string(fuente, pos - Vector2(ancho / 2.0, 0), t["texto"],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(t["color"], alfa))
+
+
+func _id_dueno(p: ProyectilSim) -> String:
+	return str(partida.jugadores[p.dueno].personaje.get("id", "brasa"))
+
+
+func _color_estela(p: ProyectilSim) -> Color:
+	match p.tipo:
+		"semilla", "muro":
+			return Paleta.MUSGO
+		"rafaga":
+			return Color.WHITE
+	return DibujoPersonajes.COLOR_VELA_RAYA.lerp(Color.WHITE, 0.4) if _id_dueno(p) == "cirro" else Paleta.MAGMA
+
+
+## Cada tipo de proyectil tiene su forma (se lee de la simulación; no la cambia).
+func _dibujar_proyectil(p: ProyectilSim) -> void:
+	var c := Vector2(p.x, p.y) / Fijo.ESCALA
+	var dir := Vector2(p.vx, p.vy).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT
+	match p.tipo:
+		"semilla", "muro":
+			# Semilla alargada con punta, girando en la dirección del vuelo.
+			var n := Vector2(-dir.y, dir.x)
+			var forma := PackedVector2Array([c + dir * 12.0, c + n * 6.0, c - dir * 8.0, c - n * 6.0])
+			var borde := PackedVector2Array([c + dir * 14.5, c + n * 8.0, c - dir * 10.0, c - n * 8.0])
+			draw_colored_polygon(borde, Paleta.TINTA)
+			draw_colored_polygon(forma, DibujoPersonajes.COLOR_CORTEZA if p.tipo == "semilla" else Paleta.MUSGO)
+			draw_line(c - dir * 4.0, c + dir * 8.0, Paleta.MUSGO.lightened(0.3), 2.0)
+		"rafaga":
+			draw_circle(c, 14.0, Color(Color.WHITE, 0.25))
+			draw_arc(c, 10.0, _t * 12.0, _t * 12.0 + PI * 1.4, 16, Color.WHITE, 3.0, true)
+			draw_arc(c, 5.0, -_t * 16.0, -_t * 16.0 + PI * 1.2, 12, Paleta.CIELO_CLARO, 2.5, true)
+		_:
+			if _id_dueno(p) == "cirro":
+				# Dardo: triángulo fino con plumas.
+				var n := Vector2(-dir.y, dir.x)
+				draw_line(c - dir * 12.0, c + dir * 4.0, Paleta.TINTA, 5.0)
+				draw_line(c - dir * 12.0, c + dir * 4.0, DibujoPersonajes.COLOR_MADERA, 2.5)
+				draw_colored_polygon(PackedVector2Array([c + dir * 12.0, c + dir * 3.0 + n * 4.0,
+						c + dir * 3.0 - n * 4.0]), Paleta.TINTA)
+				draw_colored_polygon(PackedVector2Array([c - dir * 8.0, c - dir * 14.0 + n * 6.0,
+						c - dir * 12.0]), DibujoPersonajes.COLOR_VELA_RAYA)
+				draw_colored_polygon(PackedVector2Array([c - dir * 8.0, c - dir * 14.0 - n * 6.0,
+						c - dir * 12.0]), DibujoPersonajes.COLOR_VELA_RAYA)
+			else:
+				_dibujar_bola(c, 6.0 if p.especial else 9.0)
 
 
 func _dibujar_bola(c: Vector2, r: float) -> void:

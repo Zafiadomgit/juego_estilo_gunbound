@@ -5,7 +5,7 @@ extends RefCounted
 ## - `mascara[y * ancho + x]` vale 255 si el píxel es sólido y 0 si está vacío. Usar
 ##   255 permite subir la máscara tal cual como textura L8 para el shader.
 ## - El estado completo del terreno es **semilla + parámetros del mapa + lista de
-##   cráteres**. La máscara se puede reconstruir desde ahí (así lo hará el servidor
+##   operaciones** (cráteres y muros). La máscara se puede reconstruir desde ahí (así lo hará el servidor
 ##   en el hito 3), y lo que se envía por red ocupa muy poco.
 
 const SOLIDO: int = 255
@@ -15,8 +15,12 @@ var ancho: int = 0
 var alto: int = 0
 var semilla: int = 0
 var mascara: PackedByteArray = PackedByteArray()
-## Cada cráter es [x, y, radio] en píxeles, en el orden en que ocurrió.
-var crateres: Array = []
+const OP_CRATER: int = 0
+const OP_MURO: int = 1
+
+## Operaciones en el orden en que ocurrieron (en píxeles):
+##   [OP_CRATER, x, y, radio]   o   [OP_MURO, x, y_base, ancho, alto]
+var operaciones: Array = []
 
 
 ## Crea el terreno de un mapa a partir de su semilla y sus parámetros (de JSON).
@@ -33,11 +37,14 @@ static func generar(p_semilla: int, mapa: Dictionary) -> Terreno:
 	return t
 
 
-## Reconstruye un terreno desde su estado mínimo (semilla + cráteres).
-static func reconstruir(p_semilla: int, mapa: Dictionary, p_crateres: Array) -> Terreno:
+## Reconstruye un terreno desde su estado mínimo (semilla + operaciones).
+static func reconstruir(p_semilla: int, mapa: Dictionary, p_operaciones: Array) -> Terreno:
 	var t := generar(p_semilla, mapa)
-	for c in p_crateres:
-		t.excavar(int(c[0]), int(c[1]), int(c[2]))
+	for op in p_operaciones:
+		if int(op[0]) == OP_CRATER:
+			t.excavar(int(op[1]), int(op[2]), int(op[3]))
+		else:
+			t.levantar_muro(int(op[1]), int(op[2]), int(op[3]), int(op[4]))
 	return t
 
 
@@ -98,9 +105,9 @@ func es_solido(x: int, y: int) -> bool:
 	return mascara[y * ancho + x] != VACIO
 
 
-## Abre un cráter circular y lo apunta en la lista de cráteres.
+## Abre un cráter circular y lo apunta en la lista de operaciones.
 func excavar(cx: int, cy: int, radio: int) -> void:
-	crateres.append([cx, cy, radio])
+	operaciones.append([OP_CRATER, cx, cy, radio])
 	var r2: int = radio * radio
 	for y in range(maxi(cy - radio, 0), mini(cy + radio, alto - 1) + 1):
 		var dy: int = y - cy
@@ -113,6 +120,20 @@ func excavar(cx: int, cy: int, radio: int) -> void:
 		var fila: int = y * ancho
 		for x in range(desde, hasta + 1):
 			mascara[fila + x] = VACIO
+
+
+## Levanta un muro de terreno (raíces) de `ancho_muro` × `alto_muro` píxeles,
+## apoyado en `y_base` y con la parte de arriba redondeada.
+func levantar_muro(cx: int, y_base: int, ancho_muro: int, alto_muro: int) -> void:
+	operaciones.append([OP_MURO, cx, y_base, ancho_muro, alto_muro])
+	var mitad: int = ancho_muro / 2
+	for x in range(maxi(cx - mitad, 0), mini(cx + mitad, ancho - 1) + 1):
+		var dx: int = x - cx
+		# Remate redondeado: las columnas de los lados son un poco más bajas.
+		var recorte: int = mitad - Fijo.raiz(maxi(0, mitad * mitad - dx * dx))
+		var arriba: int = maxi(y_base - alto_muro + recorte, 0)
+		for y in range(arriba, mini(y_base + 6, alto - 1) + 1):
+			mascara[y * ancho + x] = SOLIDO
 
 
 ## Primera fila sólida bajando desde `desde_y` en la columna x, o -1 si no hay.

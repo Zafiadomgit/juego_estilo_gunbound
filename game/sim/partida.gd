@@ -12,10 +12,14 @@ extends RefCounted
 ## Entrada de un tick (Dictionary; las claves que falten no hacen nada):
 ##   "mover": -1 | 0 | 1     moverse a la izquierda o la derecha (gasta combustible)
 ##   "angulo": int           fija el ángulo de tiro (se limita al rango del personaje)
+##   "item": String          usa un ítem: "curacion", "doble" o "escudo" (1 por turno)
 ##   "disparar": int         dispara con esa potencia (0..100)
 ##   "especial": bool        junto con "disparar", usa el disparo especial
 
 enum Fase { APUNTAR, VUELO, ASENTANDO, FIN }
+
+## Ítems del MVP, en el orden fijo que usa el hash.
+const ITEMS: Array[String] = ["curacion", "doble", "escudo"]
 
 var reglas: Dictionary = {}
 var mapa: Dictionary = {}
@@ -34,6 +38,8 @@ var viento: int = 0
 var ticks_pausa: int = 0
 ## Id del ganador, o -1 si es empate (todos caídos a la vez) o aún no terminó.
 var ganador: int = -1
+## Segundo disparo pendiente del ítem "doble": [id_jugador, potencia, especial] o [].
+var disparo_repetido: Array = []
 
 var _eventos: Array[Dictionary] = []
 
@@ -59,6 +65,9 @@ static func nueva(p_semilla: int, p_reglas: Dictionary, p_mapa: Dictionary,
 		j.combustible_max = int(j.personaje["combustible"])
 		j.combustible = j.combustible_max
 		j.angulo = 45
+		var iniciales: Dictionary = p_reglas.get("items_iniciales", {})
+		for clave in ITEMS:
+			j.items[clave] = int(iniciales.get(clave, 0))
 		var px: int = int(apariciones[i % apariciones.size()]) + p.prng.rango(-variacion, variacion)
 		j.mirando = 1 if px < p.terreno.ancho / 2 else -1
 		p._colocar_en_suelo(j, px)
@@ -97,12 +106,18 @@ func _tick_apuntar(entrada: Dictionary) -> void:
 	if entrada.has("angulo"):
 		j.angulo = Fijo.limitar(int(entrada["angulo"]),
 				int(j.personaje["angulo_minimo"]), int(j.personaje["angulo_maximo"]))
+	if entrada.has("item"):
+		_usar_item(j, str(entrada["item"]))
 	var dir: int = int(entrada.get("mover", 0))
 	if dir != 0 and not j.cayendo:
 		_mover(j, signi(dir))
 	if entrada.has("disparar") and not j.cayendo:
 		var especial: bool = bool(entrada.get("especial", false)) and j.enfriamiento_especial == 0
-		_disparar(j, Fijo.limitar(int(entrada["disparar"]), 0, 100), especial)
+		var potencia: int = Fijo.limitar(int(entrada["disparar"]), 0, 100)
+		_disparar(j, potencia, especial)
+		if j.doble_pendiente:
+			j.doble_pendiente = false
+			disparo_repetido = [j.id, potencia, especial]
 		return
 	ticks_restantes -= 1
 	if ticks_restantes <= 0:
@@ -116,9 +131,21 @@ func _tick_vuelo() -> void:
 		if p.activo:
 			_mover_proyectil(p)
 			quedan = quedan or p.activo
-	if not quedan:
-		proyectiles.clear()
-		_terminar_acciones()
+	if quedan:
+		return
+	proyectiles.clear()
+	# Ítem "doble": cuando todo se resuelve, sale el segundo disparo igual.
+	if not disparo_repetido.is_empty():
+		var j := jugadores[int(disparo_repetido[0])]
+		var potencia: int = int(disparo_repetido[1])
+		var especial: bool = bool(disparo_repetido[2])
+		disparo_repetido = []
+		if j.vivo and not j.cayendo:
+			_lanzar(j, potencia, especial)
+			_emitir({"tipo": "disparo", "jugador": j.id, "potencia": potencia,
+					"especial": especial, "repetido": true})
+			return
+	_terminar_acciones()
 
 
 func _tick_asentando() -> void:
@@ -168,14 +195,38 @@ func _pasar_turno() -> void:
 func _empezar_turno() -> void:
 	turno += 1
 	fase = Fase.APUNTAR
+	disparo_repetido = []
 	var maximo: int = int(reglas["viento_maximo"])
 	viento = prng.rango(-maximo, maximo)
 	ticks_restantes = int(reglas["segundos_por_turno"]) * int(reglas["ticks_por_segundo"])
 	var j := jugadores[activo]
 	j.combustible = j.combustible_max
+	j.item_usado = false
+	# El escudo dura hasta el inicio del siguiente turno propio.
+	j.escudo = 0
 	if j.enfriamiento_especial > 0:
 		j.enfriamiento_especial -= 1
 	_emitir({"tipo": "turno", "jugador": activo, "turno": turno, "viento": viento})
+
+
+# --- Ítems -----------------------------------------------------------------------
+
+func _usar_item(j: JugadorSim, item: String) -> void:
+	if j.item_usado or int(j.items.get(item, 0)) <= 0:
+		return
+	match item:
+		"curacion":
+			var cura: int = j.vida_max * int(reglas["curacion_porcentaje"]) / 100
+			j.vida = mini(j.vida_max, j.vida + cura)
+		"doble":
+			j.doble_pendiente = true
+		"escudo":
+			j.escudo = int(reglas["escudo_cantidad"])
+		_:
+			return
+	j.items[item] = int(j.items[item]) - 1
+	j.item_usado = true
+	_emitir({"tipo": "item", "jugador": j.id, "item": item})
 
 
 # --- Movimiento ----------------------------------------------------------------
@@ -233,7 +284,8 @@ func _colocar_en_suelo(j: JugadorSim, px: int) -> void:
 	j.y = (terreno.primer_solido_bajo(x_ok, 0) - 1) * Fijo.ESCALA
 
 
-## Gravedad para todos los jugadores: si no hay suelo bajo los pies, caen.
+## Gravedad para todos los jugadores: si no hay suelo bajo los pies, caen. También
+## mueve a los que salieron despedidos por un empuje (velocidad horizontal).
 func _aplicar_gravedad() -> void:
 	for j in jugadores:
 		if not j.vivo:
@@ -245,8 +297,26 @@ func _aplicar_gravedad() -> void:
 				continue
 			j.cayendo = true
 			j.vy = 0
+			j.vx = 0
 			j.y_inicio_caida = pie
+		# Desplazamiento horizontal (empuje): se frena contra las paredes.
+		if j.vx != 0:
+			var nx: int = j.x + j.vx
+			if terreno.es_solido(nx / Fijo.ESCALA, pie) or terreno.es_solido(nx / Fijo.ESCALA, pie - 10):
+				j.vx = 0
+			else:
+				j.x = nx
+				px = j.x / Fijo.ESCALA
 		j.vy = mini(j.vy + int(reglas["gravedad"]), int(reglas["velocidad_caida_maxima"]))
+		if j.vy < 0:
+			# Subiendo (por un empuje): se para si toca techo.
+			var arriba: int = (j.y + j.vy) / Fijo.ESCALA
+			if terreno.es_solido(px, arriba - 2 * int(j.personaje["altura_centro"])):
+				j.vy = 0
+			else:
+				j.y += j.vy
+				j.y_inicio_caida = mini(j.y_inicio_caida, j.y / Fijo.ESCALA)
+			continue
 		# Baja píxel a píxel para no atravesar el suelo.
 		var destino: int = (j.y + j.vy) / Fijo.ESCALA
 		var aterriza: bool = false
@@ -261,6 +331,7 @@ func _aplicar_gravedad() -> void:
 			j.y = pie * Fijo.ESCALA
 			j.cayendo = false
 			j.vy = 0
+			j.vx = 0
 			var altura: int = pie - j.y_inicio_caida
 			var dano: int = maxi(0, altura - int(reglas["caida_umbral"])) * int(reglas["caida_dano_por_pixel"])
 			_emitir({"tipo": "aterriza", "jugador": j.id, "altura": altura})
@@ -280,22 +351,29 @@ func _aplicar_gravedad() -> void:
 
 func _disparar(j: JugadorSim, potencia: int, especial: bool) -> void:
 	j.ultima_potencia = potencia
+	_lanzar(j, potencia, especial)
+	if especial:
+		j.enfriamiento_especial = int(j.personaje["especial"]["enfriamiento_turnos"]) + 1
+	_emitir({"tipo": "disparo", "jugador": j.id, "potencia": potencia, "especial": especial})
+
+
+## Crea los proyectiles de un disparo (uno, o varios en abanico) y pasa a VUELO.
+func _lanzar(j: JugadorSim, potencia: int, especial: bool) -> void:
 	var datos: Dictionary = j.personaje["especial"] if especial else j.personaje["disparo"]
 	var cantidad: int = int(datos.get("cantidad", 1))
 	var separacion: int = int(datos.get("separacion_angulo", 0))
 	for k in cantidad:
 		var desfase: int = (k - (cantidad - 1) / 2) * separacion if cantidad > 1 else 0
-		proyectiles.append(_crear_proyectil(j, j.angulo + desfase, potencia, datos, especial))
-	if especial:
-		j.enfriamiento_especial = int(j.personaje["especial"]["enfriamiento_turnos"]) + 1
+		proyectiles.append(crear_proyectil(j, j.angulo + desfase, potencia, datos, especial))
 	fase = Fase.VUELO
-	_emitir({"tipo": "disparo", "jugador": j.id, "potencia": potencia, "especial": especial})
 
 
-func _crear_proyectil(j: JugadorSim, angulo: int, potencia: int, datos: Dictionary,
+## Crea un proyectil (también lo usa la IA para probar tiros sin disparar).
+func crear_proyectil(j: JugadorSim, angulo: int, potencia: int, datos: Dictionary,
 		especial: bool) -> ProyectilSim:
 	var p := ProyectilSim.new()
-	var velocidad: int = potencia * int(reglas["velocidad_por_potencia"])
+	var velocidad: int = potencia * int(reglas["velocidad_por_potencia"]) \
+			* int(datos.get("velocidad_mil", 1000)) / 1000
 	var cos_a: int = Fijo.coseno(angulo)
 	var sin_a: int = Fijo.seno(angulo)
 	# Sale de la boca del cañón (a 28 px del centro, en la dirección de tiro).
@@ -303,58 +381,111 @@ func _crear_proyectil(j: JugadorSim, angulo: int, potencia: int, datos: Dictiona
 	p.y = j.centro_y() - 28 * sin_a * Fijo.ESCALA / Fijo.ESCALA_TRIG
 	p.vx = j.mirando * velocidad * cos_a / Fijo.ESCALA_TRIG
 	p.vy = -velocidad * sin_a / Fijo.ESCALA_TRIG
-	p.dano = int(datos["dano"])
-	p.radio_crater = int(datos["radio_crater"])
-	p.radio_dano = int(datos["radio_dano"])
+	p.tipo = str(datos.get("tipo", "bala"))
+	p.dano = int(datos.get("dano", 0))
+	p.radio_crater = int(datos.get("radio_crater", 0))
+	p.radio_dano = int(datos.get("radio_dano", 0))
+	p.viento_mil = int(datos.get("viento_mil", 1000))
+	p.empuje = int(datos.get("empuje", 0))
+	p.perforacion = int(datos.get("perforacion_ticks", 0))
+	p.radio_tunel = int(datos.get("radio_tunel", 0))
+	p.muro_ancho = int(datos.get("muro_ancho", 0))
+	p.muro_alto = int(datos.get("muro_alto", 0))
 	p.dueno = j.id
-	p.tipo = "especial" if especial else "normal"
+	p.especial = especial
 	return p
 
 
-func _mover_proyectil(p: ProyectilSim) -> void:
+## Resultado de mover un proyectil un tick.
+enum Choque { NADA, FUERA, TERRENO, JUGADOR }
+
+
+## Mueve el proyectil un tick (viento, gravedad y subpasos) y dice si chocó.
+## No modifica el terreno ni a los jugadores: la usan el disparo real y la IA.
+## `paso_max` es el largo máximo de un subpaso en milipíxeles (1500 en el disparo
+## real; la IA puede usar pasos más largos para probar tiros más rápido).
+func avanzar_proyectil(p: ProyectilSim, atravesar_terreno: bool, paso_max: int = 1500) -> Choque:
 	p.ticks_vida += 1
-	p.vx += viento * int(reglas["aceleracion_por_viento"])
+	p.vx += viento * int(reglas["aceleracion_por_viento"]) * p.viento_mil / 1000
 	p.vy += int(reglas["gravedad"])
-	# Subpasos de como mucho 1,5 px para no atravesar terreno fino ni jugadores.
-	var subpasos: int = maxi(Fijo.absoluto(p.vx), Fijo.absoluto(p.vy)) / 1500 + 1
+	var subpasos: int = maxi(Fijo.absoluto(p.vx), Fijo.absoluto(p.vy)) / paso_max + 1
 	var dx: int = p.vx / subpasos
 	var dy: int = p.vy / subpasos
-	for s in subpasos:
-		p.x += dx
-		p.y += dy
-		var px: int = p.x / Fijo.ESCALA
-		var py: int = p.y / Fijo.ESCALA
-		if p.x < 0 or px >= terreno.ancho or py >= terreno.alto:
-			p.activo = false
-			_emitir({"tipo": "perdido", "x": px, "y": py})
-			return
-		if _toca_jugador(p) or terreno.es_solido(px, py):
-			_explotar(p, px, py)
-			return
-	if p.ticks_vida > int(reglas["vuelo_maximo_ticks"]):
-		p.activo = false
-		_emitir({"tipo": "perdido", "x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA})
-
-
-func _toca_jugador(p: ProyectilSim) -> bool:
+	# Descarte rápido: solo se miran los jugadores que este tramo puede alcanzar.
+	# (Es exacto: un jugador más lejos que el tramo + su radio no puede tocarse.)
+	var cercanos: Array = []
+	var tramo: int = (Fijo.absoluto(p.vx) + Fijo.absoluto(p.vy)) / Fijo.ESCALA + 2
 	for j in jugadores:
 		if not j.vivo:
 			continue
 		if j.id == p.dueno and p.ticks_vida <= int(reglas["ticks_gracia_propio"]):
 			continue
-		var dx: int = (p.x - j.x) / Fijo.ESCALA
-		var dy: int = (p.y - j.centro_y()) / Fijo.ESCALA
 		var r: int = int(j.personaje["radio_cuerpo"])
-		if dx * dx + dy * dy <= r * r:
-			return true
-	return false
+		var cy: int = j.centro_y()
+		if Fijo.absoluto(p.x - j.x) / Fijo.ESCALA <= tramo + r and Fijo.absoluto(p.y - cy) / Fijo.ESCALA <= tramo + r:
+			cercanos.append([j.x, cy, r * r])
+	var mascara := terreno.mascara
+	var ancho: int = terreno.ancho
+	var alto: int = terreno.alto
+	for s in subpasos:
+		p.x += dx
+		p.y += dy
+		var px: int = p.x / Fijo.ESCALA
+		var py: int = p.y / Fijo.ESCALA
+		if p.x < 0 or px >= ancho or py >= alto:
+			return Choque.FUERA
+		for c in cercanos:
+			var ddx: int = (p.x - int(c[0])) / Fijo.ESCALA
+			var ddy: int = (p.y - int(c[1])) / Fijo.ESCALA
+			if ddx * ddx + ddy * ddy <= int(c[2]):
+				return Choque.JUGADOR
+		if not atravesar_terreno and py >= 0 and mascara[py * ancho + px] != Terreno.VACIO:
+			return Choque.TERRENO
+	if p.ticks_vida > int(reglas["vuelo_maximo_ticks"]):
+		return Choque.FUERA
+	return Choque.NADA
 
 
-func _explotar(p: ProyectilSim, px: int, py: int) -> void:
+func _mover_proyectil(p: ProyectilSim) -> void:
+	var antes := Vector2i(p.x, p.y)
+	var choque := avanzar_proyectil(p, p.perforando)
+	var px: int = p.x / Fijo.ESCALA
+	var py: int = p.y / Fijo.ESCALA
+	match choque:
+		Choque.FUERA:
+			p.activo = false
+			_emitir({"tipo": "perdido", "x": px, "y": py})
+			return
+		Choque.JUGADOR:
+			_impacto(p, px, py)
+			return
+		Choque.TERRENO:
+			if p.tipo == "semilla" and p.perforacion > 0:
+				# Empieza a excavar: sigue de largo dentro del terreno.
+				p.perforando = true
+				_emitir({"tipo": "excavando", "x": px, "y": py})
+			else:
+				_impacto(p, px, py)
+				return
+	if p.perforando:
+		# Túnel: excava en el punto medio y en el final del tramo de este tick.
+		var medio := (antes + Vector2i(p.x, p.y)) / 2
+		terreno.excavar(medio.x / Fijo.ESCALA, medio.y / Fijo.ESCALA, p.radio_tunel)
+		terreno.excavar(px, py, p.radio_tunel)
+		p.perforacion -= 1
+		if p.perforacion <= 0:
+			_impacto(p, px, py)
+
+
+## El proyectil llega a su destino: cráter, muro o empuje, y daño.
+func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 	p.activo = false
-	terreno.excavar(px, py, p.radio_crater)
+	if p.tipo == "muro":
+		_levantar_muro(px, py, p.muro_ancho, p.muro_alto)
+	elif p.radio_crater > 0:
+		terreno.excavar(px, py, p.radio_crater)
 	_emitir({"tipo": "explosion", "x": px, "y": py, "radio": p.radio_crater,
-			"especial": p.tipo == "especial"})
+			"especial": p.especial, "proyectil": p.tipo})
 	for j in jugadores:
 		if not j.vivo:
 			continue
@@ -362,14 +493,55 @@ func _explotar(p: ProyectilSim, px: int, py: int) -> void:
 		var dy: int = j.centro_y() / Fijo.ESCALA - py
 		var d: int = Fijo.raiz(dx * dx + dy * dy)
 		var alcance: int = p.radio_dano + int(j.personaje["radio_cuerpo"])
-		if d < alcance:
-			# Daño lineal: máximo en el centro, 0 en el borde del alcance.
-			var dano: int = p.dano * (alcance - d) / alcance
-			if dano > 0:
-				_danar(j, dano, "explosion")
+		if d >= alcance:
+			continue
+		# Daño lineal: máximo en el centro, 0 en el borde del alcance.
+		var dano: int = p.dano * (alcance - d) / alcance
+		dano = dano * (1000 - j.blindaje()) / 1000
+		if dano > 0:
+			_danar(j, dano, "explosion")
+		if p.empuje > 0 and j.vivo:
+			_empujar(j, dx if dx != 0 else signi(p.vx), p.empuje * (alcance - d) / alcance)
+
+
+## Lanza al jugador hacia `direccion` (signo) con la fuerza dada.
+func _empujar(j: JugadorSim, direccion: int, fuerza: int) -> void:
+	if fuerza <= 0:
+		return
+	j.vx = signi(direccion) * fuerza
+	j.vy = -fuerza / 2
+	if not j.cayendo:
+		j.cayendo = true
+		j.y_inicio_caida = j.y / Fijo.ESCALA
+	_emitir({"tipo": "empuje", "jugador": j.id})
+
+
+## Muro de raíces. Si algún jugador queda dentro, sube a la parte de arriba.
+func _levantar_muro(px: int, py: int, ancho: int, alto: int) -> void:
+	terreno.levantar_muro(px, py, ancho, alto)
+	for j in jugadores:
+		if not j.vivo:
+			continue
+		var jx: int = j.x / Fijo.ESCALA
+		var pie: int = j.y / Fijo.ESCALA
+		if terreno.es_solido(jx, pie):
+			while pie > 0 and terreno.es_solido(jx, pie):
+				pie -= 1
+			j.y = pie * Fijo.ESCALA
+			j.cayendo = false
+			j.vy = 0
+			j.vx = 0
 
 
 func _danar(j: JugadorSim, cantidad: int, causa: String) -> void:
+	var absorbido: int = 0
+	if j.escudo > 0 and causa != "caida":
+		absorbido = mini(j.escudo, cantidad)
+		j.escudo -= absorbido
+		cantidad -= absorbido
+		_emitir({"tipo": "escudo", "jugador": j.id, "absorbido": absorbido})
+	if cantidad <= 0:
+		return
 	j.vida = maxi(0, j.vida - cantidad)
 	_emitir({"tipo": "dano", "jugador": j.id, "cantidad": cantidad, "causa": causa})
 	if j.vida == 0 and j.vivo:
@@ -385,18 +557,20 @@ func _emitir(evento: Dictionary) -> void:
 # --- Utilidades -----------------------------------------------------------------
 
 ## Hash del estado completo. Dos simulaciones con las mismas entradas dan el mismo
-## hash en cada tick. El terreno entra como su lista de cráteres (su estado real).
+## hash en cada tick. El terreno entra como su lista de operaciones (su estado real).
 func hash_estado() -> int:
 	var h: int = Fijo.HASH_INICIAL
 	for v in [semilla, tick, turno, activo, int(fase), ticks_restantes, viento,
 			ticks_pausa, ganador, prng.estado]:
 		h = Fijo.hash_mezclar(h, v)
+	for v in disparo_repetido:
+		h = Fijo.hash_mezclar(h, int(v))
 	for j in jugadores:
 		h = j.mezclar_hash(h)
 	for p in proyectiles:
 		h = p.mezclar_hash(h)
-	for c in terreno.crateres:
-		for v in c:
+	for op in terreno.operaciones:
+		for v in op:
 			h = Fijo.hash_mezclar(h, int(v))
 	return h
 
@@ -409,3 +583,19 @@ func jugador_activo() -> JugadorSim:
 func segundos_restantes() -> int:
 	var tps: int = int(reglas["ticks_por_segundo"])
 	return (ticks_restantes + tps - 1) / tps
+
+
+## Prueba un tiro sin dispararlo: devuelve el punto (en píxeles) donde chocaría y si
+## le dio a un jugador. La IA la usa para elegir ángulo y potencia.
+## Con `paso_max` mayor que 1500 es más rápida y un poco menos exacta (±1-2 px).
+func probar_tiro(j: JugadorSim, angulo: int, potencia: int, especial: bool,
+		paso_max: int = 1500) -> Dictionary:
+	var datos: Dictionary = j.personaje["especial"] if especial else j.personaje["disparo"]
+	var p := crear_proyectil(j, angulo, potencia, datos, especial)
+	while true:
+		var choque := avanzar_proyectil(p, false, paso_max)
+		if choque == Choque.NADA:
+			continue
+		return {"x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA,
+				"fuera": choque == Choque.FUERA, "jugador": choque == Choque.JUGADOR}
+	return {}

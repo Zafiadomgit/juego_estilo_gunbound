@@ -20,6 +20,8 @@ Cada asset que entra al repo necesita una fila aquí. Sin fila, no entra en `mai
 | `game/icon.svg` (icono de la app) | **Hecho a mano** en SVG con la paleta de la guía de estilo | — | 2026-12-18 | Propio | ok-comercial (provisional hasta el icono final) | — |
 | Brasa, fondo, terreno, efectos y HUD del juego (`game/render/*.gd`, `game/render/terreno.gdshader`, `game/ui/hud.gd`) | **Dibujados por código** (formas vectoriales y shader), sin imágenes | — | 2026-12-18 | Propio | ok-comercial | — |
 | `docs/arte/hito1/*.png` | Capturas del prototipo (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
+| Cirro, Raíz, iconos de ítems y especiales, tutorial, tarjetas de selección y paletas de los mapas (`game/render/dibujo_personajes.gd`, `game/ui/*.gd`, `game/data/mapas/*.json`) | **Dibujados por código** (formas vectoriales y shader), sin imágenes | — | 2026-12-18 | Propio | ok-comercial | — |
+| `docs/arte/hito2/*.png` | Capturas del hito 2 (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 
 ## Reciclados de Fendaria
 

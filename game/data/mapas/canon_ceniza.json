@@ -1,0 +1,61 @@
+{
+  "_comentario": "Cañón de ceniza: dos mesetas altas de basalto separadas por un cañón profundo, con un pilar en el medio. Castiga los tiros rasantes: hay que tirar por arriba.",
+  "id": "canon_ceniza",
+  "nombre": "Cañón de ceniza",
+  "nombre_en": "Ash canyon",
+  "ancho": 2400,
+  "alto": 1200,
+  "islas": [
+    {
+      "x0": 120,
+      "x1": 980,
+      "altura_base": 520,
+      "grosor": 420,
+      "amplitud_superficie": 50,
+      "paso_superficie": 180,
+      "amplitud_panza": 70,
+      "caida_bordes": 60
+    },
+    {
+      "x0": 1110,
+      "x1": 1290,
+      "altura_base": 430,
+      "grosor": 360,
+      "amplitud_superficie": 30,
+      "paso_superficie": 90,
+      "amplitud_panza": 40,
+      "caida_bordes": 110
+    },
+    {
+      "x0": 1420,
+      "x1": 2280,
+      "altura_base": 540,
+      "grosor": 420,
+      "amplitud_superficie": 50,
+      "paso_superficie": 180,
+      "amplitud_panza": 70,
+      "caida_bordes": 60
+    }
+  ],
+  "aparicion_x": [
+    480,
+    1920
+  ],
+  "aparicion_variacion": 140,
+  "musica": "res://assets/audio/music/ceniza.ogg",
+  "ambiente": "ceniza",
+  "paleta": {
+    "musgo": "#8C8580",
+    "musgo_claro": "#B5ADA4",
+    "roca": "#4A3F3D",
+    "roca_clara": "#62524C",
+    "sombra": "#231F20",
+    "veta": "#FF7A1A",
+    "veta_fuerza": 100,
+    "cielo_arriba": "#6E4A5A",
+    "cielo_abajo": "#F0A86E",
+    "sol": "#FFD9A0",
+    "islas_lejanas": "#8F5E63",
+    "nube": "#C9A99A"
+  }
+}

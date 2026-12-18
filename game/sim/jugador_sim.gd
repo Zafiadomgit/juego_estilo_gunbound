@@ -8,7 +8,8 @@ var equipo: int = 0
 ## Posición de los pies, en milipíxeles.
 var x: int = 0
 var y: int = 0
-## Velocidad vertical al caer, en milipíxeles por tick.
+## Velocidad al caer o al salir despedido, en milipíxeles por tick.
+var vx: int = 0
 var vy: int = 0
 var cayendo: bool = false
 ## Altura (en píxeles) donde empezó la caída, para el daño por caída.
@@ -26,6 +27,14 @@ var vivo: bool = true
 var enfriamiento_especial: int = 0
 ## Potencia del último disparo (la UI la marca como referencia "ANT.").
 var ultima_potencia: int = -1
+## Escudo activo: absorbe este daño hasta el inicio de su siguiente turno.
+var escudo: int = 0
+## Ítems que le quedan: {"curacion": n, "doble": n, "escudo": n}.
+var items: Dictionary = {}
+## El próximo disparo sale dos veces (ítem "doble").
+var doble_pendiente: bool = false
+## Ya usó un ítem este turno (máximo uno por turno).
+var item_usado: bool = false
 ## Datos del personaje (de JSON); no cambian durante la partida.
 var personaje: Dictionary = {}
 
@@ -37,7 +46,16 @@ func centro_y() -> int:
 
 ## Mezcla el estado en un hash (orden fijo de campos).
 func mezclar_hash(h: int) -> int:
-	for v in [id, equipo, x, y, vy, int(cayendo), y_inicio_caida, vida, combustible,
-			angulo, mirando, int(vivo), enfriamiento_especial, ultima_potencia]:
+	for v in [id, equipo, x, y, vx, vy, int(cayendo), y_inicio_caida, vida, combustible,
+			angulo, mirando, int(vivo), enfriamiento_especial, ultima_potencia, escudo,
+			int(doble_pendiente), int(item_usado)]:
 		h = Fijo.hash_mezclar(h, v)
+	# Ítems en orden fijo (no se depende del orden interno del diccionario).
+	for clave in Partida.ITEMS:
+		h = Fijo.hash_mezclar(h, int(items.get(clave, 0)))
 	return h
+
+
+## Blindaje en milésimas (250 = recibe un 25 % menos de daño de explosiones).
+func blindaje() -> int:
+	return int(personaje.get("blindaje", 0))

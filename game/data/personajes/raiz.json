@@ -1,0 +1,44 @@
+{
+  "_comentario": "Raíz, tortuga de asedio. Blindada (blindaje en milésimas: recibe un 25 % menos de daño de explosión) y lenta. Su semilla excava un túnel antes de reventar. El especial levanta un muro de raíces donde cae.",
+  "id": "raiz",
+  "nombre": "Raíz",
+  "descripcion": {
+    "es": "Tortuga blindada y lenta. Perfora y levanta muros.",
+    "en": "Slow armored tortoise. Drills and raises walls."
+  },
+  "vida": 1100,
+  "combustible": 70,
+  "velocidad_movimiento": 600,
+  "costo_movimiento": 1,
+  "costo_subida": 2,
+  "subida_maxima": 4,
+  "angulo_minimo": 15,
+  "angulo_maximo": 80,
+  "radio_cuerpo": 25,
+  "altura_centro": 22,
+  "blindaje": 250,
+  "disparo": {
+    "tipo": "semilla",
+    "nombre": "Semilla taladro",
+    "nombre_en": "Drill seed",
+    "dano": 320,
+    "radio_crater": 40,
+    "radio_dano": 64,
+    "velocidad_mil": 900,
+    "viento_mil": 700,
+    "perforacion_ticks": 14,
+    "radio_tunel": 13
+  },
+  "especial": {
+    "tipo": "muro",
+    "nombre": "Muro de raíces",
+    "nombre_en": "Root wall",
+    "dano": 0,
+    "radio_crater": 0,
+    "radio_dano": 0,
+    "velocidad_mil": 900,
+    "muro_ancho": 70,
+    "muro_alto": 110,
+    "enfriamiento_turnos": 2
+  }
+}

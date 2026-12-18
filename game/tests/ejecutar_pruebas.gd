@@ -28,8 +28,20 @@ func _init() -> void:
 	_probar("Tiempo agotado pasa el turno", _prueba_tiempo)
 	_probar("Combustible limita el movimiento", _prueba_combustible)
 	_probar("Especial: 3 proyectiles y enfriamiento", _prueba_especial)
+	_probar("Los tres mapas se generan con suelo en las apariciones", _prueba_mapas)
+	_probar("Ítem curación: cura y se gasta", _prueba_curacion)
+	_probar("Ítem escudo: absorbe daño", _prueba_escudo)
+	_probar("Ítem doble: el disparo sale dos veces", _prueba_doble)
+	_probar("Solo un ítem por turno", _prueba_un_item)
+	_probar("Blindaje de Raíz reduce el daño", _prueba_blindaje)
+	_probar("Semilla de Raíz excava un túnel", _prueba_tunel)
+	_probar("Muro de Raíz levanta terreno y se reconstruye", _prueba_muro)
+	_probar("Ráfaga de Cirro empuja al rival", _prueba_rafaga)
+	_probar("El viento afecta más al dardo de Cirro", _prueba_viento_cirro)
+	_probar("IA difícil acierta sin viento", _prueba_ia_acierta)
 	_probar("Repetición: mismas entradas, mismo estado", _prueba_repeticion)
 	_probar("Partidas completas con bots al azar terminan", _prueba_partidas_completas)
+	_probar("Partidas IA contra IA terminan (3 niveles)", _prueba_ia_contra_ia)
 	if generar:
 		_generar_vector()
 	_probar("Vector de referencia (para la versión en TypeScript)", _prueba_vector)
@@ -50,8 +62,8 @@ func _probar(nombre: String, prueba: Callable) -> void:
 # --- Utilidades -------------------------------------------------------------------
 
 ## Partida con el terreno plano y controlado, para pruebas de reglas concretas.
-func _partida_plana(alto_suelo: int = 800) -> Partida:
-	var p := Datos.partida_hito1(1234)
+func _partida_plana(alto_suelo: int = 800, ids: Array = ["brasa", "brasa"]) -> Partida:
+	var p := Datos.partida(1234, "pradera_flotante", ids)
 	p.terreno.mascara.fill(Terreno.VACIO)
 	for y in range(alto_suelo, p.terreno.alto):
 		for x in range(100, p.terreno.ancho - 100):
@@ -83,10 +95,10 @@ func _hay_evento(eventos: Array[Dictionary], tipo: String) -> bool:
 func _guion() -> Array:
 	return [
 		[1, {"mover": 1}], [2, {"mover": 1}], [3, {"mover": 1}], [40, {"angulo": 52}],
-		[60, {"disparar": 71}],
+		[55, {"item": "escudo"}], [60, {"disparar": 71}],
 		[400, {"mover": -1}], [401, {"mover": -1}], [420, {"angulo": 38}],
 		[430, {"disparar": 64, "especial": true}],
-		[900, {"angulo": 60}], [905, {"disparar": 88}],
+		[900, {"angulo": 60}], [902, {"item": "doble"}], [905, {"disparar": 88}],
 	]
 
 
@@ -164,7 +176,7 @@ func _prueba_terreno_reconstruir() -> String:
 	a.excavar(500, 560, 46)
 	a.excavar(520, 600, 30)
 	a.excavar(1900, 640, 60)
-	var b := Terreno.reconstruir(5, mapa, a.crateres)
+	var b := Terreno.reconstruir(5, mapa, a.operaciones)
 	if a.mascara != b.mascara:
 		return "la reconstrucción no coincide"
 	if a.es_solido(500, 560):
@@ -180,8 +192,8 @@ func _prueba_crater() -> String:
 	var eventos := _hasta_apuntar(p)
 	if not _hay_evento(eventos, "explosion"):
 		return "no hubo explosión"
-	if p.terreno.crateres.size() != 1:
-		return "se esperaba 1 cráter y hay %d" % p.terreno.crateres.size()
+	if p.terreno.operaciones.size() != 1:
+		return "se esperaba 1 cráter y hay %d" % p.terreno.operaciones.size()
 	if j.ultima_potencia != 40:
 		return "no se guardó la última potencia"
 	return ""
@@ -202,7 +214,7 @@ func _prueba_impacto() -> String:
 		if e["tipo"] == "dano" and e["jugador"] == b.id:
 			danado = true
 	if not danado:
-		return "el rival no recibió daño (cráteres: %s)" % str(p.terreno.crateres)
+		return "el rival no recibió daño (cráteres: %s)" % str(p.terreno.operaciones)
 	return ""
 
 
@@ -313,7 +325,8 @@ func _prueba_repeticion() -> String:
 ## todas deben terminar.
 func _prueba_partidas_completas() -> String:
 	for semilla in [1, 2, 3]:
-		var p := Datos.partida_hito1(semilla)
+		var p := Datos.partida(semilla, Datos.MAPAS[semilla - 1],
+				[Datos.PERSONAJES[semilla - 1], Datos.PERSONAJES[semilla % 3]])
 		var bot := Prng.new(semilla * 31)
 		var terminada := false
 		for t in 60 * 60 * 30:
@@ -323,6 +336,8 @@ func _prueba_partidas_completas() -> String:
 				if r < 3:
 					entrada = {"disparar": bot.rango(35, 95), "especial": bot.rango(0, 3) == 0,
 							"angulo": bot.rango(20, 75)}
+				elif r < 5:
+					entrada = {"item": Partida.ITEMS[bot.rango(0, 2)]}
 				elif r < 30:
 					entrada = {"mover": bot.rango(-1, 1)}
 			p.paso(entrada)
@@ -331,6 +346,236 @@ func _prueba_partidas_completas() -> String:
 				break
 		if not terminada:
 			return "la partida con semilla %d no terminó (turno %d)" % [semilla, p.turno]
+	return ""
+
+
+func _prueba_mapas() -> String:
+	for id in Datos.MAPAS:
+		var mapa := Datos.mapa(id)
+		if mapa.is_empty():
+			return "no se pudo leer el mapa %s" % id
+		var t := Terreno.generar(42, mapa)
+		for x in mapa["aparicion_x"]:
+			if t.primer_solido_bajo(int(x), 0) < 0:
+				return "%s: sin suelo en x=%d" % [id, int(x)]
+		var p := Datos.partida(42, id, ["cirro", "raiz"])
+		for j in p.jugadores:
+			if j.cayendo or not j.vivo:
+				return "%s: el jugador %d no aparece apoyado" % [id, j.id]
+	return ""
+
+
+func _prueba_curacion() -> String:
+	var p := _partida_plana()
+	var j := p.jugador_activo()
+	j.vida = 400
+	p.paso({"item": "curacion"})
+	var esperado: int = 400 + j.vida_max * int(p.reglas["curacion_porcentaje"]) / 100
+	if j.vida != esperado:
+		return "vida %d, esperada %d" % [j.vida, esperado]
+	if int(j.items["curacion"]) != 0:
+		return "el ítem no se gastó"
+	return ""
+
+
+func _prueba_escudo() -> String:
+	var p := _partida_plana()
+	var a := p.jugador_activo()
+	var b := p.jugadores[1 - a.id]
+	b.escudo = int(p.reglas["escudo_cantidad"])
+	b.x = a.x + a.mirando * 220 * Fijo.ESCALA
+	b.y = a.y
+	p.paso({"angulo": 45})
+	p.paso({"disparar": 30})
+	var eventos := _hasta_apuntar(p)
+	if not _hay_evento(eventos, "escudo"):
+		return "el escudo no absorbió nada"
+	var dano_total := 0
+	for e in eventos:
+		if e["tipo"] == "dano" and e["jugador"] == b.id:
+			dano_total += int(e["cantidad"])
+	if b.vida_max - b.vida != dano_total:
+		return "cuentas de vida incoherentes"
+	if dano_total >= 300:
+		return "el escudo no redujo el daño (%d)" % dano_total
+	return ""
+
+
+func _prueba_doble() -> String:
+	var p := _partida_plana()
+	p.paso({"item": "doble"})
+	p.paso({"angulo": 50})
+	p.paso({"disparar": 35})
+	var eventos := _hasta_apuntar(p)
+	var disparos := 0
+	var explosiones := 0
+	for e in eventos:
+		if e["tipo"] == "disparo":
+			disparos += 1
+		if e["tipo"] == "explosion":
+			explosiones += 1
+	# El primer disparo ocurrió fuera de `eventos`; aquí cuenta solo el repetido.
+	if disparos != 1 or explosiones != 2:
+		return "disparos repetidos %d, explosiones %d" % [disparos, explosiones]
+	return ""
+
+
+func _prueba_un_item() -> String:
+	var p := _partida_plana()
+	var j := p.jugador_activo()
+	j.vida = 300
+	p.paso({"item": "curacion"})
+	p.paso({"item": "escudo"})
+	if j.escudo != 0 or int(j.items["escudo"]) != 1:
+		return "se pudo usar un segundo ítem en el mismo turno"
+	return ""
+
+
+## Daño que recibe `id_victima` de un tiro directo de Brasa a 220 px.
+func _dano_recibido(ids: Array) -> int:
+	var p := _partida_plana(800, ids)
+	p.activo = 0
+	var a := p.jugadores[0]
+	var b := p.jugadores[1]
+	a.mirando = 1
+	b.x = a.x + 220 * Fijo.ESCALA
+	b.y = a.y
+	p.paso({"angulo": 45})
+	p.paso({"disparar": 30})
+	_hasta_apuntar(p)
+	return b.vida_max - b.vida
+
+
+func _prueba_blindaje() -> String:
+	var contra_brasa := _dano_recibido(["brasa", "brasa"])
+	var contra_raiz := _dano_recibido(["brasa", "raiz"])
+	if contra_brasa <= 0:
+		return "el tiro de referencia no hizo daño"
+	if contra_raiz >= contra_brasa:
+		return "Raíz recibió %d y Brasa %d" % [contra_raiz, contra_brasa]
+	return ""
+
+
+func _prueba_tunel() -> String:
+	var p := _partida_plana(800, ["raiz", "brasa"])
+	p.activo = 0
+	var j := p.jugadores[0]
+	j.mirando = 1
+	p.paso({"angulo": 60})
+	p.paso({"disparar": 45})
+	var eventos := _hasta_apuntar(p)
+	if not _hay_evento(eventos, "excavando"):
+		return "la semilla no empezó a excavar"
+	# Un túnel deja varias operaciones de cráter pequeñas más la explosión final.
+	if p.terreno.operaciones.size() < 10:
+		return "solo hay %d operaciones" % p.terreno.operaciones.size()
+	var b := Terreno.reconstruir(p.semilla, p.mapa, p.terreno.operaciones)
+	if b.mascara == p.terreno.mascara:
+		return "la reconstrucción no debería coincidir con el terreno plano de la prueba"
+	return ""
+
+
+func _prueba_muro() -> String:
+	var p := _partida_plana(800, ["raiz", "brasa"])
+	p.activo = 0
+	var j := p.jugadores[0]
+	j.mirando = 1
+	p.paso({"angulo": 50})
+	p.paso({"disparar": 40, "especial": true})
+	var eventos := _hasta_apuntar(p)
+	var muro: Dictionary = {}
+	for e in eventos:
+		if e["tipo"] == "explosion":
+			muro = e
+	if muro.is_empty():
+		return "el especial no llegó a nada"
+	var x: int = int(muro["x"])
+	var y: int = int(muro["y"])
+	if not p.terreno.es_solido(x, y - 60):
+		return "no hay muro 60 px por encima del impacto"
+	var op: Array = p.terreno.operaciones[p.terreno.operaciones.size() - 1]
+	if int(op[0]) != Terreno.OP_MURO:
+		return "la última operación no es un muro"
+	return ""
+
+
+func _prueba_rafaga() -> String:
+	var p := _partida_plana(800, ["cirro", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	var a := p.jugadores[0]
+	var b := p.jugadores[1]
+	a.mirando = 1
+	b.x = a.x + 220 * Fijo.ESCALA
+	b.y = a.y
+	var x_antes := b.x
+	p.paso({"angulo": 45})
+	p.paso({"disparar": 30, "especial": true})
+	var eventos := _hasta_apuntar(p)
+	if not _hay_evento(eventos, "empuje"):
+		return "no hubo empuje"
+	if b.x == x_antes:
+		return "el rival no se movió"
+	return ""
+
+
+func _prueba_viento_cirro() -> String:
+	var desvio := {}
+	for id in ["brasa", "cirro"]:
+		var p := _partida_plana(800, [id, id])
+		var j := p.jugadores[0]
+		j.mirando = 1
+		p.viento = 0
+		var sin_viento := p.probar_tiro(j, 60, 60, false)
+		p.viento = 8
+		var con_viento := p.probar_tiro(j, 60, 60, false)
+		desvio[id] = int(con_viento["x"]) - int(sin_viento["x"])
+	if desvio["cirro"] <= desvio["brasa"] or desvio["brasa"] <= 0:
+		return "desvíos: %s" % str(desvio)
+	return ""
+
+
+func _prueba_ia_acierta() -> String:
+	var p := _partida_plana(800, ["brasa", "brasa"])
+	p.activo = 1
+	p.viento = 0
+	var a := p.jugadores[0]
+	var b := p.jugadores[1]
+	b.x = a.x + 500 * Fijo.ESCALA
+	b.y = a.y
+	var ia := IA.new(IA.Nivel.DIFICIL, 1, 99)
+	var eventos: Array[Dictionary] = []
+	for t in 1200:
+		if p.fase == Partida.Fase.APUNTAR and p.activo == 1:
+			eventos.append_array(p.paso(ia.entrada(p)))
+		else:
+			eventos.append_array(p.paso({}))
+		if p.activo == 0 and p.fase == Partida.Fase.APUNTAR:
+			break
+	if a.vida >= a.vida_max:
+		return "la IA difícil no hizo daño"
+	return ""
+
+
+func _prueba_ia_contra_ia() -> String:
+	var combinaciones := [["brasa", "cirro", "pradera_flotante"], ["raiz", "brasa", "canon_ceniza"],
+			["cirro", "raiz", "bosque_cristal"]]
+	for nivel in 3:
+		var c: Array = combinaciones[nivel]
+		var p := Datos.partida(500 + nivel, c[2], [c[0], c[1]])
+		var ias := [IA.new(nivel, 0, 500 + nivel), IA.new(nivel, 1, 500 + nivel)]
+		var terminada := false
+		for t in 60 * 60 * 40:
+			var entrada := {}
+			if p.fase == Partida.Fase.APUNTAR:
+				entrada = ias[p.activo].entrada(p)
+			p.paso(entrada)
+			if p.fase == Partida.Fase.FIN:
+				terminada = true
+				break
+		if not terminada:
+			return "nivel %d: no terminó (turno %d, vidas %d/%d)" % [nivel, p.turno,
+					p.jugadores[0].vida, p.jugadores[1].vida]
 	return ""
 
 
