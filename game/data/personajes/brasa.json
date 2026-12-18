@@ -1,0 +1,30 @@
+{
+  "_comentario": "Brasa, gólem de forja. Todos los valores son enteros (los lee la simulación determinista). Distancias en píxeles, velocidades en milipíxeles por tick (60 ticks = 1 s).",
+  "id": "brasa",
+  "nombre": "Brasa",
+  "vida": 1000,
+  "combustible": 100,
+  "velocidad_movimiento": 800,
+  "costo_movimiento": 1,
+  "costo_subida": 1,
+  "subida_maxima": 5,
+  "angulo_minimo": 10,
+  "angulo_maximo": 80,
+  "radio_cuerpo": 22,
+  "altura_centro": 24,
+  "disparo": {
+    "nombre": "Bola de magma",
+    "dano": 300,
+    "radio_crater": 46,
+    "radio_dano": 70
+  },
+  "especial": {
+    "nombre": "Lluvia de brasas",
+    "cantidad": 3,
+    "separacion_angulo": 5,
+    "dano": 130,
+    "radio_crater": 28,
+    "radio_dano": 46,
+    "enfriamiento_turnos": 3
+  }
+}

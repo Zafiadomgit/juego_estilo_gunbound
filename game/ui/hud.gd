@@ -1,0 +1,447 @@
+class_name Hud
+extends Control
+## HUD táctil del combate, según la maqueta (docs/arte/hud-maqueta/hud.html):
+## tarjetas de jugador arriba a los lados, turno + temporizador + viento arriba en el
+## centro, movimiento y ángulo abajo a la izquierda, barra de potencia abajo en el
+## centro y DISPARAR + especial abajo a la derecha.
+##
+## El HUD no toca la simulación: solo la lee y emite señales con lo que pulsa el
+## jugador. El controlador (`juego.gd`) convierte esas señales en entradas.
+
+signal mover_cambiado(direccion: int)
+signal angulo_cambiado(direccion: int)
+signal disparo_presionado
+signal disparo_soltado
+signal especial_alternado(activo: bool)
+signal revancha_pedida
+signal menu_pedido
+
+var partida: Partida
+var fuente: Font
+var fuente_negrita: Font
+
+## Potencia que se está cargando (0..100) o -1 si no se carga.
+var potencia_cargando: int = -1
+var especial_activo: bool = false
+
+var _tarjetas: Array[TarjetaJugador] = []
+var _temporizador: Temporizador
+var _viento: IndicadorViento
+var _potencia: BarraPotencia
+var _boton_disparo: BotonHud
+var _boton_especial: BotonHud
+var _lectura_angulo: Label
+var _banner: Label
+var _panel_fin: PanelContainer
+var _texto_fin: Label
+var _tiempo_banner: float = 0.0
+
+
+func configurar(p_partida: Partida, p_fuente: Font, p_negrita: Font) -> void:
+	partida = p_partida
+	fuente = p_fuente
+	fuente_negrita = p_negrita
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for c in get_children():
+		c.queue_free()
+	_tarjetas.clear()
+	_construir()
+
+
+func _construir() -> void:
+	# Tarjetas de jugador (izquierda: jugador 0, derecha: jugador 1).
+	for i in partida.jugadores.size():
+		var t := TarjetaJugador.new()
+		t.hud = self
+		t.jugador = partida.jugadores[i]
+		t.size = Vector2(300, 92)
+		if i == 0:
+			_anclar(t, Control.PRESET_TOP_LEFT, Vector2(20, 18))
+		else:
+			_anclar(t, Control.PRESET_TOP_RIGHT, Vector2(-320, 18))
+		add_child(t)
+		_tarjetas.append(t)
+	# Centro arriba: temporizador y viento.
+	_temporizador = Temporizador.new()
+	_temporizador.hud = self
+	_temporizador.size = Vector2(150, 100)
+	_anclar(_temporizador, Control.PRESET_CENTER_TOP, Vector2(-170, 12))
+	add_child(_temporizador)
+	_viento = IndicadorViento.new()
+	_viento.hud = self
+	_viento.size = Vector2(170, 100)
+	_anclar(_viento, Control.PRESET_CENTER_TOP, Vector2(0, 12))
+	add_child(_viento)
+	# Abajo a la izquierda: mover ◀ ▶ y ángulo ▲ ▼.
+	var mover_izq := _boton("◀", Vector2(96, 96), Control.PRESET_BOTTOM_LEFT, Vector2(24, -122))
+	mover_izq.presionado.connect(func() -> void: mover_cambiado.emit(-1))
+	mover_izq.soltado.connect(func() -> void: mover_cambiado.emit(0))
+	var mover_der := _boton("▶", Vector2(96, 96), Control.PRESET_BOTTOM_LEFT, Vector2(132, -122))
+	mover_der.presionado.connect(func() -> void: mover_cambiado.emit(1))
+	mover_der.soltado.connect(func() -> void: mover_cambiado.emit(0))
+	var subir := _boton("▲", Vector2(80, 66), Control.PRESET_BOTTOM_LEFT, Vector2(256, -196))
+	subir.presionado.connect(func() -> void: angulo_cambiado.emit(1))
+	subir.soltado.connect(func() -> void: angulo_cambiado.emit(0))
+	var bajar := _boton("▼", Vector2(80, 66), Control.PRESET_BOTTOM_LEFT, Vector2(256, -90))
+	bajar.presionado.connect(func() -> void: angulo_cambiado.emit(-1))
+	bajar.soltado.connect(func() -> void: angulo_cambiado.emit(0))
+	_lectura_angulo = _etiqueta("45°", 26, Paleta.TINTA)
+	_lectura_angulo.size = Vector2(80, 36)
+	_lectura_angulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lectura_angulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lectura_angulo.add_theme_stylebox_override("normal", _estilo_caja(Paleta.CREMA_SOL, 14))
+	_anclar(_lectura_angulo, Control.PRESET_BOTTOM_LEFT, Vector2(256, -126))
+	add_child(_lectura_angulo)
+	# Centro abajo: barra de potencia.
+	_potencia = BarraPotencia.new()
+	_potencia.hud = self
+	_potencia.size = Vector2(440, 66)
+	_anclar(_potencia, Control.PRESET_CENTER_BOTTOM, Vector2(-200, -92))
+	add_child(_potencia)
+	# Abajo a la derecha: especial y DISPARAR.
+	_boton_especial = _boton("", Vector2(104, 104), Control.PRESET_BOTTOM_RIGHT, Vector2(-290, -130))
+	_boton_especial.redondo = true
+	_boton_especial.dibujo_especial = true
+	_boton_especial.presionado.connect(_alternar_especial)
+	_boton_disparo = _boton("DISPARAR", Vector2(150, 150), Control.PRESET_BOTTOM_RIGHT, Vector2(-172, -170))
+	_boton_disparo.redondo = true
+	_boton_disparo.color = Paleta.CORAL
+	_boton_disparo.color_texto = Color.WHITE
+	_boton_disparo.tam_texto = 24
+	_boton_disparo.presionado.connect(func() -> void: disparo_presionado.emit())
+	_boton_disparo.soltado.connect(func() -> void: disparo_soltado.emit())
+	# Banner de turno y panel de fin de partida.
+	_banner = _etiqueta("", 52, Color.WHITE)
+	_banner.size = Vector2(900, 80)
+	_anclar(_banner, Control.PRESET_CENTER, Vector2(-450, -170))
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_constant_override("outline_size", 14)
+	_banner.add_theme_color_override("font_outline_color", Paleta.TINTA)
+	_banner.modulate.a = 0.0
+	add_child(_banner)
+	_construir_panel_fin()
+
+
+func _construir_panel_fin() -> void:
+	_panel_fin = PanelContainer.new()
+	var estilo := _estilo_caja(Paleta.CREMA_SOL, 28)
+	estilo.content_margin_left = 40
+	estilo.content_margin_right = 40
+	estilo.content_margin_top = 28
+	estilo.content_margin_bottom = 28
+	_panel_fin.add_theme_stylebox_override("panel", estilo)
+	_panel_fin.custom_minimum_size = Vector2(520, 0)
+	var caja := VBoxContainer.new()
+	caja.add_theme_constant_override("separation", 18)
+	_texto_fin = _etiqueta("", 46, Paleta.TINTA)
+	_texto_fin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caja.add_child(_texto_fin)
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 20)
+	var revancha := _boton_texto("Revancha", Paleta.CORAL, Color.WHITE)
+	revancha.pressed.connect(func() -> void: revancha_pedida.emit())
+	fila.add_child(revancha)
+	var menu := _boton_texto("Menú", Paleta.NUBE, Paleta.TINTA)
+	menu.pressed.connect(func() -> void: menu_pedido.emit())
+	fila.add_child(menu)
+	caja.add_child(fila)
+	_panel_fin.add_child(caja)
+	_panel_fin.visible = false
+	add_child(_panel_fin)
+
+
+func mostrar_banner(texto: String) -> void:
+	_banner.text = texto
+	_tiempo_banner = 1.6
+
+
+func mostrar_fin(texto: String) -> void:
+	_texto_fin.text = texto
+	_panel_fin.visible = true
+	# Se centra tras conocer su tamaño real.
+	_panel_fin.reset_size()
+	var tam := _panel_fin.get_combined_minimum_size()
+	_panel_fin.size = tam
+	_anclar(_panel_fin, Control.PRESET_CENTER, -tam / 2.0)
+	_panel_fin.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _alternar_especial() -> void:
+	var j := partida.jugador_activo()
+	if j.enfriamiento_especial > 0:
+		return
+	especial_activo = not especial_activo
+	especial_alternado.emit(especial_activo)
+
+
+func _process(delta: float) -> void:
+	if partida == null:
+		return
+	_tiempo_banner = maxf(0.0, _tiempo_banner - delta)
+	_banner.modulate.a = clampf(_tiempo_banner / 0.4, 0.0, 1.0)
+	var j := partida.jugador_activo()
+	_lectura_angulo.text = "%d°" % j.angulo
+	var puede := partida.fase == Partida.Fase.APUNTAR
+	_boton_disparo.deshabilitado = not puede
+	_boton_especial.deshabilitado = not puede or j.enfriamiento_especial > 0
+	_boton_especial.activo = especial_activo
+	# Turnos propios que faltan para el especial (incluido el actual).
+	_boton_especial.enfriamiento = mini(j.enfriamiento_especial,
+			int(j.personaje["especial"]["enfriamiento_turnos"]))
+	for c in get_children():
+		if c is Control:
+			c.queue_redraw()
+
+
+# --- Ayudas de construcción -----------------------------------------------------
+
+## Ancla `c` a una esquina o borde de la pantalla y lo desplaza desde ahí.
+## Con el estiramiento "expand", así el HUD se adapta a pantallas más anchas.
+func _anclar(c: Control, preset: int, desplazamiento: Vector2) -> void:
+	var tam := c.size
+	c.set_anchors_preset(preset)
+	c.offset_left = desplazamiento.x
+	c.offset_top = desplazamiento.y
+	c.offset_right = desplazamiento.x + tam.x
+	c.offset_bottom = desplazamiento.y + tam.y
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _boton(texto: String, tam: Vector2, preset: int, pos: Vector2) -> BotonHud:
+	var b := BotonHud.new()
+	b.hud = self
+	b.texto = texto
+	b.size = tam
+	_anclar(b, preset, pos)
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(b)
+	return b
+
+
+func _etiqueta(texto: String, tam: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.add_theme_font_override("font", fuente_negrita)
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _boton_texto(texto: String, fondo: Color, color_texto: Color) -> Button:
+	var b := Button.new()
+	b.text = texto
+	b.custom_minimum_size = Vector2(200, 72)
+	b.add_theme_font_override("font", fuente_negrita)
+	b.add_theme_font_size_override("font_size", 30)
+	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(estado, color_texto)
+	b.add_theme_stylebox_override("normal", _estilo_caja(fondo, 36))
+	b.add_theme_stylebox_override("hover", _estilo_caja(fondo.lightened(0.08), 36))
+	b.add_theme_stylebox_override("pressed", _estilo_caja(fondo.darkened(0.12), 36))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+static func _estilo_caja(color: Color, radio: int) -> StyleBoxFlat:
+	var e := StyleBoxFlat.new()
+	e.bg_color = color
+	e.set_corner_radius_all(radio)
+	e.border_color = Paleta.TINTA
+	e.set_border_width_all(3)
+	e.shadow_color = Color(Paleta.TINTA, 0.25)
+	e.shadow_offset = Vector2(0, 5)
+	e.shadow_size = 2
+	return e
+
+
+## Caja redondeada de las piezas del HUD (crema con contorno de tinta).
+static func dibujar_caja(c: CanvasItem, rect: Rect2, radio: float, color: Color = Paleta.CREMA_SOL) -> void:
+	var estilo := _estilo_caja(color, int(radio))
+	estilo.draw(c.get_canvas_item(), rect)
+
+
+# --- Piezas del HUD ---------------------------------------------------------------
+
+## Tarjeta con marcador de equipo, nombre, vida y combustible.
+class TarjetaJugador extends Control:
+	var hud: Hud
+	var jugador: JugadorSim
+
+	func _draw() -> void:
+		var activo := hud.partida.activo == jugador.id and hud.partida.fase != Partida.Fase.FIN
+		var fondo := Paleta.CREMA_SOL if activo else Paleta.NUBE
+		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 22, fondo)
+		if activo:
+			var borde := StyleBoxFlat.new()
+			borde.draw_center = false
+			borde.border_color = Paleta.equipo(jugador.equipo)
+			borde.set_border_width_all(4)
+			borde.set_corner_radius_all(26)
+			borde.draw(get_canvas_item(), Rect2(Vector2(-5, -5), size + Vector2(10, 10)))
+		# Marcador de equipo.
+		var c := Vector2(36, 34)
+		if jugador.equipo == 0:
+			draw_circle(c, 15, Paleta.TINTA)
+			draw_circle(c, 12, Paleta.equipo(0))
+		else:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -17), c + Vector2(17, 0),
+					c + Vector2(0, 17), c + Vector2(-17, 0)]), Paleta.TINTA)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -13), c + Vector2(13, 0),
+					c + Vector2(0, 13), c + Vector2(-13, 0)]), Paleta.equipo(1))
+		var nombre := "Jugador %d · %s" % [jugador.id + 1, jugador.personaje["nombre"]]
+		draw_string(hud.fuente_negrita, Vector2(62, 44), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Paleta.TINTA)
+		# Vida.
+		var k_vida := float(jugador.vida) / float(jugador.vida_max)
+		_barra(Rect2(18, 58, size.x - 36, 14), k_vida, Paleta.MUSGO if k_vida > 0.35 else Paleta.CORAL)
+		# Combustible (fina, debajo).
+		var k_comb := float(jugador.combustible) / float(jugador.combustible_max)
+		_barra(Rect2(18, 76, size.x - 36, 7), k_comb, Paleta.ORO_ATARDECER)
+
+	func _barra(r: Rect2, k: float, color: Color) -> void:
+		draw_rect(r.grow(2), Paleta.TINTA)
+		draw_rect(r, Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, 0.3))
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), color)
+
+
+## Turno y segundos restantes en un anillo que se vacía.
+class Temporizador extends Control:
+	var hud: Hud
+
+	func _draw() -> void:
+		var p := hud.partida
+		var tps: int = int(p.reglas["ticks_por_segundo"])
+		var total: float = float(int(p.reglas["segundos_por_turno"]) * tps)
+		var k := float(p.ticks_restantes) / total if p.fase == Partida.Fase.APUNTAR else 0.0
+		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 22)
+		draw_string(hud.fuente_negrita, Vector2(14, 30), "TURNO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Paleta.ROCA)
+		draw_string(hud.fuente_negrita, Vector2(14, 70), str(p.turno), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Paleta.TINTA)
+		var c := Vector2(size.x - 44, size.y / 2.0)
+		var urgente := p.fase == Partida.Fase.APUNTAR and p.segundos_restantes() <= 5
+		draw_circle(c, 33, Paleta.TINTA)
+		draw_circle(c, 30, Paleta.NUBE)
+		if k > 0.0:
+			draw_arc(c, 24, -PI / 2.0, -PI / 2.0 + TAU * k, 48, Paleta.CORAL if urgente else Paleta.MUSGO, 9.0)
+		var seg := str(p.segundos_restantes()) if p.fase == Partida.Fase.APUNTAR else "–"
+		var ancho := hud.fuente_negrita.get_string_size(seg, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		draw_string(hud.fuente_negrita, c + Vector2(-ancho / 2.0, 9), seg, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Paleta.TINTA)
+
+
+## Flecha y número del viento del turno.
+class IndicadorViento extends Control:
+	var hud: Hud
+
+	func _draw() -> void:
+		var v := hud.partida.viento
+		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 22)
+		draw_string(hud.fuente_negrita, Vector2(14, 30), "VIENTO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Paleta.ROCA)
+		var c := Vector2(70, 64)
+		var largo := 18.0 + absf(v) * 3.6
+		var dir := signf(v)
+		var color := Paleta.CIELO_DIA.darkened(0.2)
+		if v == 0:
+			draw_circle(c, 7, color)
+		else:
+			var punta := c + Vector2(dir * largo, 0)
+			draw_line(c - Vector2(dir * largo * 0.6, 0), punta, color, 8.0)
+			draw_colored_polygon(PackedVector2Array([punta + Vector2(dir * 12, 0),
+					punta + Vector2(-dir * 4, -12), punta + Vector2(-dir * 4, 12)]), color)
+		draw_string(hud.fuente_negrita, Vector2(size.x - 52, 76), str(absi(v)), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Paleta.TINTA)
+
+
+## Barra de potencia con la marca del disparo anterior ("ANT.").
+class BarraPotencia extends Control:
+	var hud: Hud
+
+	func _draw() -> void:
+		var j := hud.partida.jugador_activo()
+		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 20)
+		var f := hud.fuente_negrita
+		draw_string(f, Vector2(16, 20), "POTENCIA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Paleta.ROCA)
+		var interior := Rect2(Vector2(12, 26), Vector2(size.x - 24, size.y - 36))
+		draw_rect(interior, Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, 0.35))
+		for k in range(1, 10):
+			var x := interior.position.x + interior.size.x * k / 10.0
+			draw_line(Vector2(x, interior.position.y), Vector2(x, interior.end.y), Color(Paleta.NUBE, 0.15), 2.0)
+		if hud.potencia_cargando >= 0:
+			var w := interior.size.x * hud.potencia_cargando / 100.0
+			var grad := Paleta.ORO_ATARDECER.lerp(Paleta.MAGMA, hud.potencia_cargando / 100.0)
+			draw_rect(Rect2(interior.position, Vector2(w, interior.size.y)), grad)
+			var valor := str(hud.potencia_cargando)
+			var ancho := f.get_string_size(valor, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			draw_string(f, Vector2(size.x - 16 - ancho, 21), valor, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Paleta.TINTA)
+		if j.ultima_potencia >= 0:
+			var x := interior.position.x + interior.size.x * j.ultima_potencia / 100.0
+			draw_line(Vector2(x, interior.position.y - 3), Vector2(x, interior.end.y + 3), Paleta.TINTA, 4.0)
+			draw_string(f, Vector2(x + 5, 20), "ANT.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Paleta.TINTA)
+
+
+## Botón del HUD dibujado a mano, con señales de pulsar y soltar (para mantener).
+class BotonHud extends Control:
+	signal presionado
+	signal soltado
+
+	var hud: Hud
+	var texto: String = ""
+	var color: Color = Paleta.CREMA_SOL
+	var color_texto: Color = Paleta.TINTA
+	var tam_texto: int = 34
+	var redondo: bool = false
+	var deshabilitado: bool = false
+	var activo: bool = false
+	var dibujo_especial: bool = false
+	var enfriamiento: int = 0
+	var _pulsado: bool = false
+
+	func _gui_input(evento: InputEvent) -> void:
+		if evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT:
+			if evento.pressed and not _pulsado:
+				_pulsado = true
+				presionado.emit()
+			elif not evento.pressed and _pulsado:
+				_pulsado = false
+				soltado.emit()
+			accept_event()
+
+	func _notification(que: int) -> void:
+		# Si el dedo sale del botón o se pierde el foco, cuenta como soltar.
+		if que == NOTIFICATION_MOUSE_EXIT and _pulsado:
+			_pulsado = false
+			soltado.emit()
+
+	func _draw() -> void:
+		var base := color
+		if activo:
+			base = Paleta.MAGMA
+		if deshabilitado:
+			base = base.lerp(Paleta.MUSGO_GRIS, 0.6)
+		var hundido := 4.0 if _pulsado else 0.0
+		var r := Rect2(Vector2(0, hundido), size - Vector2(0, 4))
+		if redondo:
+			var c := size / 2.0
+			draw_circle(c + Vector2(0, 5), size.x / 2.0, Color(Paleta.TINTA, 0.3))
+			draw_circle(c + Vector2(0, hundido), size.x / 2.0, Paleta.TINTA)
+			draw_circle(c + Vector2(0, hundido), size.x / 2.0 - 4.0, base)
+			draw_circle(c + Vector2(-size.x * 0.12, -size.y * 0.14 + hundido), size.x * 0.18, Color(Color.WHITE, 0.18))
+		else:
+			Hud.dibujar_caja(self, r, 24, base)
+		if dibujo_especial:
+			_dibujar_icono_especial(size / 2.0 + Vector2(0, hundido))
+		if texto != "":
+			var f := hud.fuente_negrita
+			var tam := f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto)
+			var pos := Vector2((size.x - tam.x) / 2.0, size.y / 2.0 + tam_texto * 0.36 + hundido)
+			draw_string(f, pos, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto, color_texto)
+
+	## Icono de "Lluvia de brasas": tres gotas de magma en abanico.
+	func _dibujar_icono_especial(c: Vector2) -> void:
+		for k in 3:
+			var p := c + Vector2((k - 1) * 20.0, -10.0 + absf(k - 1) * 8.0)
+			draw_circle(p, 10.0, Paleta.TINTA)
+			draw_circle(p, 7.5, Paleta.ORO_ATARDECER if not activo else Paleta.CREMA_SOL)
+		var etiqueta := "x3" if enfriamiento == 0 else "%d" % enfriamiento
+		var f := hud.fuente_negrita
+		var ancho := f.get_string_size(etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		draw_string(f, c + Vector2(-ancho / 2.0, 30), etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Paleta.TINTA)

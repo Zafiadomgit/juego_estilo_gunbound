@@ -1,0 +1,15 @@
+{
+  "_comentario": "Reglas generales de la partida (enteros). Velocidades y aceleraciones en milipíxeles por tick.",
+  "ticks_por_segundo": 60,
+  "segundos_por_turno": 20,
+  "gravedad": 250,
+  "velocidad_por_potencia": 245,
+  "viento_maximo": 10,
+  "aceleracion_por_viento": 4,
+  "velocidad_caida_maxima": 14000,
+  "caida_umbral": 60,
+  "caida_dano_por_pixel": 3,
+  "pausa_tras_impacto_ticks": 45,
+  "ticks_gracia_propio": 8,
+  "vuelo_maximo_ticks": 900
+}

@@ -1,0 +1,97 @@
+{
+  "_comentario": "Vector de referencia: la versión en TypeScript de la simulación debe dar estos mismos hashes con la semilla y las entradas indicadas.",
+  "entradas": [
+    [
+      1,
+      {
+        "mover": 1
+      }
+    ],
+    [
+      2,
+      {
+        "mover": 1
+      }
+    ],
+    [
+      3,
+      {
+        "mover": 1
+      }
+    ],
+    [
+      40,
+      {
+        "angulo": 52
+      }
+    ],
+    [
+      60,
+      {
+        "disparar": 71
+      }
+    ],
+    [
+      400,
+      {
+        "mover": -1
+      }
+    ],
+    [
+      401,
+      {
+        "mover": -1
+      }
+    ],
+    [
+      420,
+      {
+        "angulo": 38
+      }
+    ],
+    [
+      430,
+      {
+        "disparar": 64,
+        "especial": true
+      }
+    ],
+    [
+      900,
+      {
+        "angulo": 60
+      }
+    ],
+    [
+      905,
+      {
+        "disparar": 88
+      }
+    ]
+  ],
+  "hash_cada_100_ticks": [
+    4213452546,
+    1452458010,
+    1571886923,
+    640176460,
+    1837761252,
+    1141364510,
+    3422924190,
+    3512343372,
+    747743028,
+    927226869,
+    1458905480,
+    1147897433,
+    3906164167,
+    3610306263,
+    2346931143
+  ],
+  "hash_final": 2346931143,
+  "mapa": "pradera_flotante",
+  "personajes": [
+    "brasa",
+    "brasa"
+  ],
+  "semilla": 2026,
+  "ticks": 1500
+}

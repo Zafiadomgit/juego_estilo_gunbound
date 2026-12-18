@@ -16,6 +16,10 @@ Cada asset que entra al repo necesita una fila aquí. Sin fila, no entra en `mai
 | `docs/arte/hud-maqueta/hud.html` y `hud-maqueta.png` | **Hecho a mano** (HTML/CSS/SVG), renderizado con Chromium/Playwright a 2× | — | 2026-12-18 | Propio. El fondo es `estilo-B-vectorial.png` (ver su fila): **el PNG renderizado hereda el estado `concepto`** hasta que se cambie el fondo. La maqueta en sí (maquetación, iconos SVG, colores) es libre de usar. | concepto (por el fondo) | — |
 | `docs/arte/hud-maqueta/retrato-brasa.png`, `retrato-raiz.png` | Recortes de `docs/arte/hito0/estilo-B-vectorial.png` | — | 2026-12-18 | Igual que su origen (plan gratuito de ElevenLabs) | concepto | Sí (recorte y escalado) |
 | `docs/arte/hud-maqueta/Fredoka-latin.woff2` | Tipografía Fredoka (subconjunto latino) de [Google Fonts](https://fonts.google.com/specimen/Fredoka) | — | 2026-12-18 | [SIL Open Font License 1.1](https://openfontlicense.org): uso comercial y empaquetado en el juego permitidos; no se puede vender la fuente sola. Hay que incluir la licencia OFL en los créditos. | ok-comercial | No |
+| `game/assets/fuentes/Fredoka-latin.woff2` | Copia de `docs/arte/hud-maqueta/Fredoka-latin.woff2` (Google Fonts) | — | 2026-12-18 | SIL Open Font License 1.1 (ver la fila anterior). Hay que incluir la licencia OFL en los créditos del juego. | ok-comercial | No |
+| `game/icon.svg` (icono de la app) | **Hecho a mano** en SVG con la paleta de la guía de estilo | — | 2026-12-18 | Propio | ok-comercial (provisional hasta el icono final) | — |
+| Brasa, fondo, terreno, efectos y HUD del juego (`game/render/*.gd`, `game/render/terreno.gdshader`, `game/ui/hud.gd`) | **Dibujados por código** (formas vectoriales y shader), sin imágenes | — | 2026-12-18 | Propio | ok-comercial | — |
+| `docs/arte/hito1/*.png` | Capturas del prototipo (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 
 ## Reciclados de Fendaria
 

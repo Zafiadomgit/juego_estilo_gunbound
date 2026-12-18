@@ -1,0 +1,4 @@
+# Caché del editor y de importación de Godot (se regenera sola)
+.godot/
+# Builds locales
+/build/

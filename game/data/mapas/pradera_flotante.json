@@ -1,0 +1,29 @@
+{
+  "_comentario": "Pradera flotante: bioma suave. Islas en píxeles; el ruido sale de la semilla de la partida. Debajo de las islas está el vacío: caer ahí elimina.",
+  "id": "pradera_flotante",
+  "nombre": "Pradera flotante",
+  "ancho": 2400,
+  "alto": 1200,
+  "islas": [
+    {
+      "x0": 140, "x1": 1130,
+      "altura_base": 600, "grosor": 300,
+      "amplitud_superficie": 70, "paso_superficie": 220,
+      "amplitud_panza": 60, "caida_bordes": 90
+    },
+    {
+      "x0": 1060, "x1": 1340,
+      "altura_base": 470, "grosor": 110,
+      "amplitud_superficie": 25, "paso_superficie": 120,
+      "amplitud_panza": 25, "caida_bordes": 40
+    },
+    {
+      "x0": 1270, "x1": 2260,
+      "altura_base": 620, "grosor": 300,
+      "amplitud_superficie": 70, "paso_superficie": 220,
+      "amplitud_panza": 60, "caida_bordes": 90
+    }
+  ],
+  "aparicion_x": [460, 1940],
+  "aparicion_variacion": 120
+}

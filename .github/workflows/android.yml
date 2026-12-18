@@ -1,0 +1,88 @@
+# Pruebas de la simulación y APK de Android (debug) en cada push.
+# El APK queda como "artefacto" descargable en la pestaña Actions de GitHub.
+name: Pruebas y APK
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  pruebas-y-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Caché de Godot y plantillas de exportación
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Descargar Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot
+          curl -sSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          curl -sSL -o /tmp/plantillas.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          destino=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$destino"
+          unzip -q /tmp/plantillas.tpz -d /tmp/plantillas
+          mv /tmp/plantillas/templates/* "$destino"/
+
+      - name: Preparar Godot
+        run: |
+          sudo ln -sf ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+          # Rutas del SDK de Android (ya instalado en el runner) para el editor.
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.tres editor_settings-${GODOT_VERSION}.tres; do
+            cat > ~/.config/godot/$f <<AJUSTES
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_SDK_ROOT}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          AJUSTES
+          done
+
+      - name: Importar el proyecto
+        run: godot --headless --path game --import || true
+
+      - name: Pruebas de la simulación
+        run: godot --headless --path game -s res://tests/ejecutar_pruebas.gd
+
+      - name: Llave de depuración
+        run: |
+          keytool -genkeypair -v -keystore ~/debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Exportar APK (debug)
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p game/build
+          godot --headless --path game --export-debug "Android" build/fendaria-skyfire-debug.apk
+          ls -la game/build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fendaria-skyfire-apk-debug
+          path: game/build/fendaria-skyfire-debug.apk
+          if-no-files-found: error
