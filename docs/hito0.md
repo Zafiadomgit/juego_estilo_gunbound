@@ -1,6 +1,9 @@
 # Hito 0: revisión de marca y propuestas de estilo visual
 
-Fecha: 2026-12-18 · Estado: pendiente de decisión
+Fecha: 2026-12-18 · Estado: estilo decidido (B + atmósfera de A); nombre pendiente
+
+> **Decisión de estilo (2026-12-18):** B vectorial como base del juego, con la luz y la
+> atmósfera de A en los fondos. Ver la [guía de estilo](guia-estilo.md).
 
 ---
 

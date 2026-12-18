@@ -4,6 +4,7 @@ Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supab
 
 - Indicaciones por departamento y plan de hitos: [`docs/indicaciones-departamentos.md`](docs/indicaciones-departamentos.md)
 - Hito 0, marca y propuestas de estilo: [`docs/hito0.md`](docs/hito0.md)
+- Guía de estilo visual: [`docs/guia-estilo.md`](docs/guia-estilo.md)
 
 Todo el arte y el audio son propios, generados o con licencia libre; la fuente de cada
 asset se registrará en `ASSETS.md`.
