@@ -26,7 +26,7 @@
     "radio_dano": 64,
     "velocidad_mil": 900,
     "viento_mil": 700,
-    "perforacion_ticks": 14,
+    "perforacion_ticks": 28,
     "radio_tunel": 13,
     "descripcion": {
       "es": "Excava un túnel antes de explotar.",
@@ -47,6 +47,24 @@
     "descripcion": {
       "es": "Levanta un muro de raíces donde cae.",
       "en": "Raises a root wall where it lands."
+    }
+  },
+  "ulti": {
+    "tipo": "semilla",
+    "nombre": "Bosque taladro",
+    "nombre_en": "Drill grove",
+    "cantidad": 3,
+    "separacion_angulo": 4,
+    "dano": 230,
+    "radio_crater": 38,
+    "radio_dano": 60,
+    "velocidad_mil": 900,
+    "viento_mil": 700,
+    "perforacion_ticks": 36,
+    "radio_tunel": 15,
+    "descripcion": {
+      "es": "Tres semillas que excavan hondo antes de estallar.",
+      "en": "Three seeds that dig deep before bursting."
     }
   },
   "rol": {

@@ -26,7 +26,7 @@ enum Paso { INICIO, GIRAR, PENSAR, ITEM, ANGULO, CARGAR, ESPERAR }
 ## Tiempo máximo de pensamiento por tick (µs). En un móvil lento piensa durante más
 ## ticks en vez de bajar los FPS. La decisión no depende de esto: los tiros se
 ## prueban siempre en el mismo orden; solo cambia cuántos ticks tarda.
-const PRESUPUESTO_US := 4000
+const PRESUPUESTO_US := 3000
 ## Subpaso de las pruebas (milipíxeles): más largo que el real para ir más rápido.
 const PASO_PRUEBA := 4000
 
@@ -42,7 +42,8 @@ var _candidatos: Array = []
 var _indice: int = 0
 var _mejores: Array = []  # [puntuación, ángulo, potencia], de mejor a peor.
 var _afinado: bool = false
-var _especial: bool = false
+## Modo del disparo que va a usar (Partida.MODO_NORMAL, _ESPECIAL o _ULTI).
+var _modo: int = Partida.MODO_NORMAL
 var _item: String = ""
 var _angulo_objetivo: int = 45
 var _potencia_objetivo: int = 50
@@ -104,8 +105,10 @@ func entrada(p: Partida) -> Dictionary:
 			potencia_cargando += 1
 			if potencia_cargando >= _potencia_objetivo:
 				var e := {"disparar": _potencia_objetivo}
-				if _especial:
+				if _modo == Partida.MODO_ESPECIAL:
 					e["especial"] = true
+				elif _modo == Partida.MODO_ULTI:
+					e["ulti"] = true
 				potencia_cargando = -1
 				_paso = Paso.ESPERAR
 				return e
@@ -128,18 +131,32 @@ func pensando() -> bool:
 	return _paso == Paso.PENSAR or _paso == Paso.GIRAR or _paso == Paso.INICIO
 
 
-## Elige si usará el especial y arma la rejilla gruesa de tiros a probar.
+## Elige el modo (ulti, especial o normal) y arma la rejilla gruesa de tiros.
 func _preparar_busqueda(p: Partida, j: JugadorSim) -> void:
 	var tipo_especial: String = str(j.personaje["especial"].get("tipo", "bala"))
 	# El muro de Raíz es defensivo: la IA de este hito no lo usa.
 	var puede_especial: bool = j.enfriamiento_especial == 0 and tipo_especial != "muro"
+	var usar_ulti: bool = false
+	var usar_especial: bool = false
+	# Las tiradas se hacen siempre (en el mismo orden) para no cambiar la secuencia
+	# del Prng según el estado.
+	var tirada_ulti: int = _prng.rango(0, 99)
+	var tirada_especial: int = _prng.rango(0, 99)
 	match nivel:
 		Nivel.FACIL:
-			_especial = puede_especial and _prng.rango(0, 99) < 30
+			usar_ulti = tirada_ulti < 50
+			usar_especial = tirada_especial < 30
 		Nivel.NORMAL:
-			_especial = puede_especial and _prng.rango(0, 99) < 60
+			usar_ulti = tirada_ulti < 85
+			usar_especial = tirada_especial < 60
 		_:
-			_especial = puede_especial
+			usar_ulti = true
+			usar_especial = true
+	_modo = Partida.MODO_NORMAL
+	if usar_ulti and p.ulti_lista(j):
+		_modo = Partida.MODO_ULTI
+	elif usar_especial and puede_especial:
+		_modo = Partida.MODO_ESPECIAL
 	var paso_angulo: int = 10 if nivel == Nivel.FACIL else 5
 	var paso_potencia: int = 10 if nivel == Nivel.FACIL else 7
 	_candidatos.clear()
@@ -166,7 +183,7 @@ func _pensar(p: Partida, j: JugadorSim, rival: JugadorSim) -> void:
 			break
 		var c: Array = _candidatos[_indice]
 		_indice += 1
-		var r := p.probar_tiro(j, int(c[0]), int(c[1]), _especial, PASO_PRUEBA)
+		var r := p.probar_tiro(j, int(c[0]), int(c[1]), _modo, PASO_PRUEBA)
 		_anotar(_puntuar(p, j, rival, r), int(c[0]), int(c[1]))
 	if _indice >= _candidatos.size() and not _afinado:
 		_afinado = true
@@ -194,7 +211,7 @@ func _puntuar(p: Partida, j: JugadorSim, rival: JugadorSim, r: Dictionary) -> in
 	var puntos: int = Fijo.raiz(dx * dx + dy * dy)
 	var sx: int = ix - j.x / Fijo.ESCALA
 	var sy: int = iy - j.centro_y() / Fijo.ESCALA
-	var datos: Dictionary = j.personaje["especial"] if _especial else j.personaje["disparo"]
+	var datos := Partida.datos_modo(j, _modo)
 	var peligro: int = int(datos.get("radio_dano", 60)) + int(j.personaje["radio_cuerpo"]) + 10
 	if sx * sx + sy * sy < peligro * peligro:
 		puntos += 5000

@@ -15,8 +15,15 @@ extends RefCounted
 ##   "item": String          usa un ítem: "curacion", "doble" o "escudo" (1 por turno)
 ##   "disparar": int         dispara con esa potencia (0..100)
 ##   "especial": bool        junto con "disparar", usa el disparo especial
+##   "ulti": bool            junto con "disparar", usa la ulti (si la barra está llena)
 
 enum Fase { APUNTAR, VUELO, ASENTANDO, FIN }
+
+## Modo de un disparo: el normal, la habilidad especial (con enfriamiento) o la ulti
+## (necesita la barra de ulti llena, que se carga al hacer y recibir daño).
+const MODO_NORMAL := 0
+const MODO_ESPECIAL := 1
+const MODO_ULTI := 2
 
 ## Ítems del MVP, en el orden fijo que usa el hash.
 const ITEMS: Array[String] = ["curacion", "doble", "escudo"]
@@ -40,7 +47,7 @@ var viento: int = 0
 var ticks_pausa: int = 0
 ## Id del ganador, o -1 si es empate (todos caídos a la vez) o aún no terminó.
 var ganador: int = -1
-## Segundo disparo pendiente del ítem "doble": [id_jugador, potencia, especial] o [].
+## Segundo disparo pendiente del ítem "doble": [id_jugador, potencia, modo] o [].
 var disparo_repetido: Array = []
 
 var _eventos: Array[Dictionary] = []
@@ -114,12 +121,17 @@ func _tick_apuntar(entrada: Dictionary) -> void:
 	if dir != 0 and not j.cayendo:
 		_mover(j, signi(dir))
 	if entrada.has("disparar") and not j.cayendo:
-		var especial: bool = bool(entrada.get("especial", false)) and j.enfriamiento_especial == 0
+		var modo: int = MODO_NORMAL
+		if bool(entrada.get("ulti", false)) and ulti_lista(j):
+			modo = MODO_ULTI
+		elif bool(entrada.get("especial", false)) and j.enfriamiento_especial == 0:
+			modo = MODO_ESPECIAL
 		var potencia: int = Fijo.limitar(int(entrada["disparar"]), 0, 100)
-		_disparar(j, potencia, especial)
+		_disparar(j, potencia, modo)
 		if j.doble_pendiente:
 			j.doble_pendiente = false
-			disparo_repetido = [j.id, potencia, especial]
+			# La ulti no se duplica: el segundo tiro del ítem "doble" sale normal.
+			disparo_repetido = [j.id, potencia, MODO_NORMAL if modo == MODO_ULTI else modo]
 		return
 	ticks_restantes -= 1
 	if ticks_restantes <= 0:
@@ -146,12 +158,13 @@ func _tick_vuelo() -> void:
 	if not disparo_repetido.is_empty():
 		var j := jugadores[int(disparo_repetido[0])]
 		var potencia: int = int(disparo_repetido[1])
-		var especial: bool = bool(disparo_repetido[2])
+		var modo: int = int(disparo_repetido[2])
 		disparo_repetido = []
 		if j.vivo and not j.cayendo:
-			_lanzar(j, potencia, especial)
+			_lanzar(j, potencia, modo)
 			_emitir({"tipo": "disparo", "jugador": j.id, "potencia": potencia,
-					"especial": especial, "repetido": true})
+					"especial": modo == MODO_ESPECIAL, "ulti": modo == MODO_ULTI,
+					"repetido": true})
 			return
 	_terminar_acciones()
 
@@ -214,6 +227,7 @@ func _empezar_turno() -> void:
 	j.escudo = 0
 	if j.enfriamiento_especial > 0:
 		j.enfriamiento_especial -= 1
+	_cargar_ulti(j, int(reglas["ulti_por_turno"]))
 	_emitir({"tipo": "turno", "jugador": activo, "turno": turno, "viento": viento})
 
 
@@ -315,7 +329,7 @@ func _aplicar_gravedad() -> void:
 			else:
 				j.x = nx
 				px = j.x / Fijo.ESCALA
-		j.vy = mini(j.vy + int(reglas["gravedad"]), int(reglas["velocidad_caida_maxima"]))
+		j.vy = mini(j.vy + int(reglas["gravedad_cuerpos"]), int(reglas["velocidad_caida_maxima"]))
 		if j.vy < 0:
 			# Subiendo (por un empuje): se para si toca techo.
 			var arriba: int = (j.y + j.vy) / Fijo.ESCALA
@@ -357,28 +371,57 @@ func _aplicar_gravedad() -> void:
 
 # --- Disparo y proyectiles ------------------------------------------------------
 
-func _disparar(j: JugadorSim, potencia: int, especial: bool) -> void:
+func _disparar(j: JugadorSim, potencia: int, modo: int) -> void:
 	j.ultima_potencia = potencia
-	_lanzar(j, potencia, especial)
-	if especial:
+	_lanzar(j, potencia, modo)
+	if modo == MODO_ESPECIAL:
 		j.enfriamiento_especial = int(j.personaje["especial"]["enfriamiento_turnos"]) + 1
-	_emitir({"tipo": "disparo", "jugador": j.id, "potencia": potencia, "especial": especial})
+	elif modo == MODO_ULTI:
+		j.carga_ulti = 0
+	_emitir({"tipo": "disparo", "jugador": j.id, "potencia": potencia,
+			"especial": modo == MODO_ESPECIAL, "ulti": modo == MODO_ULTI})
+
+
+## Datos del ataque de un modo: "disparo", "especial" o "ulti" del JSON del personaje.
+static func datos_modo(j: JugadorSim, modo: int) -> Dictionary:
+	match modo:
+		MODO_ESPECIAL:
+			return j.personaje["especial"]
+		MODO_ULTI:
+			return j.personaje["ulti"]
+	return j.personaje["disparo"]
+
+
+## ¿Tiene la barra de ulti llena?
+func ulti_lista(j: JugadorSim) -> bool:
+	return j.carga_ulti >= int(reglas["ulti_carga_max"])
+
+
+## Suma carga a la barra de ulti (sin pasarse del máximo) y avisa al llenarse.
+func _cargar_ulti(j: JugadorSim, cantidad: int) -> void:
+	if cantidad <= 0 or not j.vivo:
+		return
+	var maximo: int = int(reglas["ulti_carga_max"])
+	var antes: int = j.carga_ulti
+	j.carga_ulti = mini(maximo, j.carga_ulti + cantidad)
+	if antes < maximo and j.carga_ulti >= maximo:
+		_emitir({"tipo": "ulti_lista", "jugador": j.id})
 
 
 ## Crea los proyectiles de un disparo (uno, o varios en abanico) y pasa a VUELO.
-func _lanzar(j: JugadorSim, potencia: int, especial: bool) -> void:
-	var datos: Dictionary = j.personaje["especial"] if especial else j.personaje["disparo"]
+func _lanzar(j: JugadorSim, potencia: int, modo: int) -> void:
+	var datos := datos_modo(j, modo)
 	var cantidad: int = int(datos.get("cantidad", 1))
 	var separacion: int = int(datos.get("separacion_angulo", 0))
 	for k in cantidad:
 		var desfase: int = (k - (cantidad - 1) / 2) * separacion if cantidad > 1 else 0
-		proyectiles.append(crear_proyectil(j, j.angulo + desfase, potencia, datos, especial))
+		proyectiles.append(crear_proyectil(j, j.angulo + desfase, potencia, datos, modo))
 	fase = Fase.VUELO
 
 
 ## Crea un proyectil (también lo usa la IA para probar tiros sin disparar).
 func crear_proyectil(j: JugadorSim, angulo: int, potencia: int, datos: Dictionary,
-		especial: bool) -> ProyectilSim:
+		modo: int) -> ProyectilSim:
 	var p := ProyectilSim.new()
 	var velocidad: int = potencia * int(reglas["velocidad_por_potencia"]) \
 			* int(datos.get("velocidad_mil", 1000)) / 1000
@@ -407,7 +450,8 @@ func crear_proyectil(j: JugadorSim, angulo: int, potencia: int, datos: Dictionar
 	p.fragmento_crater = int(datos.get("fragmento_crater", 0))
 	p.fragmento_radio_dano = int(datos.get("fragmento_radio_dano", 0))
 	p.dueno = j.id
-	p.especial = especial
+	p.especial = modo == MODO_ESPECIAL
+	p.ulti = modo == MODO_ULTI
 	return p
 
 
@@ -455,6 +499,7 @@ func fragmentar(p: ProyectilSim) -> Array[ProyectilSim]:
 		f.dueno = p.dueno
 		f.ticks_vida = p.ticks_vida
 		f.especial = p.especial
+		f.ulti = p.ulti
 		lista.append(f)
 	return lista
 
@@ -557,7 +602,7 @@ func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 	elif p.radio_crater > 0:
 		terreno.excavar(px, py, p.radio_crater)
 	_emitir({"tipo": "explosion", "x": px, "y": py, "radio": p.radio_crater,
-			"especial": p.especial, "proyectil": p.tipo})
+			"especial": p.especial, "ulti": p.ulti, "proyectil": p.tipo})
 	for j in jugadores:
 		if not j.vivo:
 			continue
@@ -571,7 +616,7 @@ func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 		var dano: int = p.dano * (alcance - d) / alcance
 		dano = dano * (1000 - j.blindaje()) / 1000
 		if dano > 0:
-			_danar(j, dano, "explosion")
+			_danar(j, dano, "explosion", p.dueno)
 		if p.empuje > 0 and j.vivo:
 			_empujar(j, dx if dx != 0 else signi(p.vx), p.empuje * (alcance - d) / alcance)
 	if p.tipo == "salto":
@@ -624,7 +669,9 @@ func _levantar_muro(px: int, py: int, ancho: int, alto: int) -> void:
 			j.vx = 0
 
 
-func _danar(j: JugadorSim, cantidad: int, causa: String) -> void:
+## `autor`: id de quien hizo el daño (-1 si nadie, p. ej. una caída). Hacer daño a un
+## rival y recibirlo cargan la barra de ulti.
+func _danar(j: JugadorSim, cantidad: int, causa: String, autor: int = -1) -> void:
 	var absorbido: int = 0
 	if j.escudo > 0 and causa != "caida":
 		absorbido = mini(j.escudo, cantidad)
@@ -635,6 +682,9 @@ func _danar(j: JugadorSim, cantidad: int, causa: String) -> void:
 		return
 	j.vida = maxi(0, j.vida - cantidad)
 	_emitir({"tipo": "dano", "jugador": j.id, "cantidad": cantidad, "causa": causa})
+	_cargar_ulti(j, cantidad * int(reglas["ulti_por_dano_recibido_mil"]) / 1000)
+	if autor >= 0 and autor != j.id and jugadores[autor].equipo != j.equipo:
+		_cargar_ulti(jugadores[autor], cantidad * int(reglas["ulti_por_dano_hecho_mil"]) / 1000)
 	if j.vida == 0 and j.vivo:
 		j.vivo = false
 		j.cayendo = false
@@ -679,10 +729,9 @@ func segundos_restantes() -> int:
 ## Prueba un tiro sin dispararlo: devuelve el punto (en píxeles) donde chocaría y si
 ## le dio a un jugador. La IA la usa para elegir ángulo y potencia.
 ## Con `paso_max` mayor que 1500 es más rápida y un poco menos exacta (±1-2 px).
-func probar_tiro(j: JugadorSim, angulo: int, potencia: int, especial: bool,
+func probar_tiro(j: JugadorSim, angulo: int, potencia: int, modo: int,
 		paso_max: int = 1500) -> Dictionary:
-	var datos: Dictionary = j.personaje["especial"] if especial else j.personaje["disparo"]
-	var p := crear_proyectil(j, angulo, potencia, datos, especial)
+	var p := crear_proyectil(j, angulo, potencia, datos_modo(j, modo), modo)
 	while true:
 		# Racimo: la IA sigue solo el fragmento central (sigue recto).
 		if debe_abrirse(p):

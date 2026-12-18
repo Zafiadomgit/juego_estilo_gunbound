@@ -41,6 +41,7 @@ var _dir_angulo: int = 0
 var _cargando: bool = false
 var _potencia: int = 0
 var _especial: bool = false
+var _ulti: bool = false
 var _soltar_disparo: bool = false
 var _contador_angulo: int = 0
 var _pasos_sonido: int = 0
@@ -77,6 +78,7 @@ func _reiniciar_controles() -> void:
 	_cargando = false
 	_soltar_disparo = false
 	_especial = false
+	_ulti = false
 	_item_pendiente = ""
 
 
@@ -163,6 +165,9 @@ func _construir_escena() -> void:
 	_hud.especial_alternado.connect(func(activo: bool) -> void:
 		_especial = activo
 		_sonido.sfx("click"))
+	_hud.ulti_alternada.connect(func(activa: bool) -> void:
+		_ulti = activa
+		_sonido.sfx("especial" if activa else "click", -6.0, 0.8))
 	_hud.revancha_pedida.connect(func() -> void:
 		iniciar(Time.get_ticks_usec() & 0x7FFFFFFF, config, _fuente, _negrita))
 	_hud.menu_pedido.connect(func() -> void: salir_al_menu.emit())
@@ -217,7 +222,9 @@ func _armar_entrada() -> Dictionary:
 		_potencia = mini(100, _potencia + POTENCIA_POR_TICK)
 		if _soltar_disparo:
 			entrada["disparar"] = _potencia
-			if _especial:
+			if _ulti:
+				entrada["ulti"] = true
+			elif _especial:
 				entrada["especial"] = true
 			_cargando = false
 			_soltar_disparo = false
@@ -225,7 +232,7 @@ func _armar_entrada() -> Dictionary:
 
 
 ## Teclado para probar en el PC: flechas o WASD (mover y ángulo), espacio (cargar y
-## disparar), E (especial), 1/2/3 (ítems: curación, doble, escudo) y Esc (pausa).
+## disparar), E (especial), Q (ulti), 1/2/3 (ítems: curación, doble, escudo) y Esc (pausa).
 func _leer_teclado() -> void:
 	var izq := Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var der := Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
@@ -245,6 +252,9 @@ func _leer_teclado() -> void:
 			_terminar_carga()
 	if _cambio("e", e) and e:
 		_hud._alternar_especial()
+	var q := Input.is_key_pressed(KEY_Q)
+	if _cambio("q", q) and q:
+		_hud._alternar_ulti()
 	var esc := Input.is_key_pressed(KEY_ESCAPE)
 	if _cambio("esc", esc) and esc:
 		_hud._mostrar_pausa(true)
@@ -300,7 +310,9 @@ func _manejar_eventos(eventos: Array) -> void:
 		match e["tipo"]:
 			"turno":
 				_especial = false
+				_ulti = false
 				_hud.especial_activo = false
+				_hud.ulti_activa = false
 				_camara.volver_a_seguir()
 				_hud.mostrar_banner(Textos.t("TURNO_DE", [_hud.nombres[int(e["jugador"])]]))
 				if _decorado:
@@ -311,7 +323,16 @@ func _manejar_eventos(eventos: Array) -> void:
 				_contar(int(e["jugador"]), "disparos", 1)
 				_disparo_acerto = false
 				var j := partida.jugadores[int(e["jugador"])]
-				var datos: Dictionary = j.personaje["especial"] if e["especial"] else j.personaje["disparo"]
+				var es_ulti: bool = bool(e.get("ulti", false))
+				var modo: int = Partida.MODO_ULTI if es_ulti else (Partida.MODO_ESPECIAL if e["especial"] else Partida.MODO_NORMAL)
+				var datos := Partida.datos_modo(j, modo)
+				if es_ulti:
+					# La ulti se anuncia: nombre en grande, destello y temblor.
+					_hud.mostrar_banner("¡%s!" % Textos.nombre_ataque(datos).to_upper())
+					_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Hud.BotonHud.COLOR_ULTI.lightened(0.3), 90.0)
+					_efectos.chispas(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Hud.BotonHud.COLOR_ULTI.lightened(0.5), 26)
+					_camara.temblar(10.0)
+					_sonido.sfx("especial", 0.0, 0.7)
 				match str(datos.get("tipo", "bala")):
 					"rafaga":
 						_sonido.sfx("rafaga")
@@ -328,13 +349,21 @@ func _manejar_eventos(eventos: Array) -> void:
 					_camara.temblar(6.0)
 					_sonido.sfx("muro", -2.0)
 				else:
-					_camara.temblar(14.0 if not e["especial"] else 8.0)
+					if e.get("ulti", false):
+						_camara.temblar(24.0)
+						_efectos.anillo(_ultima_explosion, Hud.BotonHud.COLOR_ULTI.lightened(0.4), float(e["radio"]) * 1.8)
+					else:
+						_camara.temblar(14.0 if not e["especial"] else 8.0)
 					_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
 			"excavando":
 				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORTEZA, 10)
 			"rebote":
 				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_LUZ_LUMEN, 8)
 				_sonido.sfx("rebote", -6.0, randf_range(1.1, 1.3))
+			"ulti_lista":
+				var j := partida.jugadores[int(e["jugador"])]
+				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -64),
+						Textos.t("ULTI_LISTA"), Hud.BotonHud.COLOR_ULTI.lightened(0.35))
 			"racimo":
 				_efectos.anillo(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORAL_CLARO, 40.0)
 				_sonido.sfx("rafaga", -6.0, 1.3)

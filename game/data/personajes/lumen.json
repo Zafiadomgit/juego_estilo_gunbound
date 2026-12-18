@@ -44,6 +44,20 @@
       "en": "Explodes where it lands and takes you there."
     }
   },
+  "ulti": {
+    "tipo": "rebote",
+    "nombre": "Supernova",
+    "nombre_en": "Supernova",
+    "dano": 460,
+    "radio_crater": 60,
+    "radio_dano": 95,
+    "rebotes": 4,
+    "rebote_mil": 700,
+    "descripcion": {
+      "es": "Una estrella que rebota 4 veces y estalla con fuerza.",
+      "en": "A star that bounces 4 times and bursts hard."
+    }
+  },
   "rol": {
     "es": "Escurridizo",
     "en": "Trickster"

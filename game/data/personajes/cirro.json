@@ -45,6 +45,20 @@
       "en": "A gust that knocks the enemy back."
     }
   },
+  "ulti": {
+    "tipo": "rafaga",
+    "nombre": "Ojo del huracán",
+    "nombre_en": "Eye of the storm",
+    "dano": 330,
+    "radio_crater": 30,
+    "radio_dano": 150,
+    "empuje": 16000,
+    "viento_mil": 0,
+    "descripcion": {
+      "es": "Ignora el viento y lanza lejos a todo lo que pille.",
+      "en": "Ignores the wind and blows away everything it hits."
+    }
+  },
   "rol": {
     "es": "Ágil",
     "en": "Agile"

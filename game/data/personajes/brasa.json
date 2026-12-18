@@ -39,6 +39,20 @@
       "en": "Three embers in a fan."
     }
   },
+  "ulti": {
+    "tipo": "bala",
+    "nombre": "Meteoro",
+    "nombre_en": "Meteor",
+    "dano": 520,
+    "radio_crater": 88,
+    "radio_dano": 115,
+    "velocidad_mil": 950,
+    "viento_mil": 600,
+    "descripcion": {
+      "es": "Una roca fundida enorme: cráter gigante.",
+      "en": "A huge molten rock: giant crater."
+    }
+  },
   "descripcion": {
     "es": "Gólem de forja. Equilibrado y contundente.",
     "en": "Forge golem. Balanced and hard-hitting."

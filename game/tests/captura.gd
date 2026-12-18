@@ -18,6 +18,7 @@ func _initialize() -> void:
 	if args.size() > 1:
 		_idioma = args[1]
 	DirAccess.make_dir_recursive_absolute(_carpeta)
+	Engine.set_meta("sin_intro", true)
 	_main = load("res://escenas/main.tscn").instantiate()
 	root.add_child(_main)
 	# Guion: [frame, acción]. Las acciones llaman a las mismas funciones que los botones.
@@ -62,7 +63,7 @@ func _initialize() -> void:
 		[225, func() -> void: _preparar_turno_humano(52)],
 		[285, _capturar.bind("07-ceniza-apuntando")],
 		[287, func() -> void: _soltar(58)],
-		[315, _capturar.bind("08-ceniza-vuelo")],
+		[343, _capturar.bind("08-ceniza-vuelo")],
 		# Combate 2: Raíz contra Brasa en el Bosque de cristal (muro de raíces).
 		[700, func() -> void: _jugar("bosque_cristal", ["raiz", "brasa"], 1)],
 		[720, func() -> void: _preparar_turno_humano(45, true)],
@@ -81,19 +82,29 @@ func _initialize() -> void:
 		[1200, func() -> void: _jugar("canon_ceniza", ["coral", "lumen"], 1)],
 		[1220, func() -> void: _preparar_turno_humano(62, true)],
 		[1262, func() -> void: _soltar(64)],
-		[1300, _capturar.bind("12-coral-racimo")],
+		[1318, _capturar.bind("12-coral-racimo")],
 		# Combate 5: Lumen contra Brasa en el Bosque; chispa rebotando.
 		[1400, func() -> void: _jugar("bosque_cristal", ["lumen", "brasa"], 1)],
 		[1420, func() -> void: _preparar_turno_humano(35)],
 		[1462, func() -> void: _soltar(55)],
-		[1500, _capturar.bind("14-lumen-chispa")],
+		[1530, _capturar.bind("14-lumen-chispa")],
+		# Combate 6: Brasa con la ulti cargada (Meteoro) contra Coral.
+		[1600, func() -> void: _jugar("pradera_flotante", ["brasa", "coral"], 1)],
+		[1620, func() -> void:
+			var p: Partida = _juego().partida
+			p.jugadores[0].carga_ulti = int(p.reglas["ulti_carga_max"])
+			p.jugadores[1].carga_ulti = 640
+			_preparar_turno_humano(50, false, true)],
+		[1680, _capturar.bind("16-ulti-lista")],
+		[1682, func() -> void: _soltar(66)],
+		[1730, _capturar.bind("17-ulti-meteoro")],
 		# Resumen de fin de partida (con cifras de ejemplo).
-		[1510, func() -> void:
+		[1800, func() -> void:
 			var est: Array[Dictionary] = _juego().get("_estadisticas")
 			est[0].merge({"disparos": 9, "aciertos": 6, "dano": 1240, "mayor": 330}, true)
 			est[1].merge({"disparos": 10, "aciertos": 4, "dano": 860, "mayor": 410}, true)
 			_juego()._hud.mostrar_fin(Textos.t("GANA", [_juego()._hud.nombres[0]]), est, 0, 19)],
-		[1570, _capturar.bind("15-resumen")],
+		[1860, _capturar.bind("15-resumen")],
 	]
 
 
@@ -112,15 +123,19 @@ func _jugar(mapa: String, ids: Array, nivel: int) -> void:
 
 
 ## Le da el turno al jugador humano y empieza a cargar.
-func _preparar_turno_humano(angulo: int, especial: bool = false) -> void:
+func _preparar_turno_humano(angulo: int, especial: bool = false, ulti: bool = false) -> void:
 	var p: Partida = _juego().partida
 	p.activo = 0
 	p.jugadores[0].mirando = 1
 	p.jugadores[0].angulo = angulo
-	p.jugadores[0].doble_pendiente = not especial
+	p.jugadores[0].doble_pendiente = not especial and not ulti
 	p.jugadores[1].escudo = 200
+	# El HUD aún puede estar bloqueado si la partida empezó con el turno de la IA.
+	_juego()._hud.bloqueado = false
 	if especial:
 		_juego()._hud._alternar_especial()
+	if ulti:
+		_juego()._hud._alternar_ulti()
 	_juego().call("_empezar_carga")
 
 
@@ -134,7 +149,7 @@ func _process(_delta: float) -> bool:
 	for paso in _pasos:
 		if paso[0] == _frame:
 			(paso[1] as Callable).call()
-	return _frame > 1590
+	return _frame > 1880
 
 
 func _capturar(nombre: String) -> void:

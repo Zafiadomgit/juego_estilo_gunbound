@@ -45,12 +45,14 @@ var ticks_vida: int = 0
 var activo: bool = true
 ## Si viene del especial (solo cambia el dibujo y el sonido).
 var especial: bool = false
+## Si viene de la ulti (dibujo más grande y sonido propio).
+var ulti: bool = false
 
 
 func mezclar_hash(h: int) -> int:
 	for v in [x, y, vx, vy, dano, radio_crater, radio_dano, viento_mil, empuje, perforacion,
 			radio_tunel, int(perforando), muro_ancho, muro_alto, dueno, ticks_vida, int(activo),
-			int(especial), rebotes, rebote_mil, fragmentos, fragmento_separacion, fragmento_dano,
+			int(especial), int(ulti), rebotes, rebote_mil, fragmentos, fragmento_separacion, fragmento_dano,
 			fragmento_crater, fragmento_radio_dano]:
 		h = Fijo.hash_mezclar(h, v)
 	return h

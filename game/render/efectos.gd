@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 		for p in partida.proyectiles:
 			if p.activo:
 				_estelas.append({"pos": Vector2(p.x, p.y) / Fijo.ESCALA, "t": 0.0,
-						"especial": p.especial, "color": _color_estela(p)})
+						"especial": p.especial, "ulti": p.ulti, "color": _color_estela(p)})
 	for e in _estelas:
 		e["t"] += delta
 	_estelas = _estelas.filter(func(e: Dictionary) -> bool: return e["t"] < 0.45)
@@ -93,8 +93,11 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	for e in _estelas:
 		var k: float = 1.0 - e["t"] / 0.45
-		var r := (4.0 if e["especial"] else 6.0) * k
+		var r := (4.0 if e["especial"] else (10.0 if e["ulti"] else 6.0)) * k
 		var c: Color = e["color"]
+		if e["ulti"]:
+			# La estela de la ulti va teñida de violeta.
+			c = c.lerp(Hud.BotonHud.COLOR_ULTI, 0.45)
 		draw_circle(e["pos"], r, Color(c.lerp(Color.WHITE, (1.0 - k) * 0.5), 0.55 * k))
 	if partida:
 		for p in partida.proyectiles:
@@ -152,6 +155,15 @@ func _dibujar_proyectil(p: ProyectilSim) -> void:
 	var dir := Vector2(p.vx, p.vy).normalized()
 	if dir == Vector2.ZERO:
 		dir = Vector2.RIGHT
+	if p.ulti:
+		# Aura de la ulti: halo violeta que late y tres chispas en órbita.
+		var pulso := 0.5 + 0.5 * sin(_t * 14.0)
+		draw_circle(c, 30.0 + pulso * 6.0, Color(Hud.BotonHud.COLOR_ULTI, 0.28))
+		draw_circle(c, 21.0, Color(Hud.BotonHud.COLOR_ULTI.lightened(0.35), 0.45))
+		draw_arc(c, 26.0 + pulso * 4.0, 0.0, TAU, 32, Color(Color.WHITE, 0.7), 2.5, true)
+		for k in 3:
+			var a := _t * 9.0 + TAU * k / 3.0
+			draw_circle(c + Vector2(cos(a), sin(a)) * 26.0, 3.5, Color.WHITE)
 	match p.tipo:
 		"semilla", "muro":
 			# Semilla alargada con punta, girando en la dirección del vuelo.
@@ -214,7 +226,7 @@ func _dibujar_proyectil(p: ProyectilSim) -> void:
 				draw_colored_polygon(PackedVector2Array([c - dir * 8.0, c - dir * 14.0 - n * 6.0,
 						c - dir * 12.0]), DibujoPersonajes.COLOR_VELA_RAYA)
 			else:
-				_dibujar_bola(c, 6.0 if p.especial else 9.0)
+				_dibujar_bola(c, 15.0 if p.ulti else (6.0 if p.especial else 9.0))
 
 
 ## Estrella de cuatro puntas (chispa de Lumen). Con `borde` > 0 se dibuja más grande

@@ -39,7 +39,7 @@
     "radio_crater": 0,
     "radio_dano": 0,
     "fragmentos": 5,
-    "fragmento_separacion": 900,
+    "fragmento_separacion": 450,
     "fragmento_dano": 120,
     "fragmento_crater": 24,
     "fragmento_radio_dano": 44,
@@ -47,6 +47,24 @@
     "descripcion": {
       "es": "En lo más alto se abre en 5 esporas.",
       "en": "Splits into 5 spores at its peak."
+    }
+  },
+  "ulti": {
+    "tipo": "racimo",
+    "nombre": "Marea de perlas",
+    "nombre_en": "Pearl tide",
+    "dano": 0,
+    "radio_crater": 0,
+    "radio_dano": 0,
+    "viento_mil": 450,
+    "fragmentos": 7,
+    "fragmento_separacion": 380,
+    "fragmento_dano": 150,
+    "fragmento_crater": 30,
+    "fragmento_radio_dano": 52,
+    "descripcion": {
+      "es": "En lo más alto se abre en 7 perlas pesadas.",
+      "en": "Splits into 7 heavy pearls at its peak."
     }
   },
   "rol": {

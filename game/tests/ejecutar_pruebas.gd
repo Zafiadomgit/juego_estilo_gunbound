@@ -43,6 +43,8 @@ func _init() -> void:
 	_probar("Destello de Lumen lo teletransporta", _prueba_salto)
 	_probar("Racimo de Coral se abre en 5 esporas", _prueba_racimo)
 	_probar("Los cinco personajes tienen dibujo y datos completos", _prueba_personajes)
+	_probar("Ulti: se carga con daño, se usa una vez y vacía la barra", _prueba_ulti)
+	_probar("El vuelo va más lento con la misma trayectoria", _prueba_vuelo_lento)
 	_probar("IA difícil acierta sin viento", _prueba_ia_acierta)
 	_probar("Repetición: mismas entradas, mismo estado", _prueba_repeticion)
 	_probar("Partidas completas con bots al azar terminan", _prueba_partidas_completas)
@@ -531,9 +533,9 @@ func _prueba_viento_cirro() -> String:
 		var j := p.jugadores[0]
 		j.mirando = 1
 		p.viento = 0
-		var sin_viento := p.probar_tiro(j, 60, 60, false)
+		var sin_viento := p.probar_tiro(j, 60, 60, Partida.MODO_NORMAL)
 		p.viento = 8
-		var con_viento := p.probar_tiro(j, 60, 60, false)
+		var con_viento := p.probar_tiro(j, 60, 60, Partida.MODO_NORMAL)
 		desvio[id] = int(con_viento["x"]) - int(sin_viento["x"])
 	if desvio["cirro"] <= desvio["brasa"] or desvio["brasa"] <= 0:
 		return "desvíos: %s" % str(desvio)
@@ -566,7 +568,7 @@ func _prueba_rebote_ia() -> String:
 	var j := p.jugadores[0]
 	j.mirando = 1
 	p.jugadores[1].x = p.terreno.ancho * Fijo.ESCALA - 150 * Fijo.ESCALA
-	var prediccion := p.probar_tiro(j, 50, 45, false)
+	var prediccion := p.probar_tiro(j, 50, 45, Partida.MODO_NORMAL)
 	p.paso({"angulo": 50})
 	p.paso({"disparar": 45})
 	for e in _hasta_apuntar(p):
@@ -625,11 +627,57 @@ func _prueba_personajes() -> String:
 		if not id in DibujoPersonajes.CON_DIBUJO:
 			return "%s no tiene dibujo" % id
 		var d := Datos.personaje(id)
-		for clave in ["vida", "combustible", "radio_cuerpo", "altura_centro", "disparo", "especial", "descripcion"]:
+		for clave in ["vida", "combustible", "radio_cuerpo", "altura_centro", "disparo", "especial", "ulti", "descripcion"]:
 			if not d.has(clave):
 				return "%s: falta %s" % [id, clave]
 		if not d["especial"].has("enfriamiento_turnos"):
 			return "%s: el especial no tiene enfriamiento" % id
+	return ""
+
+
+func _prueba_ulti() -> String:
+	var p := _partida_plana()
+	var j := p.jugador_activo()
+	var maximo: int = int(p.reglas["ulti_carga_max"])
+	# Sin carga, pedir la ulti dispara normal (y no vacía nada).
+	p.paso({"angulo": 60})
+	p.paso({"disparar": 50, "ulti": true})
+	if p.proyectiles.is_empty() or p.proyectiles[0].ulti:
+		return "salió la ulti sin tener la barra llena"
+	_hasta_apuntar(p)
+	# Recibir daño carga la barra del que lo recibe.
+	var rival := p.jugadores[1 - j.id]
+	var antes: int = rival.carga_ulti
+	p._danar(rival, 200, "explosion", j.id)
+	if rival.carga_ulti <= antes:
+		return "recibir daño no cargó la ulti"
+	if j.carga_ulti < 200:
+		return "hacer daño no cargó la ulti (%d)" % j.carga_ulti
+	# Con la barra llena sale la ulti y la barra se vacía.
+	var activo := p.jugador_activo()
+	activo.carga_ulti = maximo
+	p.paso({"disparar": 50, "ulti": true})
+	if p.proyectiles.is_empty() or not p.proyectiles[0].ulti:
+		return "con la barra llena no salió la ulti"
+	if activo.carga_ulti != 0:
+		return "la barra no se vació al usar la ulti"
+	return ""
+
+
+## Con la escala de tiempo nueva, un tiro tarda más ticks en llegar, pero cae en el
+## mismo sitio que con las reglas viejas (velocidad ×2, gravedad y viento ×4).
+func _prueba_vuelo_lento() -> String:
+	var p := _partida_plana()
+	p.viento = 0
+	var j := p.jugador_activo()
+	var nuevo := p.probar_tiro(j, 45, 70, Partida.MODO_NORMAL)
+	var viejas := p.reglas.duplicate()
+	p.reglas["gravedad"] = int(viejas["gravedad"]) * 4
+	p.reglas["velocidad_por_potencia"] = int(viejas["velocidad_por_potencia"]) * 2
+	var viejo := p.probar_tiro(j, 45, 70, Partida.MODO_NORMAL)
+	p.reglas = viejas
+	if absi(int(nuevo["x"]) - int(viejo["x"])) > 12:
+		return "el tiro cae en otro sitio: %d contra %d" % [nuevo["x"], viejo["x"]]
 	return ""
 
 

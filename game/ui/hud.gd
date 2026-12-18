@@ -3,7 +3,7 @@ extends Control
 ## HUD táctil del combate, según la maqueta (docs/arte/hud-maqueta/hud.html):
 ## tarjetas de jugador arriba a los lados, turno + temporizador + viento arriba en el
 ## centro, movimiento y ángulo abajo a la izquierda, barra de potencia abajo en el
-## centro y DISPARAR + especial abajo a la derecha.
+## centro y DISPARAR + especial + ulti abajo a la derecha.
 ##
 ## El HUD no toca la simulación: solo la lee y emite señales con lo que pulsa el
 ## jugador. El controlador (`juego.gd`) convierte esas señales en entradas.
@@ -13,6 +13,7 @@ signal angulo_cambiado(direccion: int)
 signal disparo_presionado
 signal disparo_soltado
 signal especial_alternado(activo: bool)
+signal ulti_alternada(activa: bool)
 signal revancha_pedida
 signal menu_pedido
 signal item_pedido(item: String)
@@ -25,6 +26,7 @@ var fuente_negrita: Font
 ## Potencia que se está cargando (0..100) o -1 si no se carga.
 var potencia_cargando: int = -1
 var especial_activo: bool = false
+var ulti_activa: bool = false
 ## Nombre que se muestra de cada jugador ("Jugador 1", "IA"…).
 var nombres: Array[String] = []
 ## Es el turno de la IA: los controles se ven pero no responden.
@@ -37,6 +39,7 @@ var _viento: IndicadorViento
 var _potencia: BarraPotencia
 var _boton_disparo: BotonHud
 var _boton_especial: BotonHud
+var _boton_ulti: BotonHud
 var _lectura_angulo: Label
 var _banner: Label
 var _panel_fin: PanelContainer
@@ -141,8 +144,15 @@ func _construir() -> void:
 	_boton_disparo.color_texto = Color.WHITE
 	_boton_disparo.tam_texto = 24
 	_boton_disparo.tam_texto = 24 if Textos.idioma() == "es" else 32
+	# Encima de DISPARAR: la ulti, con su barra de carga alrededor.
+	_boton_ulti = _boton("ULTI", Vector2(96, 96), Control.PRESET_BOTTOM_RIGHT, Vector2(-145, -292))
+	_boton_ulti.redondo = true
+	_boton_ulti.es_ulti = true
+	_boton_ulti.tam_texto = 22
+	_boton_ulti.presionado.connect(_alternar_ulti)
 	_botones_control.append(_boton_disparo)
 	_botones_control.append(_boton_especial)
+	_botones_control.append(_boton_ulti)
 	_boton_disparo.presionado.connect(func() -> void: disparo_presionado.emit())
 	_boton_disparo.soltado.connect(func() -> void: disparo_soltado.emit())
 	# Banner de turno y panel de fin de partida.
@@ -282,6 +292,21 @@ func _alternar_especial() -> void:
 		return
 	especial_activo = not especial_activo
 	especial_alternado.emit(especial_activo)
+	# Especial y ulti se excluyen: elegir uno apaga el otro.
+	if especial_activo and ulti_activa:
+		ulti_activa = false
+		ulti_alternada.emit(false)
+
+
+func _alternar_ulti() -> void:
+	var j := partida.jugador_activo()
+	if not partida.ulti_lista(j) or bloqueado:
+		return
+	ulti_activa = not ulti_activa
+	ulti_alternada.emit(ulti_activa)
+	if ulti_activa and especial_activo:
+		especial_activo = false
+		especial_alternado.emit(false)
 
 
 func _process(delta: float) -> void:
@@ -306,7 +331,12 @@ func _process(delta: float) -> void:
 		b.activo = (b.icono_item == "doble" and j.doble_pendiente) or (b.icono_item == "escudo" and j.escudo > 0)
 	_aviso_ia.visible = ia_pensando and partida.fase == Partida.Fase.APUNTAR
 	_boton_especial.activo = especial_activo
-	# Turnos propios que faltan para el especial (incluido el actual).
+	_boton_ulti.activo = ulti_activa
+	_boton_ulti.carga = float(j.carga_ulti) / float(partida.reglas["ulti_carga_max"])
+	_boton_ulti.deshabilitado = not puede or not partida.ulti_lista(j)
+	_boton_ulti.id_personaje = str(j.personaje.get("id", "brasa"))
+	_nombre_especial.text = Textos.nombre_ataque(j.personaje["ulti"]) if ulti_activa \
+			else Textos.nombre_ataque(j.personaje["especial"])	# Turnos propios que faltan para el especial (incluido el actual).
 	_boton_especial.enfriamiento = mini(j.enfriamiento_especial,
 			int(j.personaje["especial"]["enfriamiento_turnos"]))
 	for c in get_children():
@@ -416,8 +446,15 @@ class TarjetaJugador extends Control:
 		var k_vida := float(jugador.vida) / float(jugador.vida_max)
 		_barra(Rect2(18, 58, size.x - 36, 14), k_vida, Paleta.MUSGO if k_vida > 0.35 else Paleta.CORAL)
 		# Combustible (fina, debajo).
+		# Combustible (izquierda) y barra de ulti (derecha), finas, debajo.
+		var mitad := (size.x - 36.0) / 2.0
 		var k_comb := float(jugador.combustible) / float(jugador.combustible_max)
-		_barra(Rect2(18, 76, size.x - 36, 7), k_comb, Paleta.ORO_ATARDECER)
+		_barra(Rect2(18, 76, mitad - 5, 7), k_comb, Paleta.ORO_ATARDECER)
+		var k_ulti := float(jugador.carga_ulti) / float(hud.partida.reglas["ulti_carga_max"])
+		var llena := k_ulti >= 1.0
+		var brillo := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+		_barra(Rect2(18 + mitad + 5, 76, mitad - 5, 7), k_ulti,
+				BotonHud.COLOR_ULTI.lerp(Color.WHITE, brillo * 0.6) if llena else BotonHud.COLOR_ULTI)
 		# Estados activos: escudo y doble disparo.
 		var x := size.x - 26.0
 		if jugador.escudo > 0:
@@ -513,6 +550,9 @@ class BotonHud extends Control:
 	signal presionado
 	signal soltado
 
+	## Color de la ulti (violeta eléctrico, distinto del coral del especial).
+	const COLOR_ULTI := Color("8a5cf0")
+
 	var hud: Hud
 	var texto: String = ""
 	var color: Color = Paleta.CREMA_SOL
@@ -522,6 +562,9 @@ class BotonHud extends Control:
 	var deshabilitado: bool = false
 	var activo: bool = false
 	var dibujo_especial: bool = false
+	## Botón de ulti: dibuja la carga (0..1) como un anillo alrededor.
+	var es_ulti: bool = false
+	var carga: float = 0.0
 	var enfriamiento: int = 0
 	## Personaje del especial (cambia el icono).
 	var id_personaje: String = "brasa"
@@ -568,6 +611,9 @@ class BotonHud extends Control:
 			Hud.dibujar_caja(self, r, 24, base)
 		if dibujo_especial:
 			_dibujar_icono_especial(size / 2.0 + Vector2(0, hundido))
+		if es_ulti:
+			_dibujar_ulti(hundido)
+			return
 		if icono_item != "":
 			BotonHud.dibujar_icono_item(self, icono_item, size / 2.0 + Vector2(0, hundido - 4), 1.0)
 			# Contador en una pastilla abajo a la derecha.
@@ -583,6 +629,43 @@ class BotonHud extends Control:
 			var tam := f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto)
 			var pos := Vector2((size.x - tam.x) / 2.0, size.y / 2.0 + tam_texto * 0.36 + hundido)
 			draw_string(f, pos, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto, color_texto)
+
+	## Botón de ulti: disco violeta, anillo de carga y, si está llena, un halo que late.
+	func _dibujar_ulti(hundido: float) -> void:
+		var c := size / 2.0 + Vector2(0, hundido)
+		var r := size.x / 2.0
+		var llena := carga >= 1.0
+		var t := Time.get_ticks_msec() / 1000.0
+		if llena and not deshabilitado:
+			var pulso := 0.5 + 0.5 * sin(t * 6.0)
+			draw_circle(c, r + 10.0 + pulso * 6.0, Color(COLOR_ULTI, 0.18 + 0.15 * pulso))
+		var base := COLOR_ULTI if llena else COLOR_ULTI.lerp(Paleta.MUSGO_GRIS, 0.65)
+		if activo:
+			base = Paleta.ORO_ATARDECER
+		draw_circle(c + Vector2(0, 5 - hundido), r, Color(Paleta.TINTA, 0.3))
+		draw_circle(c, r, Paleta.TINTA)
+		draw_circle(c, r - 4.0, base)
+		draw_circle(c + Vector2(-r * 0.24, -r * 0.28), r * 0.36, Color(Color.WHITE, 0.16))
+		# Anillo de carga (de arriba en sentido horario).
+		draw_arc(c, r - 9.0, 0, TAU, 40, Color(Paleta.TINTA, 0.45), 7.0, true)
+		if carga > 0.0:
+			draw_arc(c, r - 9.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(carga, 0.0, 1.0), 40,
+					Paleta.CREMA_SOL if llena else Paleta.ORO_ATARDECER, 5.0, true)
+		# Rayo central y texto.
+		var rayo := PackedVector2Array([c + Vector2(4, -26), c + Vector2(-10, -2), c + Vector2(0, -2),
+				c + Vector2(-5, 16), c + Vector2(11, -8), c + Vector2(1, -8)])
+		var sombra := PackedVector2Array()
+		for q in rayo:
+			sombra.append(q + Vector2(0, 2))
+		draw_colored_polygon(sombra, Paleta.TINTA)
+		draw_colored_polygon(rayo, Color.WHITE if llena else Paleta.NUBE)
+		var f := hud.fuente_negrita
+		var cad := "ULTI" if llena else "%d%%" % int(carga * 100.0)
+		var w := f.get_string_size(cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var pos := c + Vector2(-w / 2.0, 36)
+		for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+			draw_string(f, pos + d, cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Paleta.TINTA)
+		draw_string(f, pos, cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
 
 	## Icono del especial de cada personaje: lluvia (Brasa), ráfaga (Cirro), muro (Raíz).
 	func _dibujar_icono_especial(c: Vector2) -> void:

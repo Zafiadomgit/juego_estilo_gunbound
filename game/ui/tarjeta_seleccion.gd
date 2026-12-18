@@ -120,15 +120,17 @@ func _dibujar_personaje(r: Rect2) -> void:
 		_texto(Vector2(0, y), l, 19, Paleta.ROCA, size.x)
 		y += 23
 	# Barras de estadísticas (relativas al rango de los tres personajes).
-	y = r.end.y - 132
+	y = r.end.y - 154
 	_estadistica(y, Textos.t("VIDA"), (float(_datos["vida"]) - 700.0) / 450.0, Paleta.MUSGO)
 	_estadistica(y + 28, Textos.t("MOVILIDAD"), float(_datos["combustible"]) / 170.0, Paleta.ORO_ATARDECER)
 	_estadistica(y + 56, Textos.t("BLINDAJE"), float(_datos.get("blindaje", 0)) / 300.0, Paleta.AZUL_EQUIPO)
 	# Ataques.
 	var disparo := Textos.nombre_ataque(_datos["disparo"])
 	var especial := Textos.nombre_ataque(_datos["especial"])
-	_texto(Vector2(18, r.end.y - 34), "● " + disparo, 18, Paleta.TINTA, size.x - 36, HORIZONTAL_ALIGNMENT_LEFT)
-	_texto(Vector2(18, r.end.y - 12), "★ " + especial, 18, Paleta.CORAL.darkened(0.15), size.x - 36, HORIZONTAL_ALIGNMENT_LEFT)
+	var ulti := Textos.nombre_ataque(_datos["ulti"])
+	_texto(Vector2(18, r.end.y - 56), "● " + disparo, 18, Paleta.TINTA, size.x - 36, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(Vector2(18, r.end.y - 34), "★ " + especial, 18, Paleta.CORAL.darkened(0.15), size.x - 36, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(Vector2(18, r.end.y - 12), "◆ " + ulti, 18, Hud.BotonHud.COLOR_ULTI.darkened(0.2), size.x - 36, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _estadistica(y: float, nombre: String, k: float, color: Color) -> void:

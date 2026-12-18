@@ -77,23 +77,36 @@ func _draw() -> void:
 	_estadistica(x, y + 32, Textos.t("MOVILIDAD"), float(_datos["combustible"]) / 170.0, Paleta.ORO_ATARDECER)
 	_estadistica(x, y + 64, Textos.t("BLINDAJE"), float(_datos.get("blindaje", 0)) / 300.0, Paleta.AZUL_EQUIPO)
 	# Ataques, a todo el ancho abajo.
-	var ya := size.y - 124
-	_ataque(Vector2(20, ya), _datos["disparo"], false)
-	_ataque(Vector2(20, ya + 60), _datos["especial"], true)
+	var ya := size.y - 166
+	_ataque(Vector2(20, ya), _datos["disparo"], Partida.MODO_NORMAL)
+	_ataque(Vector2(20, ya + 52), _datos["especial"], Partida.MODO_ESPECIAL)
+	_ataque(Vector2(20, ya + 104), _datos["ulti"], Partida.MODO_ULTI)
 
 
-func _ataque(pos: Vector2, datos: Dictionary, especial: bool) -> void:
-	var caja := Rect2(pos, Vector2(size.x - 40, 52))
-	_caja_redonda(caja, 14, Paleta.NUBE if not especial else Paleta.CORAL.lerp(Paleta.CREMA_SOL, 0.75))
-	var icono := pos + Vector2(28, 26)
+## Una fila de ataque: disparo normal (●), especial (★) o ulti (⚡, violeta).
+func _ataque(pos: Vector2, datos: Dictionary, modo: int) -> void:
+	var caja := Rect2(pos, Vector2(size.x - 40, 48))
+	var fondos := [Paleta.NUBE, Paleta.CORAL.lerp(Paleta.CREMA_SOL, 0.75),
+			Hud.BotonHud.COLOR_ULTI.lerp(Paleta.CREMA_SOL, 0.72)]
+	var colores := [Paleta.ROCA, Paleta.CORAL, Hud.BotonHud.COLOR_ULTI]
+	_caja_redonda(caja, 14, fondos[modo])
+	var icono := pos + Vector2(28, 24)
 	draw_circle(icono, 17, Paleta.TINTA)
-	draw_circle(icono, 14, Paleta.CORAL if especial else Paleta.ROCA)
-	_texto(icono + Vector2(-17, 8), "★" if especial else "●", 20, Color.WHITE, 34)
+	draw_circle(icono, 14, colores[modo])
+	if modo == Partida.MODO_ULTI:
+		# Rayo dibujado (la fuente no trae el símbolo ⚡).
+		draw_colored_polygon(PackedVector2Array([icono + Vector2(3, -11), icono + Vector2(-6, 1),
+				icono + Vector2(0, 1), icono + Vector2(-3, 11), icono + Vector2(7, -3),
+				icono + Vector2(1, -3)]), Color.WHITE)
+	else:
+		_texto(icono + Vector2(-17, 8), ["●", "★"][modo], 20, Color.WHITE, 34)
 	var nombre := Textos.nombre_ataque(datos)
-	if especial:
+	if modo == Partida.MODO_ESPECIAL:
 		nombre += "  ·  " + Textos.t("RECARGA", [int(datos.get("enfriamiento_turnos", 0))])
-	_texto(pos + Vector2(56, 22), nombre, 21, Paleta.TINTA, -1, HORIZONTAL_ALIGNMENT_LEFT)
-	_texto(pos + Vector2(56, 44), Textos.de_datos(datos.get("descripcion", "")), 18, Paleta.ROCA,
+	elif modo == Partida.MODO_ULTI:
+		nombre = Textos.t("ULTI").to_upper() + ": " + nombre
+	_texto(pos + Vector2(56, 20), nombre, 21, Paleta.TINTA, -1, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(pos + Vector2(56, 41), Textos.de_datos(datos.get("descripcion", "")), 18, Paleta.ROCA,
 			caja.size.x - 66, HORIZONTAL_ALIGNMENT_LEFT)
 
 

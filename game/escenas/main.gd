@@ -40,7 +40,18 @@ func _ready() -> void:
 	_tema = Theme.new()
 	_tema.default_font = _negrita
 	_tema.default_font_size = 26
-	_abrir_menu()
+	# Intro del estudio Lumen (como en Fendaria). Al empezar a desvanecerse se abre el
+	# menú debajo. Las capturas automáticas la saltan (meta "sin_intro").
+	if Engine.has_meta("sin_intro"):
+		_abrir_menu()
+		return
+	var capa := CanvasLayer.new()
+	capa.layer = 100
+	add_child(capa)
+	var intro := IntroLumen.new()
+	intro.terminando.connect(_abrir_menu)
+	intro.tree_exited.connect(capa.queue_free)
+	capa.add_child(intro)
 
 
 func _abrir_menu() -> void:

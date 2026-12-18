@@ -25,6 +25,8 @@ var mirando: int = 1
 var vivo: bool = true
 ## Turnos propios que faltan para poder usar el especial otra vez.
 var enfriamiento_especial: int = 0
+## Barra de ulti (0..reglas["ulti_carga_max"]); se llena al hacer y recibir daño.
+var carga_ulti: int = 0
 ## Potencia del último disparo (la UI la marca como referencia "ANT.").
 var ultima_potencia: int = -1
 ## Escudo activo: absorbe este daño hasta el inicio de su siguiente turno.
@@ -47,7 +49,7 @@ func centro_y() -> int:
 ## Mezcla el estado en un hash (orden fijo de campos).
 func mezclar_hash(h: int) -> int:
 	for v in [id, equipo, x, y, vx, vy, int(cayendo), y_inicio_caida, vida, combustible,
-			angulo, mirando, int(vivo), enfriamiento_especial, ultima_potencia, escudo,
+			angulo, mirando, int(vivo), enfriamiento_especial, carga_ulti, ultima_potencia, escudo,
 			int(doble_pendiente), int(item_usado)]:
 		h = Fijo.hash_mezclar(h, v)
 	# Ítems en orden fijo (no se depende del orden interno del diccionario).

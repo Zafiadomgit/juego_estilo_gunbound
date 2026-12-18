@@ -1,22 +1,27 @@
 {
-  "_comentario": "Reglas generales de la partida (enteros). Velocidades y aceleraciones en milipíxeles por tick. Ítems: cantidad inicial por jugador, % de curación y daño que absorbe el escudo.",
+  "_comentario": "Reglas generales de la partida (enteros). Velocidades y aceleraciones en milipíxeles por tick. Ítems: cantidad inicial por jugador, % de curación y daño que absorbe el escudo. v0.3.1: el vuelo va a la mitad de velocidad con la misma trayectoria (velocidad ÷2, gravedad y viento ÷4, ticks ×2); la caída de los personajes usa gravedad_cuerpos. Ulti: la barra llega a ulti_carga_max sumando un fijo por turno propio y el daño hecho/recibido (en milésimas).",
   "ticks_por_segundo": 60,
   "segundos_por_turno": 20,
-  "gravedad": 250,
-  "velocidad_por_potencia": 245,
+  "gravedad": 62,
+  "gravedad_cuerpos": 250,
+  "velocidad_por_potencia": 122,
   "viento_maximo": 10,
-  "aceleracion_por_viento": 4,
+  "aceleracion_por_viento": 1,
   "velocidad_caida_maxima": 14000,
   "caida_umbral": 60,
   "caida_dano_por_pixel": 3,
   "pausa_tras_impacto_ticks": 45,
-  "ticks_gracia_propio": 8,
-  "vuelo_maximo_ticks": 900,
+  "ticks_gracia_propio": 16,
+  "vuelo_maximo_ticks": 1800,
   "items_iniciales": {
     "curacion": 1,
     "doble": 1,
     "escudo": 1
   },
   "curacion_porcentaje": 25,
-  "escudo_cantidad": 200
+  "escudo_cantidad": 200,
+  "ulti_carga_max": 1000,
+  "ulti_por_turno": 100,
+  "ulti_por_dano_hecho_mil": 1000,
+  "ulti_por_dano_recibido_mil": 700
 }
