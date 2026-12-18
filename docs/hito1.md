@@ -56,8 +56,9 @@ Sacadas con `game/tests/captura.gd`:
    - La CI de GitHub (pestaña **Actions** → **"Pruebas y APK"** → **Artifacts**) lo
      genera sola, pero el 2026-12-18 GitHub no arrancó el job: *"your account is locked
      due to a billing issue"*.
-   - Se arregla en GitHub → **Settings → Billing and plans** (en un repo privado, las
-     Actions consumen minutos del plan).
+   - Se arregla en GitHub → **Settings → Billing and plans** (suele ser un pago
+     pendiente o un método de pago caducado). El repo es público, así que las Actions
+     no gastan minutos de pago, pero el bloqueo de la cuenta las frena igual.
 2. **En tu celular Android:**
    1. Pasa el `.apk` al teléfono (por cable, Drive o correo).
    2. Ábrelo. Android te pedirá permitir **"Instalar apps desconocidas"** para la app con
