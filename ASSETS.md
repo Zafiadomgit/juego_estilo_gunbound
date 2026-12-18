@@ -22,6 +22,8 @@ Cada asset que entra al repo necesita una fila aquí. Sin fila, no entra en `mai
 | `docs/arte/hito1/*.png` | Capturas del prototipo (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 | Cirro, Raíz, iconos de ítems y especiales, tutorial, tarjetas de selección y paletas de los mapas (`game/render/dibujo_personajes.gd`, `game/ui/*.gd`, `game/data/mapas/*.json`) | **Dibujados por código** (formas vectoriales y shader), sin imágenes | — | 2026-12-18 | Propio | ok-comercial | — |
 | `docs/arte/hito2/*.png` | Capturas del hito 2 (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
+| Pase de arte v2: decorado de los mapas (árboles, matas, flores, rocas, columnas, cristales, setas), acabado de pantalla (viñeta y grano), nuevo shader de terreno y nuevo fondo (`game/render/decorado.gd`, `game/render/acabado.gd`, `game/render/acabado.gdshader`, `game/render/terreno.gdshader`, `game/render/fondo.gd`) | **Dibujados por código** (formas vectoriales y shader), sin imágenes ni IA | — | 2026-12-18 | Propio | ok-comercial | — |
+| `docs/arte/arte-v2/*.png` | Capturas del pase de arte v2 y comparativas antes/después (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 
 ## Reciclados de Fendaria
 

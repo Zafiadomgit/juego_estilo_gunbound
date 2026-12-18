@@ -38,7 +38,7 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(m, 1.0))
 	var id: String = str(jugador.personaje.get("id", "brasa"))
-	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello)
+	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello, m)
 	var rad := deg_to_rad(float(jugador.angulo))
 	var direccion := Vector2(cos(rad), -sin(rad))
 	# Guía de apuntado: puntos en la dirección del disparo.

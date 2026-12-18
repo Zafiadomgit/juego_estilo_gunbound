@@ -23,6 +23,9 @@ func configurar(terreno: Terreno, paleta: Dictionary = {}) -> void:
 	for clave in ["musgo", "musgo_claro", "roca", "roca_clara", "sombra", "veta"]:
 		if paleta.has(clave):
 			mat.set_shader_parameter("color_" + clave, Color(str(paleta[clave])))
+	if paleta.has("sol"):
+		mat.set_shader_parameter("color_luz", Color(str(paleta["sol"])))
+	mat.set_shader_parameter("color_tinta", Paleta.TINTA)
 	if paleta.has("veta_fuerza"):
 		mat.set_shader_parameter("veta_fuerza", float(paleta["veta_fuerza"]) / 100.0)
 	material = mat

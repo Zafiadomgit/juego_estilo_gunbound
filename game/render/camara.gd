@@ -16,7 +16,7 @@ func configurar(ancho_mapa: int, alto_mapa: int) -> void:
 	limit_right = ancho_mapa + 200
 	limit_top = -500
 	limit_bottom = alto_mapa + 60
-	zoom = Vector2(0.95, 0.95)
+	zoom = Vector2(1.08, 1.08)
 	position_smoothing_enabled = true
 	position_smoothing_speed = 4.0
 

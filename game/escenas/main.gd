@@ -50,7 +50,14 @@ func _abrir_menu() -> void:
 	add_child(_capa_menu)
 	_fondo = Fondo.new()
 	_fondo.configurar(Datos.mapa("pradera_flotante"))
-	_capa_menu.add_child(_fondo)
+	# El fondo va en su propia capa, por debajo del acabado y de los botones.
+	var capa_fondo := CanvasLayer.new()
+	capa_fondo.layer = -1
+	_capa_menu.add_child(capa_fondo)
+	capa_fondo.add_child(_fondo)
+	var acabado := Acabado.new()
+	acabado.capa = 0
+	_capa_menu.add_child(acabado)
 	_menu = Control.new()
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu.theme = _tema
@@ -320,5 +327,5 @@ class Desfile extends Control:
 			var p := c + Vector2((i - 1) * 170.0, -absf(sin(_t * 3.0 + i)) * 6.0)
 			DibujoPersonajes.elipse(self, p + Vector2(0, 2), Vector2(30, 6), Color(Paleta.TINTA, 0.25))
 			draw_set_transform(p, 0.0, Vector2(-1.6 if i == 2 else 1.6, 1.6))
-			DibujoPersonajes.dibujar(self, ids[i], _t + i, 35.0 + sin(_t + i) * 10.0, 0.0)
+			DibujoPersonajes.dibujar(self, ids[i], _t + i, 35.0 + sin(_t + i) * 10.0, 0.0, -1.0 if i == 2 else 1.0)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

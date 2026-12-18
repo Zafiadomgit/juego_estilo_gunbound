@@ -112,6 +112,12 @@ func _construir_escena() -> void:
 	_terreno_render = TerrenoRender.new()
 	_terreno_render.configurar(partida.terreno, partida.mapa.get("paleta", {}))
 	add_child(_terreno_render)
+	var decorado := Decorado.new()
+	var apariciones: Array = []
+	for j in partida.jugadores:
+		apariciones.append(j.x / Fijo.ESCALA)
+	decorado.configurar(partida.terreno, partida.mapa, semilla, apariciones)
+	add_child(decorado)
 	for j in partida.jugadores:
 		var r := PersonajeRender.new()
 		r.jugador = j
@@ -126,6 +132,7 @@ func _construir_escena() -> void:
 	add_child(_camara)
 	_camara.make_current()
 	_fondo.camara = _camara
+	add_child(Acabado.new())
 	var capa_hud := CanvasLayer.new()
 	capa_hud.layer = 10
 	add_child(capa_hud)

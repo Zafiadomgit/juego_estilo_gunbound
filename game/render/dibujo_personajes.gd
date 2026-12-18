@@ -19,9 +19,13 @@ const COLOR_MADERA_CLARA := Color("#E2B884")
 const COLOR_CAPARAZON := Color("#5E7A44")
 const COLOR_PIEL_TORTUGA := Color("#9DA77A")
 const COLOR_CORTEZA := Color("#6B4A33")
+const COLOR_METAL := Color("#5C6670")
+const COLOR_LATON := Color("#C9A35A")
 
 
-static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destello: float) -> Vector2:
+static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destello: float,
+		espejo: float = 1.0) -> Vector2:
+	LUZ = Vector2(0.7 * espejo, -0.7)
 	match id:
 		"cirro":
 			return _cirro(ci, t, angulo, destello)
@@ -56,11 +60,13 @@ static func _brasa(ci: CanvasItem, t: float, angulo: float, destello: float) -> 
 	capsula(ci, Vector2(-16, -30 + respiro), Vector2(-22, -16 + respiro), 6.0, oscura, tinta)
 	# Cuerpo: dos bolas de roca con contorno.
 	var cuerpo := Vector2(0, -26 + respiro)
-	ci.draw_circle(cuerpo, 21.5, tinta)
-	ci.draw_circle(cuerpo + Vector2(-5, -9), 15.5, tinta)
-	ci.draw_circle(cuerpo, 19.5, roca)
-	ci.draw_circle(cuerpo + Vector2(-5, -9), 13.5, roca)
-	ci.draw_circle(cuerpo + Vector2(-8, -12), 7.0, roca_clara)
+	# Dos masas de roca con sombreado de dos tonos (primero todos los contornos).
+	var masas := [[cuerpo, 19.5], [cuerpo + Vector2(-5, -9), 13.5]]
+	bolas(ci, masas, roca, tinta)
+	ci.draw_circle(cuerpo + Vector2(-3, -15), 4.5, roca_clara)
+	# Lascas: pequeñas caras planas de la roca.
+	ci.draw_colored_polygon(PackedVector2Array([cuerpo + Vector2(8, 4), cuerpo + Vector2(15, 0),
+			cuerpo + Vector2(13, 9)]), roca_clara)
 	# Grieta de magma en el pecho, con brillo.
 	var brillo := 0.55 + 0.25 * sin(t * 3.1)
 	var grieta := PackedVector2Array([cuerpo + Vector2(-4, -12), cuerpo + Vector2(1, -5),
@@ -69,19 +75,22 @@ static func _brasa(ci: CanvasItem, t: float, angulo: float, destello: float) -> 
 	ci.draw_polyline(grieta, Paleta.MAGMA, 2.6, true)
 	ci.draw_polyline(PackedVector2Array([cuerpo + Vector2(1, -5), cuerpo + Vector2(9, -8)]), Paleta.MAGMA, 2.0, true)
 	# Cabeza y ojos.
-	var cabeza := cuerpo + Vector2(8, -19)
-	ci.draw_circle(cabeza, 11.5, tinta)
-	ci.draw_circle(cabeza, 9.5, roca)
-	ci.draw_circle(cabeza + Vector2(-3, -3), 4.0, roca_clara)
+	var cabeza := cuerpo + Vector2(1, -21)
+	bolas(ci, [[cabeza, 9.5]], roca, tinta)
+	# Ceja de roca: da carácter y dirección a la mirada.
+	ci.draw_line(cabeza + Vector2(-3, -4), cabeza + Vector2(8, -2), tinta, 3.0)
 	var ojo := Paleta.ORO_ATARDECER.lerp(Paleta.MAGMA, 0.3)
 	ci.draw_circle(cabeza + Vector2(4, 0), 3.4, Color(Paleta.MAGMA, 0.35))
 	ci.draw_circle(cabeza + Vector2(4, 0), 2.0, ojo)
 	ci.draw_circle(cabeza + Vector2(-1, 0), 1.7, ojo)
 	# Cañón-brazo orientado al ángulo de tiro.
 	var direccion := _direccion(angulo)
-	var hombro := cuerpo + Vector2(6, 2)
-	var boca := hombro + direccion * 26.0
-	capsula(ci, hombro, boca, 7.5, oscura, tinta)
+	var hombro := cuerpo + Vector2(11, 2)
+	var boca := hombro + direccion * 24.0
+	capsula(ci, hombro, boca, 7.0, COLOR_METAL, tinta)
+	# Aros de metal del cañón.
+	ci.draw_line(hombro.lerp(boca, 0.55) + direccion.orthogonal() * 7.0, hombro.lerp(boca, 0.55)
+			- direccion.orthogonal() * 7.0, Paleta.ROCA.lightened(0.15), 3.0)
 	ci.draw_circle(boca, 6.5, tinta)
 	ci.draw_circle(boca, 5.0, Color(Paleta.MAGMA, 0.4 + 0.2 * brillo))
 	ci.draw_circle(boca, 3.0, Paleta.ORO_ATARDECER)
@@ -125,22 +134,23 @@ static func _cirro(ci: CanvasItem, t: float, angulo: float, destello: float) -> 
 			Paleta.CORAL)
 	# Casco: óvalo de madera con contorno.
 	var casco := Vector2(2, -20 + flota)
-	_elipse(ci, casco, Vector2(21, 11), tinta)
-	_elipse(ci, casco, Vector2(19, 9), madera)
-	_elipse(ci, casco + Vector2(-3, -4), Vector2(12, 3.5), madera_clara)
+	_elipse(ci, casco, Vector2(21.5, 11.5), tinta)
+	_elipse(ci, casco, Vector2(19, 9), madera.darkened(0.25))
+	_elipse(ci, casco + Vector2(1.5, -1.5), Vector2(17, 7.5), madera)
+	_elipse(ci, casco + Vector2(2, -5), Vector2(11, 2.5), madera_clara)
 	for k in 3:
 		ci.draw_line(casco + Vector2(-12 + k * 9, -6), casco + Vector2(-10 + k * 9, 7), Color(tinta, 0.35), 1.2)
 	# Ojo-ventanilla con gafas.
-	var ojo := casco + Vector2(11, -3)
+	var ojo := casco + Vector2(12, 1)
 	ci.draw_circle(ojo, 7.0, tinta)
 	ci.draw_circle(ojo, 5.5, Paleta.CIELO_CLARO)
 	ci.draw_circle(ojo + Vector2(1.5, 0), 2.4, tinta)
 	ci.draw_circle(ojo + Vector2(-1.5, -2), 1.4, Color.WHITE)
 	# Lanzadardos: tubo fino apoyado en la proa.
 	var direccion := _direccion(angulo)
-	var hombro := casco + Vector2(6, 4)
-	var boca := hombro + direccion * 28.0
-	capsula(ci, hombro, boca, 3.6, Paleta.ROCA_SOMBRA, tinta)
+	var hombro := casco + Vector2(3, -8)
+	var boca := hombro + direccion * 24.0
+	capsula(ci, hombro, boca, 3.4, COLOR_LATON, tinta)
 	ci.draw_circle(boca, 4.6, tinta)
 	ci.draw_circle(boca, 3.0, COLOR_VELA_RAYA.lerp(Color.WHITE, 0.3))
 	# Hilos de viento alrededor.
@@ -166,8 +176,7 @@ static func _raiz(ci: CanvasItem, t: float, angulo: float, destello: float) -> V
 	# Cabeza (delante, a la derecha) con brote de hojas.
 	var cabeza := Vector2(22, -18 + respiro)
 	capsula(ci, Vector2(10, -16), cabeza, 7.5, piel, tinta)
-	ci.draw_circle(cabeza, 9.5, tinta)
-	ci.draw_circle(cabeza, 8.0, piel)
+	bolas(ci, [[cabeza, 8.0]], piel, tinta)
 	ci.draw_circle(cabeza + Vector2(3, -2), 2.0, tinta)
 	ci.draw_circle(cabeza + Vector2(3.6, -2.6), 0.7, Color.WHITE)
 	var brote := cabeza + Vector2(-2, -8)
@@ -182,8 +191,16 @@ static func _raiz(ci: CanvasItem, t: float, angulo: float, destello: float) -> V
 		cupula.append(centro + Vector2(cos(a) * 25.0, sin(a) * 22.0))
 	cupula.append(centro + Vector2(25, 4))
 	cupula.append(centro + Vector2(-25, 4))
-	ci.draw_colored_polygon(_inflar(cupula, 2.0), tinta)
-	ci.draw_colored_polygon(cupula, caparazon)
+	ci.draw_colored_polygon(_inflar(cupula, 2.5), tinta)
+	ci.draw_colored_polygon(cupula, caparazon.darkened(0.25))
+	# Lado iluminado del caparazón (hacia el sol, arriba a la derecha).
+	var luz := PackedVector2Array()
+	for i in 21:
+		var a := PI + PI * i / 20.0
+		luz.append(centro + Vector2(3, -2) + Vector2(cos(a) * 21.0, sin(a) * 19.0))
+	luz.append(centro + Vector2(24, 2))
+	luz.append(centro + Vector2(-18, 2))
+	ci.draw_colored_polygon(luz, caparazon)
 	# Placas hexagonales sugeridas con líneas.
 	for p in [Vector2(-10, -8), Vector2(4, -12), Vector2(14, -4), Vector2(-18, 0), Vector2(0, 0)]:
 		ci.draw_arc(centro + p, 6.0, 0.0, TAU, 6, Color(tinta, 0.4), 1.4)
@@ -215,13 +232,45 @@ static func _direccion(angulo: float) -> Vector2:
 	return Vector2(cos(rad), -sin(rad))
 
 
+## Dirección de la luz del sol en coordenadas del dibujo. El sol está siempre arriba a
+## la derecha; si el personaje está volteado, la luz se voltea con él para seguir
+## viniendo del mismo lado de la pantalla.
+static var LUZ := Vector2(0.7, -0.7)
+
+
+## Cápsula con contorno y una franja de luz en el lado que mira al sol.
 static func capsula(ci: CanvasItem, a: Vector2, b: Vector2, r: float, relleno: Color, contorno: Color) -> void:
-	ci.draw_line(a, b, contorno, r * 2.0 + 3.0)
-	ci.draw_circle(a, r + 1.5, contorno)
-	ci.draw_circle(b, r + 1.5, contorno)
-	ci.draw_line(a, b, relleno, r * 2.0)
-	ci.draw_circle(a, r, relleno)
-	ci.draw_circle(b, r, relleno)
+	ci.draw_line(a, b, contorno, r * 2.0 + 3.5)
+	ci.draw_circle(a, r + 1.75, contorno)
+	ci.draw_circle(b, r + 1.75, contorno)
+	ci.draw_line(a, b, relleno.darkened(0.22), r * 2.0)
+	ci.draw_circle(a, r, relleno.darkened(0.22))
+	ci.draw_circle(b, r, relleno.darkened(0.22))
+	# Parte iluminada desplazada hacia la luz.
+	var n := (b - a).orthogonal().normalized()
+	if n.dot(LUZ) < 0.0:
+		n = -n
+	var d := n * r * 0.3
+	ci.draw_line(a + d, b + d, relleno, r * 1.3)
+	ci.draw_circle(a + d, r * 0.65, relleno)
+	ci.draw_circle(b + d, r * 0.65, relleno)
+
+
+## Bolas sombreadas en dos tonos: contorno de todas, luego la sombra y luego la parte
+## iluminada desplazada hacia el sol. `masas` = [[centro, radio], ...].
+static func bolas(ci: CanvasItem, masas: Array, base: Color, contorno: Color) -> void:
+	for m in masas:
+		ci.draw_circle(m[0], m[1] + 2.25, contorno)
+	for m in masas:
+		ci.draw_circle(m[0], m[1], base.darkened(0.28))
+	for m in masas:
+		var r: float = m[1]
+		ci.draw_circle(m[0] + LUZ * r * 0.17, r * 0.8, base)
+	for m in masas:
+		var r: float = m[1]
+		# Brillo de borde (luz del sol) en el cuadrante superior derecho.
+		var a0 := -PI * 0.42 if LUZ.x > 0.0 else -PI * 0.92
+		ci.draw_arc(m[0], r - 1.6, a0, a0 + PI * 0.34, 8, Color(Paleta.CREMA_SOL, 0.55), 1.8, true)
 
 
 static func _elipse(ci: CanvasItem, c: Vector2, radios: Vector2, color: Color) -> void:
