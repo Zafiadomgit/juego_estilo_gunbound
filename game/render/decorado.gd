@@ -16,6 +16,10 @@ var _elementos: Array[Dictionary] = []
 var _cayendo: Array[Dictionary] = []
 var _t: float = 0.0
 var _comprobar: float = 0.0
+## Viento del turno (lo pone el juego). Las plantas se inclinan hacia donde sopla y
+## se mecen más rápido cuanto más fuerte es; el cambio es suave, no de golpe.
+var viento: float = 0.0
+var _viento_suave: float = 0.0
 
 
 func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Array) -> void:
@@ -47,6 +51,7 @@ func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Ar
 
 func _process(delta: float) -> void:
 	_t += delta
+	_viento_suave = lerpf(_viento_suave, viento, minf(delta * 1.5, 1.0))
 	_comprobar += delta
 	# Cada pocas décimas mira si a algún elemento le quitaron el suelo.
 	if _comprobar > 0.15 and terreno:
@@ -76,7 +81,9 @@ func _dibujar(e: Dictionary, alfa: float) -> void:
 	var base := Vector2(e["x"], e["y"] + 2)
 	var s: float = e["escala"]
 	var tinta := Color(Paleta.TINTA, alfa)
-	var vaiven := sin(_t * 1.3 + e["fase"]) * 1.5
+	var fuerza := absf(_viento_suave)
+	var vaiven := sin(_t * (1.3 + fuerza * 0.18) + e["fase"]) * (1.5 + fuerza * 0.3) \
+			+ _viento_suave * 0.7 * float(e["giro"])
 	draw_set_transform(base, 0.0, Vector2(s * e["giro"], s))
 	match str(e["tipo"]):
 		"arbol":
@@ -128,7 +135,7 @@ func _dibujar(e: Dictionary, alfa: float) -> void:
 			draw_line(Vector2(-6, 0), Vector2(6, 0), Color(Paleta.MAGMA, alfa), 3.0)
 			for i in 3:
 				var k := fmod(_t * 0.4 + i * 0.33 + e["fase"], 1.0)
-				draw_circle(Vector2(sin(k * 6.0 + i) * 4.0, -k * 40.0), 4.0 + k * 8.0,
+				draw_circle(Vector2(sin(k * 6.0 + i) * 4.0 + _viento_suave * k * 4.0 * float(e["giro"]), -k * 40.0), 4.0 + k * 8.0,
 						Color(0.55, 0.5, 0.5, 0.35 * (1.0 - k) * alfa))
 		"cristal":
 			var brillo := 0.6 + 0.4 * sin(_t * 2.0 + e["fase"])

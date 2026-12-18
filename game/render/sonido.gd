@@ -19,6 +19,7 @@ const SFX := {
 	"semilla": "res://assets/audio/sfx/shoot3.ogg",
 	"muro": "res://assets/audio/sfx/hit3.ogg",
 	"bloqueado": "res://assets/audio/sfx/hit2.ogg",
+	"rebote": "res://assets/audio/sfx/click.ogg",
 }
 
 var _reproductores: Array[AudioStreamPlayer] = []

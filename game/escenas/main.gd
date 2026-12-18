@@ -5,6 +5,7 @@ extends Node
 ## Flujo:
 ##   Inicio ─┬─ Contra la IA → Dificultad → Tu personaje → Personaje de la IA → Mapa → Juego
 ##           ├─ 2 jugadores  → Personaje J1 → Personaje J2 → Mapa → Juego
+##           ├─ Campeones (ficha de cada personaje, solo para mirar)
 ##           └─ Ajustes (idioma, música, efectos, tutorial)
 
 var _fuente: Font
@@ -111,17 +112,54 @@ func _limpiar() -> VBoxContainer:
 
 func _pantalla_inicio() -> void:
 	var caja := _limpiar()
-	caja.add_child(_titulo("Fendaria: Skyfire", 92, 22))
-	caja.add_child(_titulo(Textos.t("SUBTITULO"), 30, 10, Color.WHITE))
-	caja.add_child(_desfile())
-	caja.add_child(_centrado(_boton(Textos.t("JUGAR_IA"), Paleta.CORAL, Color.WHITE, func() -> void:
+	caja.offset_top = 0
+	caja.offset_bottom = 0
+	# Dos columnas: a la izquierda el logo y los botones; a la derecha la isla con
+	# los campeones.
+	var columnas := HBoxContainer.new()
+	columnas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columnas.add_theme_constant_override("separation", 0)
+	caja.add_child(columnas)
+	var izquierda := VBoxContainer.new()
+	izquierda.custom_minimum_size = Vector2(560, 0)
+	izquierda.alignment = BoxContainer.ALIGNMENT_CENTER
+	izquierda.add_theme_constant_override("separation", 16)
+	columnas.add_child(izquierda)
+	var logo := Logo.new()
+	logo.fuente = _negrita
+	logo.custom_minimum_size = Vector2(560, 170)
+	izquierda.add_child(logo)
+	izquierda.add_child(_centrado(_boton(Textos.t("JUGAR_IA"), Paleta.CORAL, Color.WHITE, func() -> void:
 		_modo_ia = true
-		_ir_a(_pantalla_dificultad), Vector2(520, 92))))
-	caja.add_child(_centrado(_boton(Textos.t("JUGAR_LOCAL"), Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
+		_ir_a(_pantalla_dificultad), Vector2(440, 84), 34)))
+	izquierda.add_child(_centrado(_boton(Textos.t("JUGAR_LOCAL"), Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
 		_modo_ia = false
-		_ir_a(_pantalla_personaje.bind(0)), Vector2(520, 80))))
-	caja.add_child(_centrado(_boton(Textos.t("AJUSTES"), Paleta.NUBE, Paleta.TINTA,
-			func() -> void: _ir_a(_pantalla_ajustes), Vector2(300, 64), 26)))
+		_ir_a(_pantalla_personaje.bind(0)), Vector2(440, 70), 27)))
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 16)
+	fila.add_child(_boton(Textos.t("CAMPEONES"), Paleta.NUBE, Paleta.TINTA,
+			func() -> void: _ir_a(_pantalla_campeones), Vector2(212, 62), 25))
+	fila.add_child(_boton(Textos.t("AJUSTES"), Paleta.NUBE, Paleta.TINTA,
+			func() -> void: _ir_a(_pantalla_ajustes), Vector2(212, 62), 25))
+	izquierda.add_child(fila)
+	izquierda.add_child(_titulo(Textos.t("SUBTITULO") + "  ·  v" + str(ProjectSettings.get_setting(
+			"application/config/version", "")), 20, 6, Color.WHITE))
+	var isla := Escaparate.new()
+	isla.ids.assign(["cirro", "lumen", "brasa", "coral", "raiz"])
+	isla.destacado = 2
+	isla.escala = 1.45
+	isla.ancho_isla = 0.9
+	isla.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	isla.custom_minimum_size = Vector2(0, 420)
+	var centro := CenterContainer.new()
+	centro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var marco := Control.new()
+	marco.custom_minimum_size = Vector2(680, 440)
+	isla.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marco.add_child(isla)
+	centro.add_child(marco)
+	columnas.add_child(centro)
 
 
 func _pantalla_dificultad() -> void:
@@ -143,37 +181,63 @@ func _pantalla_dificultad() -> void:
 
 
 ## Elección de personaje del jugador `indice` (0 o 1; con IA, el 1 es el de la IA).
+## A la izquierda la ficha del elegido; a la derecha la cuadrícula de retratos.
 func _pantalla_personaje(indice: int) -> void:
-	var caja := _limpiar()
 	var titulo: String
 	if _modo_ia:
 		titulo = Textos.t("ELIGE_PERSONAJE") if indice == 0 else Textos.t("ELIGE_RIVAL")
 	else:
 		titulo = Textos.t("ELIGE_PERSONAJE_J", [indice + 1])
-	caja.add_child(_titulo(titulo, 50, 14))
-	var fila := _fila_tarjetas(caja)
-	var opciones: Array[String] = Datos.PERSONAJES.duplicate()
-	if indice == 1:
-		opciones.append("")  # Aleatorio.
 	if _personajes[indice] == "" and indice == 0:
 		_personajes[indice] = "brasa"
-	var tarjetas: Array[TarjetaSeleccion] = []
-	for id in opciones:
-		var tam := Vector2(300, 470) if id != "" else Vector2(170, 470)
-		var t := _tarjeta(TarjetaSeleccion.Tipo.PERSONAJE, id, tam)
-		t.seleccionada = id == _personajes[indice]
-		t.elegida.connect(func() -> void:
-			_personajes[indice] = id
-			_sonido.sfx("click", -6.0)
-			for otra in tarjetas:
-				otra.seleccionada = otra.id == id)
-		fila.add_child(t)
-		tarjetas.append(t)
+	var caja := _plantel(titulo, _personajes[indice], indice == 1, func(id: String) -> void:
+		_personajes[indice] = id)
 	caja.add_child(_barra_inferior(func() -> void:
 		if indice == 0:
 			_ir_a(_pantalla_personaje.bind(1))
 		else:
 			_ir_a(_pantalla_mapa)))
+
+
+## Galería de campeones: la misma ficha, solo para mirar.
+func _pantalla_campeones() -> void:
+	var caja := _plantel(Textos.t("CAMPEONES"), Datos.PERSONAJES[0], false, func(_id: String) -> void: pass)
+	caja.add_child(_barra_inferior(Callable()))
+
+
+## Ficha + cuadrícula. `al_elegir` recibe el id tocado ("" = aleatorio).
+func _plantel(titulo: String, elegido: String, con_aleatorio: bool, al_elegir: Callable) -> VBoxContainer:
+	var caja := _limpiar()
+	caja.add_theme_constant_override("separation", 16)
+	caja.add_child(_titulo(titulo, 48, 14))
+	var fila := _fila_tarjetas(caja)
+	fila.add_theme_constant_override("separation", 22)
+	var ficha := FichaPersonaje.new()
+	ficha.fuente = _negrita
+	ficha.custom_minimum_size = Vector2(640, 470)
+	ficha.mostrar(elegido)
+	fila.add_child(ficha)
+	var rejilla := GridContainer.new()
+	rejilla.columns = 3
+	rejilla.add_theme_constant_override("h_separation", 14)
+	rejilla.add_theme_constant_override("v_separation", 14)
+	fila.add_child(rejilla)
+	var opciones: Array[String] = Datos.PERSONAJES.duplicate()
+	if con_aleatorio:
+		opciones.append("")
+	var tarjetas: Array[TarjetaSeleccion] = []
+	for id in opciones:
+		var t := _tarjeta(TarjetaSeleccion.Tipo.MINI, id, Vector2(160, 228))
+		t.seleccionada = id == elegido
+		t.elegida.connect(func() -> void:
+			al_elegir.call(id)
+			ficha.mostrar(id)
+			_sonido.sfx("click", -6.0)
+			for otra in tarjetas:
+				otra.seleccionada = otra.id == id)
+		rejilla.add_child(t)
+		tarjetas.append(t)
+	return caja
 
 
 func _pantalla_mapa() -> void:
@@ -304,28 +368,3 @@ func _barra_inferior(siguiente: Callable, texto: String = "") -> HBoxContainer:
 		var t := texto if texto != "" else Textos.t("SIGUIENTE") + " ▶"
 		fila.add_child(_boton(t, Paleta.CORAL, Color.WHITE, siguiente, Vector2(300, 68), 30))
 	return fila
-
-
-## Los tres personajes desfilando en la pantalla de inicio.
-func _desfile() -> Control:
-	var d := Desfile.new()
-	d.custom_minimum_size = Vector2(0, 130)
-	return d
-
-
-class Desfile extends Control:
-	var _t: float = 0.0
-
-	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
-
-	func _draw() -> void:
-		var c := Vector2(size.x / 2.0, size.y - 6)
-		var ids := ["cirro", "brasa", "raiz"]
-		for i in 3:
-			var p := c + Vector2((i - 1) * 170.0, -absf(sin(_t * 3.0 + i)) * 6.0)
-			DibujoPersonajes.elipse(self, p + Vector2(0, 2), Vector2(30, 6), Color(Paleta.TINTA, 0.25))
-			draw_set_transform(p, 0.0, Vector2(-1.6 if i == 2 else 1.6, 1.6))
-			DibujoPersonajes.dibujar(self, ids[i], _t + i, 35.0 + sin(_t + i) * 10.0, 0.0, -1.0 if i == 2 else 1.0)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

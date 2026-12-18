@@ -38,6 +38,11 @@ func _init() -> void:
 	_probar("Muro de Raíz levanta terreno y se reconstruye", _prueba_muro)
 	_probar("Ráfaga de Cirro empuja al rival", _prueba_rafaga)
 	_probar("El viento afecta más al dardo de Cirro", _prueba_viento_cirro)
+	_probar("Chispa de Lumen rebota dos veces y explota", _prueba_rebote)
+	_probar("La IA predice bien el rebote", _prueba_rebote_ia)
+	_probar("Destello de Lumen lo teletransporta", _prueba_salto)
+	_probar("Racimo de Coral se abre en 5 esporas", _prueba_racimo)
+	_probar("Los cinco personajes tienen dibujo y datos completos", _prueba_personajes)
 	_probar("IA difícil acierta sin viento", _prueba_ia_acierta)
 	_probar("Repetición: mismas entradas, mismo estado", _prueba_repeticion)
 	_probar("Partidas completas con bots al azar terminan", _prueba_partidas_completas)
@@ -532,6 +537,99 @@ func _prueba_viento_cirro() -> String:
 		desvio[id] = int(con_viento["x"]) - int(sin_viento["x"])
 	if desvio["cirro"] <= desvio["brasa"] or desvio["brasa"] <= 0:
 		return "desvíos: %s" % str(desvio)
+	return ""
+
+
+func _prueba_rebote() -> String:
+	var p := _partida_plana(800, ["lumen", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	p.jugadores[0].mirando = 1
+	p.jugadores[1].x = p.terreno.ancho * Fijo.ESCALA - 150 * Fijo.ESCALA
+	p.paso({"angulo": 50})
+	p.paso({"disparar": 45})
+	var eventos := _hasta_apuntar(p)
+	var rebotes := 0
+	var explosiones := 0
+	for e in eventos:
+		rebotes += int(e["tipo"] == "rebote")
+		explosiones += int(e["tipo"] == "explosion")
+	if rebotes != 2 or explosiones != 1:
+		return "rebotes %d, explosiones %d" % [rebotes, explosiones]
+	return ""
+
+
+func _prueba_rebote_ia() -> String:
+	var p := _partida_plana(800, ["lumen", "brasa"])
+	p.activo = 0
+	p.viento = 3
+	var j := p.jugadores[0]
+	j.mirando = 1
+	p.jugadores[1].x = p.terreno.ancho * Fijo.ESCALA - 150 * Fijo.ESCALA
+	var prediccion := p.probar_tiro(j, 50, 45, false)
+	p.paso({"angulo": 50})
+	p.paso({"disparar": 45})
+	for e in _hasta_apuntar(p):
+		if e["tipo"] == "explosion":
+			var error: int = absi(int(e["x"]) - int(prediccion["x"])) + absi(int(e["y"]) - int(prediccion["y"]))
+			return "" if error <= 3 else "predicción %s, real %s" % [str(prediccion), str(e)]
+	return "no explotó"
+
+
+func _prueba_salto() -> String:
+	var p := _partida_plana(800, ["lumen", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	var j := p.jugadores[0]
+	j.mirando = 1
+	p.jugadores[1].x = p.terreno.ancho * Fijo.ESCALA - 150 * Fijo.ESCALA
+	var x_antes := j.x
+	p.paso({"angulo": 55})
+	p.paso({"disparar": 50, "especial": true})
+	var destino: Dictionary = {}
+	for e in _hasta_apuntar(p):
+		if e["tipo"] == "teletransporte":
+			destino = e
+	if destino.is_empty():
+		return "no hubo teletransporte"
+	if absi(j.x / Fijo.ESCALA - int(destino["x"])) > 1 or j.x == x_antes:
+		return "Lumen no está en el destino (%d vs %s)" % [j.x / Fijo.ESCALA, str(destino)]
+	if j.cayendo or not p.terreno.es_solido(j.x / Fijo.ESCALA, j.y / Fijo.ESCALA + 1):
+		return "Lumen no quedó apoyado en el suelo"
+	return ""
+
+
+func _prueba_racimo() -> String:
+	var p := _partida_plana(800, ["coral", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	p.jugadores[0].mirando = 1
+	p.jugadores[1].x = p.terreno.ancho * Fijo.ESCALA - 150 * Fijo.ESCALA
+	p.paso({"angulo": 60})
+	p.paso({"disparar": 55, "especial": true})
+	var eventos := _hasta_apuntar(p)
+	var explosiones: Array[int] = []
+	for e in eventos:
+		if e["tipo"] == "explosion":
+			explosiones.append(int(e["x"]))
+	if not _hay_evento(eventos, "racimo") or explosiones.size() != 5:
+		return "racimo: %s, explosiones: %d" % [_hay_evento(eventos, "racimo"), explosiones.size()]
+	explosiones.sort()
+	if explosiones[4] - explosiones[0] < 60:
+		return "las esporas cayeron demasiado juntas: %s" % str(explosiones)
+	return ""
+
+
+func _prueba_personajes() -> String:
+	for id in Datos.PERSONAJES:
+		if not id in DibujoPersonajes.CON_DIBUJO:
+			return "%s no tiene dibujo" % id
+		var d := Datos.personaje(id)
+		for clave in ["vida", "combustible", "radio_cuerpo", "altura_centro", "disparo", "especial", "descripcion"]:
+			if not d.has(clave):
+				return "%s: falta %s" % [id, clave]
+		if not d["especial"].has("enfriamiento_turnos"):
+			return "%s: el especial no tiene enfriamiento" % id
 	return ""
 
 

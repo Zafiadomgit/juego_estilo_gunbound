@@ -33,6 +33,7 @@ var _camara: Camara
 var _hud: Hud
 var _sonido: Sonido
 var _fondo: Fondo
+var _decorado: Decorado
 
 # Estado de los controles (lo que hay pulsado ahora).
 var _dir_mover: int = 0
@@ -46,6 +47,10 @@ var _pasos_sonido: int = 0
 var _ultima_explosion: Vector2 = Vector2.ZERO
 var _teclas_previas: Dictionary = {}
 var _item_pendiente: String = ""
+## Estadísticas para el resumen final (una entrada por jugador).
+var _estadisticas: Array[Dictionary] = []
+## El disparo en curso ya le hizo daño a un rival (para contar aciertos).
+var _disparo_acerto: bool = false
 
 
 ## El botón "atrás" de Android abre la pausa en vez de cerrar el juego.
@@ -89,6 +94,10 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	var nivel_ia: int = int(config.get("ia", -1))
 	_ia = IA.new(nivel_ia, 1, semilla) if nivel_ia >= 0 else null
 	registro.clear()
+	_estadisticas.clear()
+	for j in partida.jugadores:
+		_estadisticas.append({"id": str(j.personaje.get("id", "brasa")), "disparos": 0, "aciertos": 0,
+				"dano": 0, "mayor": 0})
 	_pausado = false
 	_reiniciar_controles()
 	_construir_escena()
@@ -112,12 +121,12 @@ func _construir_escena() -> void:
 	_terreno_render = TerrenoRender.new()
 	_terreno_render.configurar(partida.terreno, partida.mapa.get("paleta", {}))
 	add_child(_terreno_render)
-	var decorado := Decorado.new()
+	_decorado = Decorado.new()
 	var apariciones: Array = []
 	for j in partida.jugadores:
 		apariciones.append(j.x / Fijo.ESCALA)
-	decorado.configurar(partida.terreno, partida.mapa, semilla, apariciones)
-	add_child(decorado)
+	_decorado.configurar(partida.terreno, partida.mapa, semilla, apariciones)
+	add_child(_decorado)
 	for j in partida.jugadores:
 		var r := PersonajeRender.new()
 		r.jugador = j
@@ -280,6 +289,12 @@ func _process(_delta: float) -> void:
 			pass
 
 
+func _contar(jugador: int, clave: String, cantidad: int) -> void:
+	if jugador < 0 or jugador >= _estadisticas.size():
+		return
+	_estadisticas[jugador][clave] = int(_estadisticas[jugador][clave]) + cantidad
+
+
 func _manejar_eventos(eventos: Array) -> void:
 	for e in eventos:
 		match e["tipo"]:
@@ -288,15 +303,19 @@ func _manejar_eventos(eventos: Array) -> void:
 				_hud.especial_activo = false
 				_camara.volver_a_seguir()
 				_hud.mostrar_banner(Textos.t("TURNO_DE", [_hud.nombres[int(e["jugador"])]]))
+				if _decorado:
+					_decorado.viento = float(e["viento"])
 				_sonido.sfx("turno", -8.0)
 			"disparo":
 				_camara.volver_a_seguir()
+				_contar(int(e["jugador"]), "disparos", 1)
+				_disparo_acerto = false
 				var j := partida.jugadores[int(e["jugador"])]
 				var datos: Dictionary = j.personaje["especial"] if e["especial"] else j.personaje["disparo"]
 				match str(datos.get("tipo", "bala")):
 					"rafaga":
 						_sonido.sfx("rafaga")
-					"semilla", "muro":
+					"semilla", "muro", "racimo":
 						_sonido.sfx("semilla")
 					_:
 						_sonido.sfx("especial" if e["especial"] else "disparo")
@@ -313,6 +332,16 @@ func _manejar_eventos(eventos: Array) -> void:
 					_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
 			"excavando":
 				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORTEZA, 10)
+			"rebote":
+				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_LUZ_LUMEN, 8)
+				_sonido.sfx("rebote", -6.0, randf_range(1.1, 1.3))
+			"racimo":
+				_efectos.anillo(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORAL_CLARO, 40.0)
+				_sonido.sfx("rafaga", -6.0, 1.3)
+			"teletransporte":
+				_efectos.anillo(Vector2(e["x"], e["y"] - 25), DibujoPersonajes.COLOR_LUZ_LUMEN, 55.0)
+				_efectos.chispas(Vector2(e["x"], e["y"] - 25), DibujoPersonajes.COLOR_LUZ_LUMEN, 20)
+				_sonido.sfx("especial", -4.0, 1.4)
 			"empuje":
 				var j := partida.jugadores[int(e["jugador"])]
 				_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Color.WHITE, 50.0)
@@ -341,6 +370,14 @@ func _manejar_eventos(eventos: Array) -> void:
 				_sonido.sfx("bloqueado", -4.0)
 			"dano":
 				var j := partida.jugadores[int(e["jugador"])]
+				# Daño a un rival durante el turno del que dispara (las caídas propias no cuentan).
+				if j.id != partida.activo:
+					_contar(partida.activo, "dano", int(e["cantidad"]))
+					var est: Dictionary = _estadisticas[partida.activo]
+					est["mayor"] = maxi(int(est["mayor"]), int(e["cantidad"]))
+					if not _disparo_acerto:
+						_disparo_acerto = true
+						_contar(partida.activo, "aciertos", 1)
 				_personajes[j.id].golpe()
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -50),
 						"-%d" % int(e["cantidad"]), Paleta.CORAL)
@@ -360,7 +397,7 @@ func _manejar_eventos(eventos: Array) -> void:
 			"fin":
 				var ganador: int = int(e["ganador"])
 				var texto := Textos.t("EMPATE") if ganador < 0 else Textos.t("GANA", [_hud.nombres[ganador]])
-				_hud.mostrar_fin(texto)
+				_hud.mostrar_fin(texto, _estadisticas, ganador, partida.turno)
 				# Si gana la IA suena la música de derrota.
 				var perdio := _ia != null and ganador == _ia.id_jugador
 				_sonido.musica("res://assets/audio/music/%s.ogg" % ("defeat" if perdio else "victory"), false)

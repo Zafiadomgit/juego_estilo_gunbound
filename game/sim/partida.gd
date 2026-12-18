@@ -28,6 +28,8 @@ var prng: Prng
 var semilla: int = 0
 var jugadores: Array[JugadorSim] = []
 var proyectiles: Array[ProyectilSim] = []
+## Proyectiles nuevos de este tick (fragmentos de racimo), se suman al final del tick.
+var _nuevos: Array[ProyectilSim] = []
 
 var tick: int = 0
 var turno: int = 0
@@ -131,6 +133,12 @@ func _tick_vuelo() -> void:
 		if p.activo:
 			_mover_proyectil(p)
 			quedan = quedan or p.activo
+	# Los fragmentos de un racimo se suman al terminar el recorrido (no se puede
+	# modificar la lista mientras se recorre).
+	if not _nuevos.is_empty():
+		proyectiles.append_array(_nuevos)
+		_nuevos.clear()
+		quedan = true
 	if quedan:
 		return
 	proyectiles.clear()
@@ -391,9 +399,64 @@ func crear_proyectil(j: JugadorSim, angulo: int, potencia: int, datos: Dictionar
 	p.radio_tunel = int(datos.get("radio_tunel", 0))
 	p.muro_ancho = int(datos.get("muro_ancho", 0))
 	p.muro_alto = int(datos.get("muro_alto", 0))
+	p.rebotes = int(datos.get("rebotes", 0))
+	p.rebote_mil = int(datos.get("rebote_mil", 600))
+	p.fragmentos = int(datos.get("fragmentos", 0))
+	p.fragmento_separacion = int(datos.get("fragmento_separacion", 0))
+	p.fragmento_dano = int(datos.get("fragmento_dano", 0))
+	p.fragmento_crater = int(datos.get("fragmento_crater", 0))
+	p.fragmento_radio_dano = int(datos.get("fragmento_radio_dano", 0))
 	p.dueno = j.id
 	p.especial = especial
 	return p
+
+
+## Rebote: vuelve a la posición de antes del tick e invierte la componente de la
+## velocidad que choca contra el terreno, perdiendo fuerza. Solo toca el proyectil
+## (no el terreno), así que la IA puede usarlo para probar tiros.
+func rebotar(p: ProyectilSim, antes_x: int, antes_y: int) -> void:
+	var ax: int = antes_x / Fijo.ESCALA
+	var ay: int = antes_y / Fijo.ESCALA
+	var choca_x: bool = terreno.es_solido((antes_x + p.vx) / Fijo.ESCALA, ay)
+	var choca_y: bool = terreno.es_solido(ax, (antes_y + p.vy) / Fijo.ESCALA)
+	if not choca_x and not choca_y:
+		choca_x = true
+		choca_y = true
+	if choca_x:
+		p.vx = -p.vx
+	if choca_y:
+		p.vy = -p.vy
+	p.vx = p.vx * p.rebote_mil / 1000
+	p.vy = p.vy * p.rebote_mil / 1000
+	p.x = antes_x
+	p.y = antes_y
+	p.rebotes -= 1
+
+
+## Racimo: ¿ya llegó a lo más alto del vuelo y toca abrirse?
+static func debe_abrirse(p: ProyectilSim) -> bool:
+	return p.tipo == "racimo" and p.fragmentos > 0 and p.ticks_vida > 0 and p.vy >= 0
+
+
+## Crea los fragmentos de un racimo (balas en abanico horizontal).
+func fragmentar(p: ProyectilSim) -> Array[ProyectilSim]:
+	var lista: Array[ProyectilSim] = []
+	for k in p.fragmentos:
+		var f := ProyectilSim.new()
+		f.x = p.x
+		f.y = p.y
+		f.vx = p.vx + (k - (p.fragmentos - 1) / 2) * p.fragmento_separacion
+		f.vy = p.vy
+		f.tipo = "bala"
+		f.dano = p.fragmento_dano
+		f.radio_crater = p.fragmento_crater
+		f.radio_dano = p.fragmento_radio_dano
+		f.viento_mil = p.viento_mil
+		f.dueno = p.dueno
+		f.ticks_vida = p.ticks_vida
+		f.especial = p.especial
+		lista.append(f)
+	return lista
 
 
 ## Resultado de mover un proyectil un tick.
@@ -447,6 +510,11 @@ func avanzar_proyectil(p: ProyectilSim, atravesar_terreno: bool, paso_max: int =
 
 
 func _mover_proyectil(p: ProyectilSim) -> void:
+	if debe_abrirse(p):
+		p.activo = false
+		_nuevos.append_array(fragmentar(p))
+		_emitir({"tipo": "racimo", "x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA})
+		return
 	var antes := Vector2i(p.x, p.y)
 	var choque := avanzar_proyectil(p, p.perforando)
 	var px: int = p.x / Fijo.ESCALA
@@ -464,6 +532,10 @@ func _mover_proyectil(p: ProyectilSim) -> void:
 				# Empieza a excavar: sigue de largo dentro del terreno.
 				p.perforando = true
 				_emitir({"tipo": "excavando", "x": px, "y": py})
+			elif p.tipo == "rebote" and p.rebotes > 0:
+				rebotar(p, antes.x, antes.y)
+				_emitir({"tipo": "rebote", "x": px, "y": py})
+				return
 			else:
 				_impacto(p, px, py)
 				return
@@ -502,6 +574,25 @@ func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 			_danar(j, dano, "explosion")
 		if p.empuje > 0 and j.vivo:
 			_empujar(j, dx if dx != 0 else signi(p.vx), p.empuje * (alcance - d) / alcance)
+	if p.tipo == "salto":
+		_teletransportar(jugadores[p.dueno], px, py)
+
+
+## Destello: el dueño aparece en el punto de impacto, encima del terreno. Si queda
+## en el aire, la gravedad lo baja (con daño de caída si es mucha altura).
+func _teletransportar(j: JugadorSim, px: int, py: int) -> void:
+	if not j.vivo:
+		return
+	var x: int = clampi(px, 1, terreno.ancho - 2)
+	var pie: int = mini(py, terreno.alto - 1)
+	while pie > 0 and terreno.es_solido(x, pie):
+		pie -= 1
+	j.x = x * Fijo.ESCALA + Fijo.ESCALA / 2
+	j.y = pie * Fijo.ESCALA
+	j.vx = 0
+	j.vy = 0
+	j.cayendo = false
+	_emitir({"tipo": "teletransporte", "jugador": j.id, "x": x, "y": pie})
 
 
 ## Lanza al jugador hacia `direccion` (signo) con la fuerza dada.
@@ -593,8 +684,16 @@ func probar_tiro(j: JugadorSim, angulo: int, potencia: int, especial: bool,
 	var datos: Dictionary = j.personaje["especial"] if especial else j.personaje["disparo"]
 	var p := crear_proyectil(j, angulo, potencia, datos, especial)
 	while true:
+		# Racimo: la IA sigue solo el fragmento central (sigue recto).
+		if debe_abrirse(p):
+			p.tipo = "bala"
+		var ax: int = p.x
+		var ay: int = p.y
 		var choque := avanzar_proyectil(p, false, paso_max)
 		if choque == Choque.NADA:
+			continue
+		if choque == Choque.TERRENO and p.tipo == "rebote" and p.rebotes > 0:
+			rebotar(p, ax, ay)
 			continue
 		return {"x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA,
 				"fuera": choque == Choque.FUERA, "jugador": choque == Choque.JUGADOR}

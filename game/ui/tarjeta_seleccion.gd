@@ -6,7 +6,8 @@ extends Control
 
 signal elegida
 
-enum Tipo { PERSONAJE, MAPA, DIFICULTAD }
+## MINI = retrato pequeño de la cuadrícula de personajes (la ficha grande va aparte).
+enum Tipo { PERSONAJE, MAPA, DIFICULTAD, MINI }
 
 var tipo: Tipo = Tipo.PERSONAJE
 ## Id del personaje o del mapa ("" = aleatorio), o nivel de dificultad (0..2).
@@ -28,7 +29,7 @@ func configurar(p_tipo: Tipo, p_id: String, p_fuente: Font) -> void:
 	id = p_id
 	fuente = p_fuente
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	if tipo == Tipo.PERSONAJE and id != "":
+	if (tipo == Tipo.PERSONAJE or tipo == Tipo.MINI) and id != "":
 		_datos = Datos.personaje(id)
 	elif tipo == Tipo.MAPA and id != "":
 		_datos = Datos.mapa(id)
@@ -68,6 +69,28 @@ func _draw() -> void:
 			_dibujar_mapa(r)
 		Tipo.DIFICULTAD:
 			_dibujar_dificultad(r)
+		Tipo.MINI:
+			_dibujar_mini(r)
+
+
+## Retrato pequeño: el personaje sobre un círculo de su color y el nombre debajo.
+func _dibujar_mini(r: Rect2) -> void:
+	var centro := Vector2(size.x / 2.0, r.position.y + size.y * 0.42)
+	var radio := minf(size.x, size.y) * 0.34
+	var color := DibujoPersonajes.color_principal(id) if id != "" else Paleta.ROCA
+	draw_circle(centro, radio + 4, Paleta.TINTA)
+	draw_circle(centro, radio, color.lerp(Paleta.CIELO_CLARO, 0.55))
+	draw_circle(centro + Vector2(0, radio * 0.75), radio * 0.62, Color(Paleta.MUSGO, 0.7))
+	if id == "":
+		_texto(Vector2(0, centro.y + 30), "?", 80, Paleta.CREMA_SOL, size.x)
+	else:
+		var e := radio / 40.0 * (1.08 if seleccionada else 1.0)
+		var salto := -absf(sin(_t * 4.0)) * 3.0 if seleccionada else 0.0
+		draw_set_transform(centro + Vector2(-2, radio * 0.62 + salto), 0.0, Vector2(e, e))
+		DibujoPersonajes.dibujar(self, id, _t, 35.0, 0.0)
+		draw_set_transform(Vector2.ZERO)
+	var nombre := str(_datos.get("nombre", id)) if id != "" else Textos.t("ALEATORIO")
+	_texto(Vector2(0, r.end.y - 16), nombre, 24, Paleta.TINTA, size.x)
 
 
 func _texto(pos: Vector2, cadena: String, tam: int, color: Color, ancho: float = -1.0,

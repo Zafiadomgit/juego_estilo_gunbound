@@ -34,7 +34,7 @@ static func partida_hito1(semilla: int) -> Partida:
 
 
 ## Personajes jugables, en el orden de la pantalla de selección.
-const PERSONAJES: Array[String] = ["brasa", "cirro", "raiz"]
+const PERSONAJES: Array[String] = ["brasa", "cirro", "raiz", "lumen", "coral"]
 ## Mapas, en el orden de la pantalla de selección.
 const MAPAS: Array[String] = ["pradera_flotante", "canon_ceniza", "bosque_cristal"]
 

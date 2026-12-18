@@ -11,7 +11,15 @@ const IDIOMAS: Array[String] = ["es", "en"]
 ## clave → [español, inglés]. Los %s / %d se rellenan con `Textos.t(clave, [args])`.
 const TABLA := {
 	# Menú principal
-	"SUBTITULO": ["Prototipo · Hito 2", "Prototype · Milestone 2"],
+	"SUBTITULO": ["Prototipo · Hito 3", "Prototype · Milestone 3"],
+	"CAMPEONES": ["Campeones", "Champions"],
+	"ALEATORIO_DESC": ["Te toca uno al azar.", "You get a random one."],
+	"RECARGA": ["recarga %d turnos", "recharges in %d turns"],
+	"RESUMEN": ["Resumen", "Summary"],
+	"DANO_HECHO": ["Daño hecho", "Damage dealt"],
+	"ACIERTOS": ["Aciertos", "Hits"],
+	"MAYOR_GOLPE": ["Mayor golpe", "Biggest hit"],
+	"TURNOS_N": ["%d turnos", "%d turns"],
 	"JUGAR_IA": ["Contra la IA", "Versus AI"],
 	"JUGAR_LOCAL": ["2 jugadores en este móvil", "2 players on this phone"],
 	"AJUSTES": ["Ajustes", "Settings"],

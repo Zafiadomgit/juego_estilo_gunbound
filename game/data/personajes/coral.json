@@ -1,0 +1,56 @@
+{
+  "_comentario": "Coral, cangrejo de arrecife celeste con un mortero de concha. Algo blindado (10 %). Su perla pesa mucho: el viento casi no la mueve (viento_mil 450) y abre poco cráter pero hace mucho daño. El especial sube y en lo más alto se abre en 5 esporas.",
+  "id": "coral",
+  "nombre": "Coral",
+  "descripcion": {
+    "es": "Cangrejo artillero. Perla pesada y racimo de esporas.",
+    "en": "Artillery crab. Heavy pearl and a spore cluster."
+  },
+  "vida": 1000,
+  "combustible": 90,
+  "velocidad_movimiento": 750,
+  "costo_movimiento": 1,
+  "costo_subida": 1,
+  "subida_maxima": 5,
+  "angulo_minimo": 20,
+  "angulo_maximo": 85,
+  "radio_cuerpo": 23,
+  "altura_centro": 20,
+  "blindaje": 100,
+  "disparo": {
+    "tipo": "bala",
+    "nombre": "Perla pesada",
+    "nombre_en": "Heavy pearl",
+    "dano": 330,
+    "radio_crater": 30,
+    "radio_dano": 58,
+    "viento_mil": 450,
+    "velocidad_mil": 980,
+    "descripcion": {
+      "es": "Pesa tanto que el viento casi no la mueve.",
+      "en": "So heavy the wind barely moves it."
+    }
+  },
+  "especial": {
+    "tipo": "racimo",
+    "nombre": "Racimo de esporas",
+    "nombre_en": "Spore cluster",
+    "dano": 0,
+    "radio_crater": 0,
+    "radio_dano": 0,
+    "fragmentos": 5,
+    "fragmento_separacion": 900,
+    "fragmento_dano": 120,
+    "fragmento_crater": 24,
+    "fragmento_radio_dano": 44,
+    "enfriamiento_turnos": 3,
+    "descripcion": {
+      "es": "En lo más alto se abre en 5 esporas.",
+      "en": "Splits into 5 spores at its peak."
+    }
+  },
+  "rol": {
+    "es": "Artillero",
+    "en": "Artillery"
+  }
+}

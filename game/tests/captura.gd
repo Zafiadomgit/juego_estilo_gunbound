@@ -32,7 +32,9 @@ func _initialize() -> void:
 			_main.set("_modo_ia", true)
 			_main.call("_ir_a", Callable(_main, "_pantalla_dificultad"))],
 		[60, _capturar.bind("02-dificultad")],
-		[62, func() -> void: _main.call("_ir_a", Callable(_main, "_pantalla_personaje").bind(0))],
+		[62, func() -> void:
+			(_main.get("_personajes") as Array)[0] = "lumen"
+			_main.call("_ir_a", Callable(_main, "_pantalla_personaje").bind(0))],
 		[90, _capturar.bind("03-personaje")],
 		[92, func() -> void:
 			(_main.get("_personajes") as Array)[1] = "raiz"
@@ -43,33 +45,55 @@ func _initialize() -> void:
 		[130, _capturar.bind("04-mapa")],
 		[132, func() -> void: _main.call("_pantalla_ajustes")],
 		[150, _capturar.bind("05-ajustes")],
+		[151, func() -> void:
+			_main.call("_pantalla_campeones")
+			for f in _main.get("_menu").find_children("*", "FichaPersonaje", true, false):
+				f.mostrar("coral")],
+		[180, _capturar.bind("05b-campeones")],
 		# Combate 1: Cirro contra Raíz (IA) en el Cañón de ceniza.
-		[152, func() -> void: _jugar("canon_ceniza", ["cirro", "raiz"], 2)],
-		[160, func() -> void: _juego().mostrar_tutorial()],
-		[190, _capturar.bind("06-tutorial")],
-		[192, func() -> void:
+		[182, func() -> void: _jugar("canon_ceniza", ["cirro", "raiz"], 2)],
+		[190, func() -> void: _juego().mostrar_tutorial()],
+		[215, _capturar.bind("06-tutorial")],
+		[217, func() -> void:
 			for c in _juego()._hud.get_children():
 				if c is Tutorial:
 					c.emit_signal("cerrado")
 					c.queue_free()],
-		[200, func() -> void: _preparar_turno_humano(52)],
-		[260, _capturar.bind("07-ceniza-apuntando")],
-		[262, func() -> void: _soltar(58)],
-		[290, _capturar.bind("08-ceniza-vuelo")],
+		[225, func() -> void: _preparar_turno_humano(52)],
+		[285, _capturar.bind("07-ceniza-apuntando")],
+		[287, func() -> void: _soltar(58)],
+		[315, _capturar.bind("08-ceniza-vuelo")],
 		# Combate 2: Raíz contra Brasa en el Bosque de cristal (muro de raíces).
 		[700, func() -> void: _jugar("bosque_cristal", ["raiz", "brasa"], 1)],
 		[720, func() -> void: _preparar_turno_humano(45, true)],
 		[780, _capturar.bind("09-cristal-apuntando")],
 		[782, func() -> void: _soltar(50)],
 		[900, _capturar.bind("10-cristal-muro")],
-		# Combate 3: Brasa contra Cirro en la Pradera; turno de la IA.
-		[1100, func() -> void: _jugar("pradera_flotante", ["brasa", "cirro"], 1)],
+		# Combate 3: Lumen contra Coral en la Pradera; turno de la IA.
+		[1100, func() -> void: _jugar("pradera_flotante", ["lumen", "coral"], 1)],
 		[1110, func() -> void:
 			var p: Partida = _juego().partida
 			p.activo = 1
 			p.jugadores[1].vida = 520
 			p.jugadores[0].items["curacion"] = 0],
 		[1160, _capturar.bind("11-pradera-ia-pensando")],
+		# Combate 4: Coral contra Lumen en el Cañón; racimo de esporas abriéndose.
+		[1200, func() -> void: _jugar("canon_ceniza", ["coral", "lumen"], 1)],
+		[1220, func() -> void: _preparar_turno_humano(62, true)],
+		[1262, func() -> void: _soltar(64)],
+		[1300, _capturar.bind("12-coral-racimo")],
+		# Combate 5: Lumen contra Brasa en el Bosque; chispa rebotando.
+		[1400, func() -> void: _jugar("bosque_cristal", ["lumen", "brasa"], 1)],
+		[1420, func() -> void: _preparar_turno_humano(35)],
+		[1462, func() -> void: _soltar(55)],
+		[1500, _capturar.bind("14-lumen-chispa")],
+		# Resumen de fin de partida (con cifras de ejemplo).
+		[1510, func() -> void:
+			var est: Array[Dictionary] = _juego().get("_estadisticas")
+			est[0].merge({"disparos": 9, "aciertos": 6, "dano": 1240, "mayor": 330}, true)
+			est[1].merge({"disparos": 10, "aciertos": 4, "dano": 860, "mayor": 410}, true)
+			_juego()._hud.mostrar_fin(Textos.t("GANA", [_juego()._hud.nombres[0]]), est, 0, 19)],
+		[1570, _capturar.bind("15-resumen")],
 	]
 
 
@@ -110,7 +134,7 @@ func _process(_delta: float) -> bool:
 	for paso in _pasos:
 		if paso[0] == _frame:
 			(paso[1] as Callable).call()
-	return _frame > 1300
+	return _frame > 1590
 
 
 func _capturar(nombre: String) -> void:

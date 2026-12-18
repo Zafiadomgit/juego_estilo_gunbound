@@ -27,7 +27,11 @@
     "velocidad_mil": 900,
     "viento_mil": 700,
     "perforacion_ticks": 14,
-    "radio_tunel": 13
+    "radio_tunel": 13,
+    "descripcion": {
+      "es": "Excava un túnel antes de explotar.",
+      "en": "Digs a tunnel before exploding."
+    }
   },
   "especial": {
     "tipo": "muro",
@@ -39,6 +43,14 @@
     "velocidad_mil": 900,
     "muro_ancho": 70,
     "muro_alto": 110,
-    "enfriamiento_turnos": 2
+    "enfriamiento_turnos": 2,
+    "descripcion": {
+      "es": "Levanta un muro de raíces donde cae.",
+      "en": "Raises a root wall where it lands."
+    }
+  },
+  "rol": {
+    "es": "Defensor",
+    "en": "Defender"
   }
 }

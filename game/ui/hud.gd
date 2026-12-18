@@ -41,6 +41,8 @@ var _lectura_angulo: Label
 var _banner: Label
 var _panel_fin: PanelContainer
 var _texto_fin: Label
+var _resumen: ResumenPartida
+var _velo_fin: ColorRect
 var _tiempo_banner: float = 0.0
 var _botones_item: Array[BotonHud] = []
 var _botones_control: Array[BotonHud] = []
@@ -190,6 +192,10 @@ func _construir_panel_fin() -> void:
 	_texto_fin = _etiqueta("", 46, Paleta.TINTA)
 	_texto_fin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caja.add_child(_texto_fin)
+	_resumen = ResumenPartida.new()
+	_resumen.fuente = fuente_negrita
+	_resumen.custom_minimum_size = Vector2(640, 250)
+	caja.add_child(_resumen)
 	var fila := HBoxContainer.new()
 	fila.alignment = BoxContainer.ALIGNMENT_CENTER
 	fila.add_theme_constant_override("separation", 20)
@@ -202,6 +208,13 @@ func _construir_panel_fin() -> void:
 	caja.add_child(fila)
 	_panel_fin.add_child(caja)
 	_panel_fin.visible = false
+	# Velo oscuro detrás del panel: el combate queda de fondo y el resumen se lee mejor.
+	_velo_fin = ColorRect.new()
+	_velo_fin.color = Color(Paleta.TINTA, 0.45)
+	_velo_fin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_velo_fin.mouse_filter = Control.MOUSE_FILTER_STOP
+	_velo_fin.visible = false
+	add_child(_velo_fin)
 	add_child(_panel_fin)
 
 
@@ -249,8 +262,11 @@ func mostrar_banner(texto: String) -> void:
 	_tiempo_banner = 1.6
 
 
-func mostrar_fin(texto: String) -> void:
+func mostrar_fin(texto: String, estadisticas: Array[Dictionary] = [], ganador: int = -1, turnos: int = 0) -> void:
 	_texto_fin.text = texto
+	_resumen.visible = not estadisticas.is_empty()
+	_resumen.configurar(estadisticas, nombres, ganador, turnos)
+	_velo_fin.visible = true
 	_panel_fin.visible = true
 	# Se centra tras conocer su tamaño real.
 	_panel_fin.reset_size()
@@ -585,12 +601,29 @@ class BotonHud extends Control:
 					draw_line(c + Vector2(-20, -18 + k * 10), c + Vector2(20, -18 + k * 10), Paleta.TINTA, 2.0)
 				draw_circle(c + Vector2(-10, -30), 6.0, Paleta.MUSGO)
 				draw_circle(c + Vector2(8, -31), 7.0, Paleta.MUSGO)
+			"lumen":
+				# Destello: estrella con rayos.
+				for k in 8:
+					var a := TAU * k / 8.0
+					draw_line(c + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 12.0,
+							c + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 22.0, Paleta.TINTA, 4.0)
+				draw_circle(c + Vector2(0, -8), 12.0, Paleta.TINTA)
+				draw_circle(c + Vector2(0, -8), 9.0, DibujoPersonajes.COLOR_LUZ_LUMEN)
+				draw_circle(c + Vector2(0, -8), 4.0, Color.WHITE)
+			"coral":
+				# Racimo: una vaina arriba y cinco esporas en abanico.
+				draw_circle(c + Vector2(0, -22), 8.0, Paleta.TINTA)
+				draw_circle(c + Vector2(0, -22), 6.0, DibujoPersonajes.COLOR_CORAL)
+				for k in 5:
+					var p := c + Vector2((k - 2) * 10.0, -2.0 + absf(k - 2) * 3.0)
+					draw_circle(p, 5.5, Paleta.TINTA)
+					draw_circle(p, 3.8, DibujoPersonajes.COLOR_CORAL_CLARO)
 			_:
 				for k in 3:
 					var p := c + Vector2((k - 1) * 20.0, -10.0 + absf(k - 1) * 8.0)
 					draw_circle(p, 10.0, Paleta.TINTA)
 					draw_circle(p, 7.5, claro)
-		var etiqueta := ("x3" if id_personaje == "brasa" else "★") if enfriamiento == 0 else "%d" % enfriamiento
+		var etiqueta: String = ({"brasa": "x3", "coral": "x5"}.get(id_personaje, "★")) if enfriamiento == 0 else "%d" % enfriamiento
 		var f := hud.fuente_negrita
 		var ancho := f.get_string_size(etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		draw_string(f, c + Vector2(-ancho / 2.0, 30), etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Paleta.TINTA)

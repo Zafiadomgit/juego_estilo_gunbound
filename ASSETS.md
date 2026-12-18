@@ -24,6 +24,8 @@ Cada asset que entra al repo necesita una fila aquí. Sin fila, no entra en `mai
 | `docs/arte/hito2/*.png` | Capturas del hito 2 (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 | Pase de arte v2: decorado de los mapas (árboles, matas, flores, rocas, columnas, cristales, setas), acabado de pantalla (viñeta y grano), nuevo shader de terreno y nuevo fondo (`game/render/decorado.gd`, `game/render/acabado.gd`, `game/render/acabado.gdshader`, `game/render/terreno.gdshader`, `game/render/fondo.gd`) | **Dibujados por código** (formas vectoriales y shader), sin imágenes ni IA | — | 2026-12-18 | Propio | ok-comercial | — |
 | `docs/arte/arte-v2/*.png` | Capturas del pase de arte v2 y comparativas antes/después (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
+| Lumen, Coral, sus proyectiles e iconos, logotipo del menú, isla de la portada, ficha de personaje y resumen de partida (`game/render/dibujo_personajes.gd`, `game/render/efectos.gd`, `game/ui/logo.gd`, `game/ui/escaparate.gd`, `game/ui/ficha_personaje.gd`, `game/ui/resumen_partida.gd`, `game/ui/hud.gd`) | **Dibujados por código** (formas vectoriales), sin imágenes ni IA | — | 2026-12-18 | Propio | ok-comercial | — |
+| `docs/arte/hito3/*.png` | Capturas del hito 3 (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 
 ## Reciclados de Fendaria
 

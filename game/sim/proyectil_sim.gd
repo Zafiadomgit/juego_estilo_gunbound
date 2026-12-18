@@ -7,6 +7,9 @@ extends RefCounted
 ##   "semilla" al tocar terreno sigue excavando un túnel durante unos ticks y luego explota.
 ##   "muro"    al tocar algo levanta un muro de terreno en vez de abrir un cráter.
 ##   "rafaga"  explota con poco cráter y empuja a los jugadores cercanos.
+##   "rebote"  rebota en el terreno unas veces (pierde fuerza) y explota en el último toque.
+##   "racimo"  al llegar a lo más alto se abre en varios fragmentos ("bala") en abanico.
+##   "salto"   explota y lleva a su dueño al punto de impacto (teletransporte).
 
 var x: int = 0
 var y: int = 0
@@ -26,6 +29,16 @@ var radio_tunel: int = 0
 var perforando: bool = false
 var muro_ancho: int = 0
 var muro_alto: int = 0
+## "rebote": rebotes que le quedan y cuánta velocidad conserva en cada uno (milésimas).
+var rebotes: int = 0
+var rebote_mil: int = 0
+## "racimo": cuántos fragmentos suelta, separación horizontal entre ellos (mpx/tick)
+## y daño, cráter y radio de daño de cada fragmento.
+var fragmentos: int = 0
+var fragmento_separacion: int = 0
+var fragmento_dano: int = 0
+var fragmento_crater: int = 0
+var fragmento_radio_dano: int = 0
 ## Id del jugador que disparó (no se choca con él durante los primeros ticks).
 var dueno: int = 0
 var ticks_vida: int = 0
@@ -37,6 +50,7 @@ var especial: bool = false
 func mezclar_hash(h: int) -> int:
 	for v in [x, y, vx, vy, dano, radio_crater, radio_dano, viento_mil, empuje, perforacion,
 			radio_tunel, int(perforando), muro_ancho, muro_alto, dueno, ticks_vida, int(activo),
-			int(especial)]:
+			int(especial), rebotes, rebote_mil, fragmentos, fragmento_separacion, fragmento_dano,
+			fragmento_crater, fragmento_radio_dano]:
 		h = Fijo.hash_mezclar(h, v)
 	return h

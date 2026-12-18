@@ -28,6 +28,8 @@ func explosion(pos: Vector2, radio: float, tipo: String = "bala") -> void:
 					"vida": _rng.randf_range(0.4, 0.9), "t": 0.0, "r": _rng.randf_range(2.0, 4.0),
 					"color": [DibujoPersonajes.COLOR_CORTEZA, Paleta.MUSGO, Paleta.CREMA_SOL][_rng.randi() % 3]})
 		return
+	if tipo == "salto":
+		_anillos.append({"pos": pos, "t": 0.0, "color": DibujoPersonajes.COLOR_LUZ_LUMEN, "radio": 70.0})
 	if tipo == "rafaga":
 		_anillos.append({"pos": pos, "t": 0.0, "color": Color.WHITE, "radio": 110.0})
 		radio = maxf(radio, 22.0)
@@ -135,6 +137,12 @@ func _color_estela(p: ProyectilSim) -> Color:
 			return Paleta.MUSGO
 		"rafaga":
 			return Color.WHITE
+		"rebote", "salto":
+			return DibujoPersonajes.COLOR_LUZ_LUMEN
+		"racimo":
+			return DibujoPersonajes.COLOR_CORAL_CLARO
+	if _id_dueno(p) == "coral":
+		return DibujoPersonajes.COLOR_CARACOLA
 	return DibujoPersonajes.COLOR_VELA_RAYA.lerp(Color.WHITE, 0.4) if _id_dueno(p) == "cirro" else Paleta.MAGMA
 
 
@@ -157,8 +165,44 @@ func _dibujar_proyectil(p: ProyectilSim) -> void:
 			draw_circle(c, 14.0, Color(Color.WHITE, 0.25))
 			draw_arc(c, 10.0, _t * 12.0, _t * 12.0 + PI * 1.4, 16, Color.WHITE, 3.0, true)
 			draw_arc(c, 5.0, -_t * 16.0, -_t * 16.0 + PI * 1.2, 12, Paleta.CIELO_CLARO, 2.5, true)
+		"rebote":
+			# Chispa: estrella de cuatro puntas que gira, con halo.
+			draw_circle(c, 13.0, Color(DibujoPersonajes.COLOR_LUZ_LUMEN, 0.25))
+			_estrella(c, 9.0, 3.5, _t * 9.0, Paleta.TINTA, 2.0)
+			_estrella(c, 9.0, 3.5, _t * 9.0, DibujoPersonajes.COLOR_LUZ_LUMEN, 0.0)
+			draw_circle(c, 2.5, Color.WHITE)
+			for k in p.rebotes:
+				draw_circle(c + Vector2(-6 + k * 12, 14), 2.0, DibujoPersonajes.COLOR_LUZ_LUMEN)
+		"salto":
+			# Destello: anillo de luz con el núcleo blanco.
+			var pulso := 1.0 + 0.2 * sin(_t * 25.0)
+			draw_circle(c, 16.0 * pulso, Color(DibujoPersonajes.COLOR_LUZ_LUMEN, 0.3))
+			draw_circle(c, 8.5, Paleta.TINTA)
+			draw_circle(c, 7.0, DibujoPersonajes.COLOR_LUZ_LUMEN)
+			draw_circle(c, 3.5, Color.WHITE)
+			draw_arc(c, 12.0, _t * 10.0, _t * 10.0 + PI, 12, Color.WHITE, 2.0, true)
+		"racimo":
+			# Vaina de esporas: bola rosada con puntos claros.
+			draw_circle(c, 11.5, Paleta.TINTA)
+			draw_circle(c, 10.0, DibujoPersonajes.COLOR_CORAL)
+			draw_circle(c + Vector2(2, -2), 7.0, DibujoPersonajes.COLOR_CORAL_CLARO)
+			for k in 5:
+				var a := TAU * k / 5.0 + _t * 2.0
+				draw_circle(c + Vector2(cos(a), sin(a)) * 6.0, 1.8, DibujoPersonajes.COLOR_CARACOLA)
 		_:
-			if _id_dueno(p) == "cirro":
+			if _id_dueno(p) == "coral":
+				if p.especial:
+					# Espora (fragmento del racimo).
+					draw_circle(c, 6.0, Paleta.TINTA)
+					draw_circle(c, 4.5, DibujoPersonajes.COLOR_CORAL_CLARO)
+					draw_circle(c + Vector2(-1, -1), 1.8, Color.WHITE)
+				else:
+					# Perla: blanca nacarada con brillo.
+					draw_circle(c, 10.5, Paleta.TINTA)
+					draw_circle(c, 9.0, DibujoPersonajes.COLOR_CARACOLA)
+					draw_circle(c + Vector2(1.5, 1.5), 6.5, DibujoPersonajes.COLOR_CARACOLA.darkened(0.12))
+					draw_circle(c + Vector2(-3, -3), 3.0, Color.WHITE)
+			elif _id_dueno(p) == "cirro":
 				# Dardo: triángulo fino con plumas.
 				var n := Vector2(-dir.y, dir.x)
 				draw_line(c - dir * 12.0, c + dir * 4.0, Paleta.TINTA, 5.0)
@@ -171,6 +215,17 @@ func _dibujar_proyectil(p: ProyectilSim) -> void:
 						c - dir * 12.0]), DibujoPersonajes.COLOR_VELA_RAYA)
 			else:
 				_dibujar_bola(c, 6.0 if p.especial else 9.0)
+
+
+## Estrella de cuatro puntas (chispa de Lumen). Con `borde` > 0 se dibuja más grande
+## (contorno de tinta).
+func _estrella(c: Vector2, largo: float, ancho: float, giro: float, color: Color, borde: float) -> void:
+	var puntos := PackedVector2Array()
+	for i in 8:
+		var r := (largo if i % 2 == 0 else ancho) + borde
+		var a := giro + TAU * i / 8.0
+		puntos.append(c + Vector2(cos(a), sin(a)) * r)
+	draw_colored_polygon(puntos, color)
 
 
 func _dibujar_bola(c: Vector2, r: float) -> void:

@@ -18,7 +18,11 @@
     "dano": 300,
     "radio_crater": 46,
     "radio_dano": 70,
-    "nombre_en": "Magma ball"
+    "nombre_en": "Magma ball",
+    "descripcion": {
+      "es": "Bola de magma equilibrada.",
+      "en": "A balanced magma ball."
+    }
   },
   "especial": {
     "tipo": "bala",
@@ -29,10 +33,18 @@
     "radio_crater": 28,
     "radio_dano": 46,
     "enfriamiento_turnos": 3,
-    "nombre_en": "Ember rain"
+    "nombre_en": "Ember rain",
+    "descripcion": {
+      "es": "Tres brasas en abanico.",
+      "en": "Three embers in a fan."
+    }
   },
   "descripcion": {
     "es": "Gólem de forja. Equilibrado y contundente.",
     "en": "Forge golem. Balanced and hard-hitting."
+  },
+  "rol": {
+    "es": "Equilibrado",
+    "en": "All-rounder"
   }
 }

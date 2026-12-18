@@ -1,0 +1,51 @@
+{
+  "_comentario": "Lumen, farol-luciérnaga mecánico. Vida media-baja y buena movilidad. Su chispa rebota dos veces en el terreno (pierde un 40 % de velocidad en cada rebote) y explota en el tercer toque o al dar a alguien. El especial explota donde cae y lleva a Lumen a ese punto.",
+  "id": "lumen",
+  "nombre": "Lumen",
+  "descripcion": {
+    "es": "Farol saltarín. Su chispa rebota y su destello lo teletransporta.",
+    "en": "Bouncy lantern. Its spark ricochets; its flash teleports it."
+  },
+  "vida": 960,
+  "combustible": 130,
+  "velocidad_movimiento": 950,
+  "costo_movimiento": 1,
+  "costo_subida": 1,
+  "subida_maxima": 6,
+  "angulo_minimo": 10,
+  "angulo_maximo": 80,
+  "radio_cuerpo": 20,
+  "altura_centro": 24,
+  "disparo": {
+    "tipo": "rebote",
+    "nombre": "Chispa saltarina",
+    "nombre_en": "Bouncing spark",
+    "dano": 295,
+    "radio_crater": 36,
+    "radio_dano": 60,
+    "rebotes": 2,
+    "rebote_mil": 600,
+    "descripcion": {
+      "es": "Rebota 2 veces en el terreno y explota al tercer toque.",
+      "en": "Bounces twice off the ground and blows up on the third touch."
+    }
+  },
+  "especial": {
+    "tipo": "salto",
+    "nombre": "Destello",
+    "nombre_en": "Flash",
+    "dano": 170,
+    "radio_crater": 26,
+    "radio_dano": 50,
+    "velocidad_mil": 950,
+    "enfriamiento_turnos": 3,
+    "descripcion": {
+      "es": "Explota donde cae y te lleva a ese punto.",
+      "en": "Explodes where it lands and takes you there."
+    }
+  },
+  "rol": {
+    "es": "Escurridizo",
+    "en": "Trickster"
+  }
+}

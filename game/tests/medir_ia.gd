@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless -s res://tests/medir_ia.gd
 func _init() -> void:
 	for nivel in 3:
-		for c in [["brasa","cirro","pradera_flotante"],["raiz","brasa","canon_ceniza"],["cirro","raiz","bosque_cristal"]]:
+		for c in [["lumen","coral","pradera_flotante"],["coral","raiz","canon_ceniza"],["lumen","brasa","bosque_cristal"]]:
 			var p := Datos.partida(900 + nivel, c[2], [c[0], c[1]])
 			var ias := [IA.new(nivel, 0, 1), IA.new(nivel, 1, 2)]
 			var t_max := 0

@@ -11,6 +11,8 @@ class_name DibujoPersonajes
 ##   Brasa: gólem de roca con grietas de magma y cañón-brazo.
 ##   Cirro: planeador de madera clara con vela triangular y lanzadardos fino.
 ##   Raíz:  tortuga con caparazón de musgo y raíces, y un tronco hueco de mortero.
+##   Lumen: farol de latón con núcleo de luz, alas de insecto y antenas (docs/hito3.md).
+##   Coral: cangrejo rosado con pinzas grandes y un mortero de caracola a la espalda.
 
 const COLOR_VELA := Color("#F3E4CB")
 const COLOR_VELA_RAYA := Color("#3D8BFF")
@@ -21,6 +23,11 @@ const COLOR_PIEL_TORTUGA := Color("#9DA77A")
 const COLOR_CORTEZA := Color("#6B4A33")
 const COLOR_METAL := Color("#5C6670")
 const COLOR_LATON := Color("#C9A35A")
+const COLOR_LUZ_LUMEN := Color("#FFE27A")
+const COLOR_ALA := Color("#CFE8F2")
+const COLOR_CORAL := Color("#E8775E")
+const COLOR_CORAL_CLARO := Color("#F7B08C")
+const COLOR_CARACOLA := Color("#F1DCC0")
 
 
 static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destello: float,
@@ -31,6 +38,10 @@ static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destell
 			return _cirro(ci, t, angulo, destello)
 		"raiz":
 			return _raiz(ci, t, angulo, destello)
+		"lumen":
+			return _lumen(ci, t, angulo, destello)
+		"coral":
+			return _coral(ci, t, angulo, destello)
 		_:
 			return _brasa(ci, t, angulo, destello)
 
@@ -42,8 +53,16 @@ static func color_principal(id: String) -> Color:
 			return COLOR_VELA_RAYA
 		"raiz":
 			return COLOR_CAPARAZON
+		"lumen":
+			return COLOR_LATON
+		"coral":
+			return COLOR_CORAL
 		_:
 			return Paleta.MAGMA
+
+
+## Ids con dibujo propio (para comprobar en las pruebas que nadie queda sin dibujo).
+const CON_DIBUJO: Array[String] = ["brasa", "cirro", "raiz", "lumen", "coral"]
 
 
 # --- Brasa ---------------------------------------------------------------------------
@@ -223,6 +242,168 @@ static func _raiz(ci: CanvasItem, t: float, angulo: float, destello: float) -> V
 	ci.draw_circle(boca, 6.0, COLOR_CORTEZA.lightened(0.25))
 	ci.draw_circle(boca, 3.2, COLOR_CORTEZA.darkened(0.5))
 	return boca
+
+
+# --- Lumen ---------------------------------------------------------------------------
+
+static func _lumen(ci: CanvasItem, t: float, angulo: float, destello: float) -> Vector2:
+	var tinta := Paleta.TINTA
+	var flota := sin(t * 3.0) * 2.0
+	var laton := COLOR_LATON.lerp(Color.WHITE, destello * 0.6)
+	var metal := COLOR_METAL.lerp(Color.WHITE, destello * 0.5)
+	var pulso := 0.75 + 0.25 * sin(t * 4.0)
+	# Patas de insecto (finas, en zigzag).
+	for x in [-9.0, 0.0, 9.0]:
+		var cadera := Vector2(x * 0.6, -16 + flota)
+		var rodilla := Vector2(x * 1.4, -9 + flota * 0.5)
+		ci.draw_polyline(PackedVector2Array([cadera, rodilla, Vector2(x * 1.5, -1)]), tinta, 3.2)
+		ci.draw_polyline(PackedVector2Array([cadera, rodilla, Vector2(x * 1.5, -1)]), metal, 1.4)
+	# Alas traslúcidas detrás, aleteando.
+	var aleteo := sin(t * 18.0) * 0.18
+	for k in 2:
+		var giro := -0.5 - k * 0.45 + aleteo
+		var base := Vector2(-6, -36 + flota)
+		var d := Vector2(-1, -0.4).rotated(giro)
+		var ala := PackedVector2Array()
+		for i in 12:
+			var a := TAU * i / 12.0
+			ala.append(base + d * 14.0 + Vector2(cos(a) * 15.0, sin(a) * 6.5).rotated(d.angle()))
+		ci.draw_colored_polygon(_inflar(ala, 1.5), Color(tinta, 0.55))
+		ci.draw_colored_polygon(ala, Color(COLOR_ALA, 0.75))
+		ci.draw_line(base, base + d * 26.0, Color(tinta, 0.35), 1.0)
+	# Halo de luz del núcleo.
+	var centro := Vector2(0, -28 + flota)
+	ci.draw_circle(centro, 22.0 + pulso * 3.0, Color(COLOR_LUZ_LUMEN, 0.12 * pulso))
+	# Jaula del farol: hexágono redondeado de latón con cristal y núcleo.
+	var jaula := PackedVector2Array()
+	for i in 6:
+		var a := TAU * i / 6.0 + PI / 6.0
+		jaula.append(centro + Vector2(cos(a) * 15.0, sin(a) * 17.0))
+	ci.draw_colored_polygon(_inflar(jaula, 3.0), tinta)
+	ci.draw_colored_polygon(jaula, laton.darkened(0.3))
+	var cristal := PackedVector2Array()
+	for p in jaula:
+		cristal.append(centro + (p - centro) * 0.74)
+	ci.draw_colored_polygon(cristal, COLOR_LUZ_LUMEN.lerp(Color.WHITE, 0.25 + destello * 0.5))
+	ci.draw_circle(centro + Vector2(0, 2), 6.5 * pulso + 2.0, Color.WHITE.lerp(COLOR_LUZ_LUMEN, 0.3))
+	# Barrotes de la jaula y lado iluminado.
+	for k in [-1, 1]:
+		ci.draw_line(centro + Vector2(5 * k, -12), centro + Vector2(5 * k, 12), Color(laton, 0.9), 2.2)
+	ci.draw_polyline(PackedVector2Array([jaula[5], jaula[0], jaula[1]]), laton.lightened(0.25), 2.0)
+	# Tapa y asa.
+	var tapa := centro + Vector2(0, -18)
+	capsula(ci, tapa + Vector2(-11, 0), tapa + Vector2(11, 0), 3.5, metal, tinta)
+	ci.draw_arc(tapa + Vector2(0, -6), 5.5, PI, TAU, 10, tinta, 4.0)
+	ci.draw_arc(tapa + Vector2(0, -6), 5.5, PI, TAU, 10, laton, 2.0)
+	# Base del farol.
+	capsula(ci, centro + Vector2(-9, 17), centro + Vector2(9, 17), 3.0, metal, tinta)
+	# Antenas con puntas que brillan.
+	for k in [-1.0, 1.0]:
+		var raiz_antena := tapa + Vector2(4.0 * k, -2)
+		var punta := raiz_antena + Vector2(6.0 * k + 4.0 + sin(t * 2.0 + k) * 1.5, -14)
+		ci.draw_line(raiz_antena, punta, tinta, 2.2)
+		ci.draw_circle(punta, 3.4, tinta)
+		ci.draw_circle(punta, 2.2, COLOR_LUZ_LUMEN)
+	# Ojos: dos puntos oscuros dentro del cristal, mirando a la derecha.
+	ci.draw_circle(centro + Vector2(3, -4), 2.6, tinta)
+	ci.draw_circle(centro + Vector2(9, -4), 2.3, tinta)
+	ci.draw_circle(centro + Vector2(3.8, -4.8), 0.9, Color.WHITE)
+	# Lanzador: boquilla corta de latón a un lado de la jaula.
+	var direccion := _direccion(angulo)
+	var hombro := centro + Vector2(12, 4)
+	var boca := hombro + direccion * 20.0
+	capsula(ci, hombro, boca, 4.5, laton, tinta)
+	ci.draw_circle(boca, 5.4, tinta)
+	ci.draw_circle(boca, 3.6, COLOR_LUZ_LUMEN)
+	# Motas de luz que se escapan.
+	for k in 3:
+		var fase := fmod(t * 0.6 + k * 0.33, 1.0)
+		var p := centro + Vector2(-14 + k * 12 + sin(t * 3.0 + k) * 3.0, -10 - fase * 30.0)
+		ci.draw_circle(p, 1.6 * (1.0 - fase) + 0.4, Color(COLOR_LUZ_LUMEN, 1.0 - fase))
+	return boca
+
+
+# --- Coral ---------------------------------------------------------------------------
+
+static func _coral(ci: CanvasItem, t: float, angulo: float, destello: float) -> Vector2:
+	var tinta := Paleta.TINTA
+	var respiro := sin(t * 2.2) * 0.8
+	var concha := COLOR_CORAL.lerp(Color.WHITE, destello * 0.6)
+	var clara := COLOR_CORAL_CLARO.lerp(Color.WHITE, destello * 0.6)
+	var caracola := COLOR_CARACOLA.lerp(Color.WHITE, destello * 0.5)
+	# Patas: tres a cada lado, quebradas.
+	for k in 3:
+		var y := -12.0 + k * 2.0
+		for lado in [-1.0, 1.0]:
+			var cadera := Vector2(lado * (8.0 + k * 3.0), y + respiro)
+			var codo := cadera + Vector2(lado * 8.0, -5.0)
+			var pie := Vector2(lado * (20.0 + k * 3.0), -1)
+			ci.draw_polyline(PackedVector2Array([cadera, codo, pie]), tinta, 5.0)
+			ci.draw_polyline(PackedVector2Array([cadera, codo, pie]), concha.darkened(0.3), 2.6)
+	# Mortero de caracola a la espalda (detrás del cuerpo), apunta al ángulo.
+	var direccion := _direccion(angulo)
+	var hombro := Vector2(-6, -26 + respiro)
+	var boca := hombro + direccion * 26.0
+	capsula(ci, hombro, boca, 8.0, caracola, tinta)
+	# Espiral de la caracola en la base.
+	ci.draw_circle(hombro, 10.0, tinta)
+	ci.draw_circle(hombro, 8.0, caracola.darkened(0.15))
+	var espiral := PackedVector2Array()
+	for i in 18:
+		var a := i * 0.6
+		espiral.append(hombro + Vector2(cos(a), sin(a)) * (7.0 - i * 0.36))
+	ci.draw_polyline(espiral, Color(tinta, 0.6), 1.4)
+	ci.draw_circle(boca, 8.0, tinta)
+	ci.draw_circle(boca, 6.2, COLOR_CORAL_CLARO)
+	ci.draw_circle(boca, 3.4, concha.darkened(0.45))
+	# Cuerpo: caparazón ancho y bajo, sombreado en dos tonos.
+	var cuerpo := Vector2(2, -17 + respiro)
+	var forma := PackedVector2Array()
+	for i in 20:
+		var a := PI + PI * i / 19.0
+		forma.append(cuerpo + Vector2(cos(a) * 21.0, sin(a) * 13.0))
+	forma.append(cuerpo + Vector2(18, 5))
+	forma.append(cuerpo + Vector2(-18, 5))
+	ci.draw_colored_polygon(_inflar(forma, 2.5), tinta)
+	ci.draw_colored_polygon(forma, concha.darkened(0.25))
+	var luz := PackedVector2Array()
+	for p in forma:
+		luz.append(cuerpo + Vector2(2, -1) + (p - cuerpo) * 0.82)
+	ci.draw_colored_polygon(luz, concha)
+	# Manchas claras del caparazón.
+	for m in [Vector2(-8, -6), Vector2(4, -9), Vector2(12, -3)]:
+		_elipse(ci, cuerpo + m, Vector2(3.2, 2.2), clara)
+	# Ojos en pedúnculos.
+	for k in [0.0, 1.0]:
+		var base_ojo := cuerpo + Vector2(5 + k * 8, -10)
+		var ojo := base_ojo + Vector2(1 + k * 2, -9 + sin(t * 2.5 + k) * 1.2)
+		ci.draw_line(base_ojo, ojo, tinta, 3.6)
+		ci.draw_line(base_ojo, ojo, concha.darkened(0.2), 1.8)
+		ci.draw_circle(ojo, 4.2, tinta)
+		ci.draw_circle(ojo, 3.0, Color.WHITE)
+		ci.draw_circle(ojo + Vector2(1.0, 0.3), 1.6, tinta)
+	# Pinzas: una grande delante, una más pequeña detrás.
+	_pinza(ci, cuerpo + Vector2(17, 0), 1.0, sin(t * 1.5) * 0.15, concha, tinta)
+	_pinza(ci, cuerpo + Vector2(-17, 1), -0.7, sin(t * 1.5 + 1.0) * 0.15, concha, tinta)
+	return boca
+
+
+## Pinza de cangrejo. `escala` negativa la dibuja hacia la izquierda.
+static func _pinza(ci: CanvasItem, hombro: Vector2, escala: float, abre: float, color: Color, tinta: Color) -> void:
+	var s := absf(escala)
+	var lado := signf(escala)
+	var codo := hombro + Vector2(lado * 6.0, -4.0) * s
+	capsula(ci, hombro, codo, 3.0 * s, color.darkened(0.15), tinta)
+	var palma := codo + Vector2(lado * 6.0, -6.0) * s
+	bolas(ci, [[palma, 7.0 * s]], color, tinta)
+	var dedo := PackedVector2Array([palma + Vector2(lado * 4.0, -5.0) * s,
+			palma + Vector2(lado * 13.0, -10.0 - abre * 20.0) * s, palma + Vector2(lado * 6.0, -1.0) * s])
+	ci.draw_colored_polygon(_inflar(dedo, 1.5), tinta)
+	ci.draw_colored_polygon(dedo, COLOR_CORAL_CLARO)
+	var dedo2 := PackedVector2Array([palma + Vector2(lado * 5.0, 1.0) * s,
+			palma + Vector2(lado * 13.0, -3.0 + abre * 10.0) * s, palma + Vector2(lado * 4.0, 4.0) * s])
+	ci.draw_colored_polygon(_inflar(dedo2, 1.5), tinta)
+	ci.draw_colored_polygon(dedo2, color)
 
 
 # --- Utilidades de dibujo --------------------------------------------------------------

@@ -24,7 +24,11 @@
     "radio_crater": 34,
     "radio_dano": 56,
     "viento_mil": 2000,
-    "velocidad_mil": 1050
+    "velocidad_mil": 1050,
+    "descripcion": {
+      "es": "Dardo ligero: el viento lo desvía el doble.",
+      "en": "Light dart: the wind pushes it twice as much."
+    }
   },
   "especial": {
     "tipo": "rafaga",
@@ -35,6 +39,14 @@
     "radio_dano": 110,
     "empuje": 9000,
     "viento_mil": 1500,
-    "enfriamiento_turnos": 3
+    "enfriamiento_turnos": 3,
+    "descripcion": {
+      "es": "Golpe de viento que empuja al rival.",
+      "en": "A gust that knocks the enemy back."
+    }
+  },
+  "rol": {
+    "es": "Ágil",
+    "en": "Agile"
   }
 }
