@@ -17,4 +17,15 @@ Cada asset que entra al repo necesita una fila aquí. Sin fila, no entra en `mai
 | `docs/arte/hud-maqueta/retrato-brasa.png`, `retrato-raiz.png` | Recortes de `docs/arte/hito0/estilo-B-vectorial.png` | — | 2026-12-18 | Igual que su origen (plan gratuito de ElevenLabs) | concepto | Sí (recorte y escalado) |
 | `docs/arte/hud-maqueta/Fredoka-latin.woff2` | Tipografía Fredoka (subconjunto latino) de [Google Fonts](https://fonts.google.com/specimen/Fredoka) | — | 2026-12-18 | [SIL Open Font License 1.1](https://openfontlicense.org): uso comercial y empaquetado en el juego permitidos; no se puede vender la fuente sola. Hay que incluir la licencia OFL en los créditos. | ok-comercial | No |
 
+## Reciclados de Fendaria
+
+Origen: [`Zafiadomgit/juego_hack_and_slash`](https://github.com/Zafiadomgit/juego_hack_and_slash), commit `14c258f`. Detalle y motivos en [`docs/reciclaje-fendaria.md`](docs/reciclaje-fendaria.md).
+
+| Archivo | Origen en Fendaria | Cómo se creó | Fecha de copia | Licencia y condiciones | Estado | Modificado |
+|---|---|---|---|---|---|---|
+| `game/assets/audio/music/{title,village,ceniza,cristal,victory,defeat}.ogg` | `www/audio/music/` | Compuesta y sintetizada por código propio (`tools/audio/compose.py`) | 2026-12-18 | Obra propia del autor de Fendaria | ok-comercial | No |
+| `game/assets/audio/sfx/*.ogg` (20 efectos) | `www/audio/sfx/` | Sintetizados por código propio (`tools/audio/sfx.py`) o mezclados a partir de los packs de [Kenney](https://www.kenney.nl) RPG Audio, Impact Sounds, Interface Sounds, Sci-Fi Sounds y Casino Audio (`tools/audio/kenney_sfx.py`) | 2026-12-18 | Propio + **CC0** (Kenney; licencia en `game/assets/audio/sfx/KENNEY_LICENSE.txt`). Atribución opcional; se acreditará a Kenney en los créditos. | ok-comercial | No |
+| `game/assets/reciclado_fendaria/marca/fendaria-logo-{es,en}.png` | `cinematicas/assets/img/` | Logo de Fendaria (tipografía Cinzel Decorative, OFL) | 2026-12-18 | Marca propia del usuario; la tipografía es OFL 1.1 | referencia de marca | No |
+| `game/assets/reciclado_fendaria/iconos/{potion,res,power,crit}.png` | `www/img/ui/potion.png`, `www/img/icons/{res,power,crit}.png` | Generados con IA (SpriteCook/Leonardo, según `tools/art/`) | 2026-12-18 | **Depende del plan** de SpriteCook/Leonardo con el que se generaron: **pendiente de confirmar** | provisional (prototipo) | No |
+
 Los prompts exactos están en [`docs/hito0.md`](docs/hito0.md) y [`docs/arte/conceptos-brasa-hud.md`](docs/arte/conceptos-brasa-hud.md).
