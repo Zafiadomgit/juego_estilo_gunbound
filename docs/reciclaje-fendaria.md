@@ -52,18 +52,11 @@ OFL). El logo del juego nuevo llevará su propio subtítulo (ver la revisión de
 **Son solo provisionales** para los hitos 1 y 2:
 - Son **pixel art**, y el estilo elegido es **vectorial** (B). Mezclarlos rompería la
   coherencia visual.
-- **Licencia: por verificar.** No hubo suscripción fija; se compraron créditos sueltos
-  para Fendaria (aclarado el 2026-12-18). Lo que dicen los términos:
-  - **SpriteCook:** sus [términos](https://www.spritecook.ai/terms) permiten usar,
-    reproducir y distribuir lo generado. Su web dice que incluso lo del plan gratis es
-    de uso comercial. Si el icono salió de SpriteCook, en principio está bien.
-  - **Leonardo:** con plan gratis, Leonardo es dueño de la imagen y es pública (deja
-    usarla comercialmente, pero no es tuya). Con plan de pago es tuya
-    ([ayuda de Leonardo](https://intercom.help/leonardo-ai/en/articles/8044018-commercial-usage)).
-    Las recargas de tokens [solo se pueden usar con una suscripción activa](https://intercom.help/leonardo-ai/en/articles/9044700-tokens-frequently-asked-questions),
-    así que si recargaste ahí, lo más probable es que ese mes tuvieras plan de pago.
-  - Cómo confirmarlo: en el historial de Leonardo, si la imagen aparece como
-    **privada**, se hizo con plan de pago.
+- **Licencia: apta para uso comercial.** Se hicieron con **SpriteCook** usando
+  créditos sueltos, sin suscripción fija (confirmado el 2026-12-18). Los
+  [términos de SpriteCook](https://www.spritecook.ai/terms) permiten usar, reproducir y
+  distribuir lo generado, y su web dice que incluso lo del plan gratis es de uso
+  comercial. Leonardo no se usó para estos iconos.
 - Da igual para el juego final: se rehacen en vectorial por estilo.
 
 Los iconos finales se rehacen en vectorial; ya hay versiones SVG en la
@@ -81,9 +74,7 @@ Los iconos finales se rehacen en vectorial; ya hay versiones SVG en la
 
 ## Pendiente de confirmar por ti
 
-1. **¿Con cuál herramienta se hizo cada icono** (SpriteCook o Leonardo)? Si fue
-   Leonardo, ¿la imagen aparece como privada en tu historial? Solo importa mientras
-   los usemos de provisionales.
+1. ~~¿Con qué herramienta se hicieron los iconos?~~ **Resuelto:** SpriteCook.
 2. **Aviso sobre Fendaria:** los nombres de clases y monstruos de otro juego y el prompt
    con el nombre de otro juego son un riesgo para la propia Fendaria si está publicada
    o va a publicarse en Play. Conviene renombrarlos y regenerar esos sprites sin
