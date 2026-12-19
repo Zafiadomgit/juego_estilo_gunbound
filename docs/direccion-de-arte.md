@@ -73,9 +73,9 @@ Costo real medido hoy con gpt-image-2.5-sunburst, 2K, calidad alta: **259 crédi
 | 4 | Hoja de terreno por bioma (hierba, roca interior, barriga, borde de cráter) | 3 | 1.140 |
 | 5 | Hoja de decorado por bioma | 3 | 1.140 |
 | 6 | Hoja de efectos: proyectiles, explosiones y ultis | 5 | 1.900 |
-| 7 | Poses de juego por campeón con fondo transparente (reposo, apuntar, disparo, golpe) | 5 | 1.900 |
+| 7 | ~~Poses de juego por campeón con fondo transparente~~ **Hechas el 19 dic** (1.295 créditos): `arte/rediseno/poses/` | 5 | ~~1.900~~ |
 | 8 | Icono de la app 512 px y gráfico destacado 1024×500 de Google Play | 2 | 760 |
-| | **Total imágenes** | **27** | **≈10.260** |
+| | **Total imágenes pendientes** | **22** | **≈8.360** |
 | 9 | Rehacer las 5 cinemáticas de ultis (Seedance 2.5 Flash, 480p, 5 s) | 5 | ≈12.780 (lo que costaron hoy) |
 
 Con lo que queda este mes (unos 15.000 tras las hojas de hoy) caben todas las imágenes, pero **no** imágenes + cinemáticas. Recomendación: imágenes este mes, cinemáticas el mes próximo con los créditos nuevos y usando las poses del punto 7 como referencia.
