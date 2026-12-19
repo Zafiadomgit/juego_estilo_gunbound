@@ -1,4 +1,12 @@
-# Guía de estilo visual v0.1
+# Guía de estilo visual v0.2
+
+> **Actualización (2026-12-19), manda sobre lo de abajo:** el estilo de la hoja de concepto
+> de Brasa ([`arte/rediseno/01-brasa-hoja.jpg`](arte/rediseno/01-brasa-hoja.jpg)) es el
+> estilo de **todo el juego**: ilustración 2D pintada a mano y estilizada, también para
+> personajes, cielo, fondos, terreno, decorado y efectos. El dibujo por código de los
+> personajes y del terreno queda sustituido. Reglas completas, dirección por capa y lista
+> de piezas pendientes con su costo: [`direccion-de-arte.md`](direccion-de-arte.md). Las
+> paletas y la regla de lectura por capas de esta guía siguen valiendo.
 
 **Decisión (2026-12-18):** el estilo **B (vectorial estilizado)** es la base de todo lo
 jugable, y los **fondos llevan la luz y la atmósfera del estilo A** (pintado a mano).

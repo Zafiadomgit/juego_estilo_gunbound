@@ -1,0 +1,14 @@
+Character concept sheet for an original mobile turn-based artillery game, used as the official design reference for one champion. Match the art style of the reference image exactly: the same hand-painted stylized 2D game illustration, chunky readable shapes, soft visible brushwork, warm sunlight from the upper right with a cool shadow side, selective dark outlines on the silhouette only, the same muted sky-and-moss palette with hot orange lava accents. The golem standing on the left of the reference image is this character: keep its silhouette and design language.
+
+Background: plain warm cream paper (#F3E4CB), evenly lit, no scenery, no frame.
+
+Subject: BRASA, a forge golem. Hunched like a gorilla, enormous basalt shoulders, long heavy arms whose knuckles rest on the ground, short legs, a small head sunk low between the shoulders with two glowing ember eyes under a heavy stone brow. The body is made of separate chunky faceted dark basalt blocks (#383C3A and #675951) held together by bright molten lava seams (#FF7A1A, yellow-white at the hottest points). On its back sits a wide bronze forge mortar with riveted rings and a flared muzzle, thin smoke rising from it, and a small coral-red cloth banner (#E8705A) hanging from the mortar with a simple anvil emblem. Asymmetry: one forearm block is cracked and patched with a bronze band.
+
+Layout, left to right, all the same character at consistent proportions:
+1. Large hero pose in three-quarter view, filling the left half, weight forward, calm and stubborn.
+2. Two small turnaround views stacked: straight front view and side profile.
+3. Firing pose: body braced low, mortar recoiling, bright orange muzzle flash and a molten rock leaving the barrel.
+4. Small close-up of the bronze mortar and banner.
+5. A row of six flat color swatches along the bottom right.
+
+Constraints: no text, no letters, no numbers, no labels, no watermark. No glossy plastic 3D render look, no airbrushed AI sheen, no noisy over-detailing, no perfect circles or symmetrical clip-art shapes, not cute chibi. It must read clearly as a silhouette at small size.
