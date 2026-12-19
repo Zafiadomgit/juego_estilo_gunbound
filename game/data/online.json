@@ -1,0 +1,5 @@
+{
+  "_comentario": "Servidor del modo online: Supabase Realtime (solo canales de broadcast y presence, sin tablas). La clave es la anon pública (JWT, rol anon): está pensada para ir dentro de la app. Proyecto: Fendaria (us-east-1). Los canales llevan el prefijo skyfire: para no mezclarse con el otro juego.",
+  "url": "https://peyywtypbriuxspnwnsk.supabase.co",
+  "clave": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBleXl3dHlwYnJpdXhzcG53bnNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyMDYwNzgsImV4cCI6MjEwODc4MjA3OH0.jmI7Rc7aYanMElYdbj6wG4yXHXzN3ncDVUX-qgzcILw"
+}

@@ -20,6 +20,10 @@ var semilla: int = 0
 var config: Dictionary = {}
 var _ia: IA = null
 var _pausado: bool = false
+## Partida online: la sala (red) y la sincronización por entradas. Null si es local.
+var _sala: SalaOnline = null
+var _lock: Lockstep = null
+var _fin_online: bool = false
 ## Entradas no vacías de la partida: [tick, entrada]. Con la semilla basta para
 ## reproducirla (y en el hito 3, para validarla en el servidor).
 var registro: Array = []
@@ -87,6 +91,43 @@ func _turno_ia() -> bool:
 	return _ia != null and partida.activo == _ia.id_jugador
 
 
+## Le toca al rival online (sus entradas llegan por la red).
+func _turno_remoto() -> bool:
+	return _lock != null and partida.activo != _lock.local
+
+
+## Arranca una partida online ya acordada por la sala (misma semilla y personajes en
+## los dos móviles). `cfg` = {semilla, mapa, personajes, local}.
+func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Font) -> void:
+	_sala = sala
+	_lock = Lockstep.new(int(cfg["local"]))
+	_fin_online = false
+	sala.mensaje_partida.connect(_mensaje_online)
+	sala.rival_se_fue.connect(_rival_desconectado)
+	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1},
+			fuente, negrita)
+
+
+func _mensaje_online(evento: String, datos: Dictionary) -> void:
+	match evento:
+		"entradas":
+			_lock.recibir_paquete(datos)
+		"control":
+			_lock.recibir_control(datos)
+
+
+func _rival_desconectado() -> void:
+	if _fin_online or partida == null:
+		return
+	_fin_online = true
+	_hud.mostrar_fin(Textos.t("RIVAL_SE_FUE"), _estadisticas, _lock.local, partida.turno)
+
+
+func _exit_tree() -> void:
+	if _sala and is_instance_valid(_sala):
+		_sala.cancelar()
+
+
 func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) -> void:
 	semilla = p_semilla
 	config = p_config
@@ -151,10 +192,15 @@ func _construir_escena() -> void:
 	capa_hud.add_child(_hud)
 	_hud.nombres = [Textos.t("JUGADOR_N", [1]),
 			Textos.t("IA_NOMBRE") if _ia else Textos.t("JUGADOR_N", [2])]
+	if _lock:
+		_hud.online = true
+		_hud.nombres[_lock.local] = Textos.t("TU")
+		_hud.nombres[1 - _lock.local] = Textos.t("RIVAL")
 	_hud.configurar(partida, _fuente, _negrita)
 	_hud.item_pedido.connect(func(item: String) -> void: _item_pendiente = item)
 	_hud.pausa_cambiada.connect(func(p: bool) -> void:
-		_pausado = p
+		# Online la partida no se detiene (el rival sigue jugando).
+		_pausado = p and _lock == null
 		_reiniciar_controles())
 	_hud.mover_cambiado.connect(func(d: int) -> void: _dir_mover = d)
 	_hud.angulo_cambiado.connect(func(d: int) -> void:
@@ -190,6 +236,9 @@ func _terminar_carga() -> void:
 func _physics_process(_delta: float) -> void:
 	if partida == null or _pausado:
 		return
+	if _lock:
+		_paso_online()
+		return
 	var entrada: Dictionary
 	if _turno_ia():
 		entrada = _ia.entrada(partida) if partida.fase == Partida.Fase.APUNTAR else {}
@@ -200,6 +249,42 @@ func _physics_process(_delta: float) -> void:
 		registro.append([partida.tick + 1, entrada])
 	var eventos := partida.paso(entrada)
 	_manejar_eventos(eventos)
+
+
+## Un tick online: si apunta el rival, solo se avanza con sus entradas confirmadas;
+## si apunta el jugador local, se avanza y se mandan sus entradas.
+func _paso_online() -> void:
+	if partida.fase == Partida.Fase.FIN or _fin_online:
+		return
+	# Si la red va por detrás, se recupera haciendo hasta 4 ticks seguidos.
+	for vuelta in 4:
+		if not _lock.puede_avanzar(partida):
+			return
+		var era_local := _lock.turno_local(partida)
+		var entrada: Dictionary = {}
+		if era_local:
+			_leer_teclado()
+			entrada = _armar_entrada()
+		elif partida.fase == Partida.Fase.APUNTAR:
+			entrada = _lock.entrada_rival(partida)
+		if not entrada.is_empty():
+			registro.append([partida.tick + 1, entrada])
+		var eventos := partida.paso(entrada)
+		if era_local:
+			var paquete := _lock.registrar_local(partida.tick, entrada, _lock.turno_local(partida))
+			if not paquete.is_empty():
+				_sala.enviar("entradas", paquete)
+		for e in eventos:
+			if e["tipo"] == "turno":
+				_sala.enviar("control", _lock.control_local(int(e["turno"]), partida.hash_estado()))
+		_manejar_eventos(eventos)
+		if _lock.desincronizado and not _fin_online:
+			_fin_online = true
+			_hud.mostrar_fin(Textos.t("DESINCRONIZADO"), _estadisticas, -1, partida.turno)
+			return
+		# Solo se recupera atraso cuando apunta el rival (los ticks locales van a 60/s).
+		if era_local or partida.fase != Partida.Fase.APUNTAR or _lock.confirmado_rival < partida.tick + 2:
+			return
 
 
 func _armar_entrada() -> Dictionary:
@@ -282,6 +367,10 @@ func _process(_delta: float) -> void:
 		_hud.potencia_cargando = _ia.potencia_cargando
 		_hud.bloqueado = true
 		_hud.ia_pensando = _ia.pensando()
+	elif _turno_remoto():
+		_hud.potencia_cargando = -1
+		_hud.bloqueado = true
+		_hud.ia_pensando = true
 	else:
 		_hud.potencia_cargando = _potencia if _cargando else -1
 		_hud.bloqueado = false

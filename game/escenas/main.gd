@@ -5,6 +5,7 @@ extends Node
 ## Flujo:
 ##   Inicio ─┬─ Contra la IA → Dificultad → Tu personaje → Personaje de la IA → Mapa → Juego
 ##           ├─ 2 jugadores  → Personaje J1 → Personaje J2 → Mapa → Juego
+##           ├─ Online       → Partida rápida / Crear sala / Unirse con código → Juego
 ##           ├─ Campeones (ficha de cada personaje, solo para mirar)
 ##           └─ Ajustes (idioma, música, efectos, tutorial)
 
@@ -16,6 +17,10 @@ var _fondo: Fondo
 var _menu: Control
 var _sonido: Sonido
 var _juego: Juego
+## Sala online en curso (se crea al pulsar un botón de la pantalla online).
+var _sala: SalaOnline
+var _pj_online: String = "brasa"
+var _estado_online: Label
 
 ## Lo que se va eligiendo en los menús.
 var _modo_ia: bool = true
@@ -122,6 +127,7 @@ func _limpiar() -> VBoxContainer:
 # --- Pantallas -------------------------------------------------------------------
 
 func _pantalla_inicio() -> void:
+	_cancelar_sala()
 	var caja := _limpiar()
 	caja.offset_top = 0
 	caja.offset_bottom = 0
@@ -143,9 +149,15 @@ func _pantalla_inicio() -> void:
 	izquierda.add_child(_centrado(_boton(Textos.t("JUGAR_IA"), Paleta.CORAL, Color.WHITE, func() -> void:
 		_modo_ia = true
 		_ir_a(_pantalla_dificultad), Vector2(440, 84), 34)))
-	izquierda.add_child(_centrado(_boton(Textos.t("JUGAR_LOCAL"), Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
+	var fila_modos := HBoxContainer.new()
+	fila_modos.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila_modos.add_theme_constant_override("separation", 16)
+	fila_modos.add_child(_boton(Textos.t("JUGAR_LOCAL"), Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
 		_modo_ia = false
-		_ir_a(_pantalla_personaje.bind(0)), Vector2(440, 70), 27)))
+		_ir_a(_pantalla_personaje.bind(0)), Vector2(258, 70), 22))
+	fila_modos.add_child(_boton(Textos.t("JUGAR_ONLINE"), Paleta.AZUL_EQUIPO, Color.WHITE,
+			func() -> void: _ir_a(_pantalla_online), Vector2(166, 70), 27))
+	izquierda.add_child(fila_modos)
 	var fila := HBoxContainer.new()
 	fila.alignment = BoxContainer.ALIGNMENT_CENTER
 	fila.add_theme_constant_override("separation", 16)
@@ -301,6 +313,109 @@ func _pantalla_ajustes() -> void:
 		t.fuente = _negrita
 		_menu.add_child(t), Vector2(460, 76))))
 	caja.add_child(_barra_inferior(Callable()))
+
+
+## Online: campeón elegido, partida rápida, crear sala o unirse con un código.
+func _pantalla_online() -> void:
+	_cancelar_sala()
+	var caja := _limpiar()
+	caja.add_child(_titulo(Textos.t("ONLINE"), 56, 14))
+	var fila_pj := HBoxContainer.new()
+	fila_pj.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila_pj.add_theme_constant_override("separation", 18)
+	var tarjeta := _tarjeta(TarjetaSeleccion.Tipo.MINI, _pj_online, Vector2(130, 150))
+	tarjeta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fila_pj.add_child(tarjeta)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(_titulo(Textos.t("ONLINE_CON", [Datos.personaje(_pj_online).get("nombre", _pj_online)]), 30, 8, Color.WHITE))
+	col.add_child(_boton(Textos.t("ONLINE_CAMBIAR"), Paleta.NUBE, Paleta.TINTA, func() -> void:
+		_ir_a(_pantalla_personaje_online), Vector2(300, 60), 24))
+	fila_pj.add_child(col)
+	caja.add_child(fila_pj)
+	var botones := HBoxContainer.new()
+	botones.alignment = BoxContainer.ALIGNMENT_CENTER
+	botones.add_theme_constant_override("separation", 18)
+	botones.add_child(_boton(Textos.t("ONLINE_RAPIDA"), Paleta.CORAL, Color.WHITE, func() -> void:
+		_nueva_sala().partida_rapida(), Vector2(300, 76), 28))
+	botones.add_child(_boton(Textos.t("ONLINE_CREAR"), Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
+		_nueva_sala().crear_sala(), Vector2(260, 76), 28))
+	caja.add_child(botones)
+	var fila_codigo := HBoxContainer.new()
+	fila_codigo.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila_codigo.add_theme_constant_override("separation", 12)
+	var campo := LineEdit.new()
+	campo.placeholder_text = Textos.t("ONLINE_CODIGO")
+	campo.max_length = SalaOnline.LARGO_CODIGO
+	campo.custom_minimum_size = Vector2(260, 64)
+	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	campo.add_theme_font_size_override("font_size", 30)
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Paleta.CREMA_SOL
+	estilo.set_corner_radius_all(18)
+	estilo.set_border_width_all(4)
+	estilo.border_color = Paleta.TINTA
+	campo.add_theme_stylebox_override("normal", estilo)
+	var foco := estilo.duplicate() as StyleBoxFlat
+	foco.border_color = Paleta.AZUL_EQUIPO
+	campo.add_theme_stylebox_override("focus", foco)
+	campo.add_theme_color_override("font_color", Paleta.TINTA)
+	campo.add_theme_color_override("font_placeholder_color", Paleta.ROCA)
+	campo.add_theme_color_override("caret_color", Paleta.TINTA)
+	campo.text_changed.connect(func(t: String) -> void:
+		var col_campo := campo.caret_column
+		campo.text = t.to_upper()
+		campo.caret_column = col_campo)
+	fila_codigo.add_child(campo)
+	fila_codigo.add_child(_boton(Textos.t("ONLINE_UNIRSE"), Paleta.AZUL_EQUIPO, Color.WHITE, func() -> void:
+		if campo.text.strip_edges().length() == SalaOnline.LARGO_CODIGO:
+			_nueva_sala().unirse_a(campo.text), Vector2(200, 64), 28))
+	caja.add_child(fila_codigo)
+	_estado_online = _titulo("", 26, 8, Color.WHITE)
+	_estado_online.custom_minimum_size = Vector2(0, 40)
+	caja.add_child(_estado_online)
+	caja.add_child(_barra_inferior(Callable()))
+
+
+func _pantalla_personaje_online() -> void:
+	var caja := _plantel(Textos.t("ELIGE_PERSONAJE"), _pj_online, false, func(id: String) -> void:
+		_pj_online = id)
+	caja.add_child(_barra_inferior(_volver))
+
+
+## Crea una sala nueva (cierra la anterior, si la había) y engancha sus señales.
+func _nueva_sala() -> SalaOnline:
+	_cancelar_sala()
+	_sala = SalaOnline.new()
+	add_child(_sala)
+	_sala.personaje = _pj_online
+	_sala.estado.connect(func(t: String) -> void:
+		if is_instance_valid(_estado_online):
+			_estado_online.text = t)
+	_sala.fallo.connect(func(t: String) -> void:
+		if is_instance_valid(_estado_online) and _juego == null:
+			_estado_online.text = t)
+	_sala.empezar.connect(_jugar_online)
+	return _sala
+
+
+func _cancelar_sala() -> void:
+	if _sala and is_instance_valid(_sala) and _juego == null:
+		_sala.cancelar()
+		_sala.queue_free()
+	_sala = null
+
+
+func _jugar_online(cfg: Dictionary) -> void:
+	_capa_menu.queue_free()
+	_juego = Juego.new()
+	add_child(_juego)
+	_juego.salir_al_menu.connect(func() -> void:
+		if _sala and is_instance_valid(_sala):
+			_sala.queue_free()
+		_sala = null
+		_abrir_menu())
+	_juego.iniciar_online(_sala, cfg, _fuente, _negrita)
 
 
 func _jugar() -> void:

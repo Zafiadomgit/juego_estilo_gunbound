@@ -49,6 +49,7 @@ func _init() -> void:
 	_probar("El vuelo va más lento con la misma trayectoria", _prueba_vuelo_lento)
 	_probar("IA difícil acierta sin viento", _prueba_ia_acierta)
 	_probar("Repetición: mismas entradas, mismo estado", _prueba_repeticion)
+	_probar("Online: dos móviles con red lenta acaban en el mismo estado", _prueba_lockstep)
 	_probar("Partidas completas con bots al azar terminan", _prueba_partidas_completas)
 	_probar("Partidas IA contra IA terminan (3 niveles)", _prueba_ia_contra_ia)
 	if generar:
@@ -314,6 +315,83 @@ func _prueba_especial() -> String:
 	p.paso({"disparar": 50, "especial": true})
 	if p.proyectiles.size() != 1:
 		return "con enfriamiento debería salir 1 proyectil y salen %d" % p.proyectiles.size()
+	return ""
+
+
+## Dos "móviles" con su propia Partida y su Lockstep, conectados por un canal falso
+## que entrega cada mensaje con un retraso al azar (0-20 ticks). Cada uno solo pone
+## entradas (de un bot) en su turno. Al final los dos estados deben ser idénticos.
+func _prueba_lockstep() -> String:
+	var semilla := 4242
+	var moviles: Array = []
+	for local in 2:
+		moviles.append({
+			"p": Datos.partida(semilla, "canon_ceniza", ["lumen", "coral"]),
+			"l": Lockstep.new(local),
+			"bot": Prng.new(77 + local),
+		})
+	var red := Prng.new(99)
+	var en_vuelo: Array = []  # [tick_entrega, destino, evento, datos]
+	var reloj := 0
+	var esperas := 0
+	while reloj < 60 * 60 * 40:
+		reloj += 1
+		# Entrega de mensajes.
+		var quedan: Array = []
+		for m in en_vuelo:
+			if int(m[0]) <= reloj:
+				var l: Lockstep = moviles[int(m[1])]["l"]
+				if m[2] == "entradas":
+					l.recibir_paquete(JSON.parse_string(JSON.stringify(m[3])))
+				else:
+					l.recibir_control(JSON.parse_string(JSON.stringify(m[3])))
+			else:
+				quedan.append(m)
+		en_vuelo = quedan
+		var terminados := 0
+		for k in 2:
+			var m: Dictionary = moviles[k]
+			var p: Partida = m["p"]
+			var l: Lockstep = m["l"]
+			if p.fase == Partida.Fase.FIN:
+				terminados += 1
+				continue
+			if not l.puede_avanzar(p):
+				esperas += 1
+				continue
+			var era_local := l.turno_local(p)
+			var e := {}
+			if era_local:
+				var bot: Prng = m["bot"]
+				if bot.rango(0, 89) == 0:
+					e = {"disparar": bot.rango(35, 95), "angulo": bot.rango(20, 70),
+							"especial": bot.rango(0, 3) == 0, "ulti": true}
+				elif bot.rango(0, 9) == 0:
+					e = {"mover": bot.rango(-1, 1)}
+			elif p.fase == Partida.Fase.APUNTAR:
+				e = l.entrada_rival(p)
+			var eventos := p.paso(e)
+			if era_local:
+				var paquete := l.registrar_local(p.tick, e, l.turno_local(p))
+				if not paquete.is_empty():
+					en_vuelo.append([reloj + red.rango(0, 20), 1 - k, "entradas", paquete])
+			for ev in eventos:
+				if ev["tipo"] == "turno":
+					en_vuelo.append([reloj + red.rango(0, 20), 1 - k, "control",
+							l.control_local(int(ev["turno"]), p.hash_estado())])
+		if terminados == 2:
+			break
+	var a: Partida = moviles[0]["p"]
+	var b: Partida = moviles[1]["p"]
+	if a.fase != Partida.Fase.FIN or b.fase != Partida.Fase.FIN:
+		return "la partida no terminó (turnos %d/%d, tick %d/%d, fase %d/%d, activo %d/%d, conf %d/%d)" % [a.turno, b.turno,
+				a.tick, b.tick, a.fase, b.fase, a.activo, b.activo, moviles[0]["l"].confirmado_rival, moviles[1]["l"].confirmado_rival]
+	if a.hash_estado() != b.hash_estado() or a.tick != b.tick:
+		return "estados distintos: tick %d/%d" % [a.tick, b.tick]
+	if moviles[0]["l"].desincronizado or moviles[1]["l"].desincronizado:
+		return "el control de hash marcó desincronización"
+	if esperas == 0:
+		return "nunca hubo que esperar a la red (la prueba no prueba nada)"
 	return ""
 
 

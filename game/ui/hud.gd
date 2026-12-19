@@ -32,6 +32,8 @@ var nombres: Array[String] = []
 ## Es el turno de la IA: los controles se ven pero no responden.
 var bloqueado: bool = false
 var ia_pensando: bool = false
+## Partida online: sin revancha directa y el aviso dice "turno del rival".
+var online: bool = false
 
 var _tarjetas: Array[TarjetaJugador] = []
 var _temporizador: Temporizador
@@ -177,7 +179,7 @@ func _construir() -> void:
 	pausa.tam_texto = 30
 	pausa.presionado.connect(func() -> void: _mostrar_pausa(true))
 	# Aviso del turno de la IA.
-	_aviso_ia = _etiqueta(Textos.t("PENSANDO"), 26, Color.WHITE)
+	_aviso_ia = _etiqueta(Textos.t("TURNO_RIVAL") if online else Textos.t("PENSANDO"), 26, Color.WHITE)
 	_aviso_ia.size = Vector2(600, 40)
 	_aviso_ia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aviso_ia.add_theme_constant_override("outline_size", 10)
@@ -211,6 +213,7 @@ func _construir_panel_fin() -> void:
 	fila.add_theme_constant_override("separation", 20)
 	var revancha := _boton_texto(Textos.t("REVANCHA"), Paleta.CORAL, Color.WHITE)
 	revancha.pressed.connect(func() -> void: revancha_pedida.emit())
+	revancha.visible = not online
 	fila.add_child(revancha)
 	var menu := _boton_texto(Textos.t("MENU"), Paleta.NUBE, Paleta.TINTA)
 	menu.pressed.connect(func() -> void: menu_pedido.emit())

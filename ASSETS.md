@@ -26,6 +26,7 @@ Cada asset que entra al repo necesita una fila aquí. Sin fila, no entra en `mai
 | `docs/arte/arte-v2/*.png` | Capturas del pase de arte v2 y comparativas antes/después (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 | Lumen, Coral, sus proyectiles e iconos, logotipo del menú, isla de la portada, ficha de personaje y resumen de partida (`game/render/dibujo_personajes.gd`, `game/render/efectos.gd`, `game/ui/logo.gd`, `game/ui/escaparate.gd`, `game/ui/ficha_personaje.gd`, `game/ui/resumen_partida.gd`, `game/ui/hud.gd`) | **Dibujados por código** (formas vectoriales), sin imágenes ni IA | — | 2026-12-18 | Propio | ok-comercial | — |
 | `game/ui/intro_lumen.gd`, `game/render/rotulo_oro.gdshader` | Intro de Lumen Studio: adaptación a Godot de `www/js/lumen.js` de Fendaria | — | 2026-12-18 | Propio (código del usuario, portado) | ok-comercial | — |
+| `docs/arte/hito4/*.png` | Capturas del hito 4 (`game/tests/captura.gd`) | — | 2026-12-19 | Propio | ok-comercial | — |
 | `docs/arte/v0.3.1/*.png` | Capturas de la v0.3.1 (`game/tests/captura.gd` y `captura_intro.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 | `docs/arte/hito3/*.png` | Capturas del hito 3 (`game/tests/captura.gd`) | — | 2026-12-18 | Propio | ok-comercial | — |
 
