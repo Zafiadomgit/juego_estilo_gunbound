@@ -47,7 +47,7 @@ CAMPEONES = {
     "brasa": {
         "alto": 84.0,  # alto en combate (px de juego) de la imagen completa
         "pies": [262, 560],
-        "humo": [[80, 0], [330, 0], [330, 70], [300, 88], [250, 104], [205, 118], [150, 112], [80, 70]],
+        "humo": [[80, 0], [330, 0], [330, 70], [300, 88], [262, 104], [250, 118], [230, 128], [205, 132], [175, 134], [110, 128], [80, 70]],
         "capas": [
             {"nombre": "cuerpo"},
             {"nombre": "estandarte", "tipo": "pieza", "matiz": CORAL,
@@ -69,6 +69,15 @@ CAMPEONES = {
         "alto": 90.0,
         "pies": [290, 600],
         "capas": [
+            # Detrás del cuerpo: la vela (sin el pañuelo, que va delante) y la cola.
+            {"nombre": "vela", "tipo": "pieza", "recorte": 10,
+             "poligono": [[96, 0], [322, 0], [318, 198], [296, 200], [234, 208], [196, 248], [160, 300],
+                          [150, 330], [96, 330]],
+             "pivote": [206, 322], "oscila": 1.6, "ritmo": 1.3},
+            {"nombre": "cola", "tipo": "pieza", "recorte": 11,
+             "poligono": [[0, 396], [60, 368], [128, 378], [140, 420], [140, 540], [112, 572], [40, 568],
+                          [0, 522]],
+             "pivote": [140, 470], "oscila": 4.0, "ritmo": 2.2},
             {"nombre": "cuerpo"},
             {"nombre": "panuelo", "tipo": "pieza", "matiz": CORAL,
              "poligono": [[0, 232], [70, 218], [140, 234], [215, 280], [222, 334], [160, 352], [96, 336],
@@ -118,6 +127,9 @@ CAMPEONES = {
                           [352, 300], [358, 230]],
              "pivote": [352, 340], "oscila": 4.0, "ritmo": 9.0},
             {"nombre": "cuerpo"},
+            {"nombre": "patas", "tipo": "pieza",
+             "poligono": [[176, 566], [262, 560], [300, 596], [296, 690], [170, 690]],
+             "pivote": [236, 572], "oscila": 4.0, "ritmo": 2.4},
             {"nombre": "lazos", "tipo": "pieza", "matiz": CORAL,
              "poligono": [[0, 276], [120, 270], [210, 320], [215, 380], [140, 420], [80, 470], [0, 380]],
              "pivote": [206, 350], "oscila": 5.0, "ritmo": 2.6},
@@ -153,6 +165,10 @@ CAMPEONES = {
              "poligono": [[284, 266], [312, 254], [346, 260], [382, 264], [400, 288], [392, 322], [350, 336],
                           [300, 326]],
              "pivote": [340, 322]},
+            {"nombre": "patas", "tipo": "pieza",
+             "poligonos": [[[384, 348], [442, 338], [491, 378], [491, 510], [396, 510], [378, 420]],
+                           [[0, 384], [70, 362], [140, 380], [150, 430], [130, 510], [0, 510]]],
+             "pivote": [262, 380], "oscila": 1.2, "ritmo": 1.9},
             {"nombre": "pinza", "tipo": "pieza",
              "poligono": [[138, 330], [190, 298], [252, 298], [302, 330], [332, 370], [332, 412], [300, 446],
                           [250, 482], [204, 492], [162, 470], [138, 420]],
@@ -193,14 +209,15 @@ def erosionar(m, n):
     return np.array(img.filter(ImageFilter.MinFilter(n))) > 0
 
 
-def rellenar(rgba, hueco, banda=16):
-    """Rellena el hueco que deja una capa, solo en una franja junto al cuerpo que queda.
+def rellenar(rgba, hueco, banda=40):
+    """Pinta el cuerpo detrás de una pieza (el hueco que deja al recortarla).
 
-    El color es una media borrosa del cuerpo vecino (convolución normalizada), algo
-    oscurecida: se lee como sombra bajo la pieza cuando esta se mueve un poco.
+    Solo dentro de la forma del cuerpo (cuerpo en 3 de las 4 direcciones) y en una
+    franja junto a él. El color es una media borrosa del cuerpo vecino a dos escalas
+    (detalle cerca del borde, tono general al fondo), apenas oscurecida, con algo de
+    grano y vetas de la textura vecina para que no se lea como una mancha lisa.
     """
     cuerpo = rgba[..., 3] > 200
-    # Solo donde hay cuerpo en al menos 3 de las 4 direcciones (dentro de la forma).
     izq = np.maximum.accumulate(cuerpo, axis=1)
     der = np.maximum.accumulate(cuerpo[:, ::-1], axis=1)[:, ::-1]
     arr = np.maximum.accumulate(cuerpo, axis=0)
@@ -208,13 +225,30 @@ def rellenar(rgba, hueco, banda=16):
     dentro = (izq.astype(int) + der + arr + aba) >= 3
     permitido = hueco & dentro & dilatar(cuerpo, banda * 2 + 1) & ~cuerpo
     alfa = Image.fromarray((cuerpo * 255).astype(np.uint8))
-    suma_a = np.array(alfa.filter(ImageFilter.GaussianBlur(14)), np.float32) / 255.0
+
+    def media(radio):
+        a = np.array(alfa.filter(ImageFilter.GaussianBlur(radio)), np.float32) / 255.0
+        canales = []
+        for c in range(3):
+            canal = Image.fromarray((rgba[..., c] * cuerpo).astype(np.uint8))
+            suma = np.array(canal.filter(ImageFilter.GaussianBlur(radio)), np.float32)
+            canales.append(suma / np.maximum(a, 1e-3))
+        return np.stack(canales, -1), a
+
+    fino, a_fino = media(6)
+    grueso, _ = media(24)
+    # Cerca del cuerpo manda el detalle; lejos, el tono general.
+    peso = np.clip(a_fino * 3.0, 0.0, 1.0)[..., None]
+    color = fino * peso + grueso * (1.0 - peso)
+    # Grano: ruido suave con la misma intensidad que la textura de alrededor.
+    rng = np.random.default_rng(7)
+    ruido = rng.normal(0.0, 1.0, rgba.shape[:2]).astype(np.float32)
+    ruido = np.array(Image.fromarray(((ruido * 40 + 128).clip(0, 255)).astype(np.uint8))
+                     .filter(ImageFilter.GaussianBlur(1.2)), np.float32) - 128.0
+    color = color * 0.86 + ruido[..., None] * 0.35
     out = rgba.copy()
     for c in range(3):
-        canal = Image.fromarray((rgba[..., c] * cuerpo).astype(np.uint8))
-        suma = np.array(canal.filter(ImageFilter.GaussianBlur(14)), np.float32)
-        media = suma / np.maximum(suma_a, 1e-3)
-        out[..., c] = np.where(permitido, np.clip(media * 0.72, 0, 255), rgba[..., c]).astype(np.uint8)
+        out[..., c] = np.where(permitido, np.clip(color[..., c], 0, 255), rgba[..., c]).astype(np.uint8)
     out[..., 3] = np.where(permitido, 255, rgba[..., 3])
     return out
 
@@ -277,26 +311,51 @@ def procesar(pj, cfg, vista):
 
     resto = arte.copy()
     quitado = np.zeros(opaco.shape, bool)
+    tomado = np.zeros(opaco.shape, bool)
     capas_px = {}
-    detras = True  # las capas antes de "cuerpo" van detrás: su hueco no se rellena
-    for capa in cfg["capas"]:
-        if capa["nombre"] == "cuerpo":
-            detras = False
-            continue
-        m = mascara_poligono(tam, capa["poligono"]) & opaco
+    # Las capas antes de "cuerpo" van detrás: su hueco no se rellena. Se recortan en
+    # el orden de "recorte" (por defecto el de dibujo): así el pañuelo de Cirro, que va
+    # delante, se queda su tela antes de que la vela, que va detrás, coja el resto.
+    indice_cuerpo = [c["nombre"] for c in cfg["capas"]].index("cuerpo")
+    orden = sorted((c for c in cfg["capas"] if c["nombre"] != "cuerpo"),
+                   key=lambda c: c.get("recorte", cfg["capas"].index(c)))
+    for capa in orden:
+        detras = cfg["capas"].index(capa) < indice_cuerpo
+        m = np.zeros(opaco.shape, bool)
+        for poligono in capa.get("poligonos", [capa.get("poligono")]):
+            m |= mascara_poligono(tam, poligono)
+        m &= opaco & ~tomado  # cada píxel va a una sola capa (gana la primera)
         if "matiz" in capa:
-            m &= dilatar(mascara_matiz(arte, capa["matiz"]), 3)
+            # La tela por color, cerrando los huecos pequeños (dibujos y sombras de la
+            # tela que no son coral).
+            tela = erosionar(dilatar(mascara_matiz(arte, capa["matiz"]), 15), 11)
+            m &= tela
+        if capa.get("sin_matiz"):
+            # Excluir la tela coral (la tiene otra capa, p. ej. el pañuelo sobre la vela).
+            m &= ~dilatar(mascara_matiz(arte, CORAL), 5)
+        # Retoque: el borde del corte se difumina (2-3 px) en vez de quedar duro. Solo
+        # donde la capa corta al cuerpo; el contorno propio del dibujo no se toca.
+        fuera = Image.fromarray(((m | ~opaco) * 255).astype(np.uint8))
+        suave = np.array(fuera.filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255.0
+        suave = np.clip((suave - 0.5) * 2.0, 0.0, 1.0)
+        if "matiz" in capa:
+            suave[:] = 1.0  # las telas ya tienen su propio contorno: no se difuminan
         img = np.zeros_like(arte)
         img[m] = arte[m]
+        img[..., 3] = (img[..., 3] * np.where(m, suave, 0.0)).astype(np.uint8)
         capas_px[capa["nombre"]] = img
+        tomado |= m
+        # El cuerpo conserva lo que queda bajo el borde difuminado, para que no se
+        # transparente: solo pierde lo que la capa cubre del todo.
+        lleno = m & (suave > 0.97)
         if not detras:
-            quitado |= m
-        resto[m, 3] = 0
+            quitado |= lleno
+        resto[lleno, 3] = 0
     # Restos sueltos: trocitos del cuerpo que el polígono no cogió y quedaron aislados.
     # Pasan a la capa cuyo polígono está más cerca, o se borran.
     etiquetas, tamanos = islas(resto[..., 3] > 40)
     mayor = max(tamanos[1:]) if len(tamanos) > 1 else 0
-    cercanias = {n: dilatar(mascara_poligono(tam, c["poligono"]), 51)
+    cercanias = {n: dilatar(mascara_poligono(tam, c.get("poligono", (c.get("poligonos") or [[]])[0])), 51)
                  for n, c in ((c["nombre"], c) for c in cfg["capas"] if c["nombre"] != "cuerpo")}
     for k in range(1, len(tamanos)):
         if tamanos[k] >= mayor * 0.04:
@@ -372,7 +431,8 @@ def procesar(pj, cfg, vista):
         for capa in cfg["capas"]:
             if capa["nombre"] == "cuerpo":
                 continue
-            d.polygon([tuple(p) for p in capa["poligono"]], outline=colores[i % 5] + (255,))
+            for pol in capa.get("poligonos", [capa.get("poligono")]):
+                d.polygon([tuple(p) for p in pol], outline=colores[i % 5] + (255,))
             d.ellipse([capa["pivote"][0] - 5, capa["pivote"][1] - 5, capa["pivote"][0] + 5,
                        capa["pivote"][1] + 5], fill=colores[i % 5] + (255,))
             i += 1

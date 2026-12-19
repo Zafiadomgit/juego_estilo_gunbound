@@ -44,6 +44,15 @@ static func transformar(ci: CanvasItem, pos: Vector2, giro: float = 0.0, escala:
 	ci.draw_set_transform_matrix(base)
 
 
+## Escala para que el campeón quepa en un cuadrado de `lado` px (retratos). Los
+## pintados son más anchos que los vectoriales; los vectoriales caben en unos 80 px.
+static func escala_para(id: String, lado: float) -> float:
+	if pintados and RigCampeon.tiene(id):
+		var t := RigCampeon.tamano(id)
+		return lado / maxf(t.x, t.y)
+	return lado / 80.0
+
+
 ## `retroceso` (0..1): empujón del arma al disparar (solo en la versión pintada).
 static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destello: float,
 		espejo: float = 1.0, retroceso: float = 0.0) -> Vector2:

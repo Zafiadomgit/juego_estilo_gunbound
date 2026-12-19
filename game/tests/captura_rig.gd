@@ -53,7 +53,7 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	_frame += 1
-	if _frame == 5:
+	if _frame == 3:
 		root.get_viewport().get_texture().get_image().save_png(_salida)
 		return true
 	return false

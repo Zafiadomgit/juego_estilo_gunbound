@@ -54,6 +54,23 @@ static func alto(id: String) -> float:
 	return -minimo
 
 
+## Ancho y alto del campeón en reposo, en px de juego (para encajarlo en retratos).
+static func tamano(id: String) -> Vector2:
+	_cargar()
+	if not _datos.has(id):
+		return Vector2(50, 78)
+	var c: Dictionary = _datos[id]
+	var escala := float(c["escala"])
+	var caja := Rect2()
+	var primera := true
+	for capa: Dictionary in c["capas"]:
+		var tex := _textura(str(capa["textura"]))
+		var r := Rect2(Vector2(float(capa["pos"][0]), float(capa["pos"][1])), tex.get_size())
+		caja = r if primera else caja.merge(r)
+		primera = false
+	return caja.size * escala
+
+
 static func _textura(ruta: String) -> Texture2D:
 	if not _texturas.has(ruta):
 		_texturas[ruta] = load(ruta)
