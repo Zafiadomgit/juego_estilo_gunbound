@@ -43,6 +43,8 @@ func _init() -> void:
 	_probar("Destello de Lumen lo teletransporta", _prueba_salto)
 	_probar("Racimo de Coral se abre en 5 esporas", _prueba_racimo)
 	_probar("Los cinco personajes tienen dibujo y datos completos", _prueba_personajes)
+	_probar("Destello: Lumen no aparece pegado al rival", _prueba_salto_distancia)
+	_probar("Racimo a quemarropa no se abre: estalla entero", _prueba_racimo_cerca)
 	_probar("Ulti: se carga con daño, se usa una vez y vacía la barra", _prueba_ulti)
 	_probar("El vuelo va más lento con la misma trayectoria", _prueba_vuelo_lento)
 	_probar("IA difícil acierta sin viento", _prueba_ia_acierta)
@@ -598,6 +600,54 @@ func _prueba_salto() -> String:
 		return "Lumen no está en el destino (%d vs %s)" % [j.x / Fijo.ESCALA, str(destino)]
 	if j.cayendo or not p.terreno.es_solido(j.x / Fijo.ESCALA, j.y / Fijo.ESCALA + 1):
 		return "Lumen no quedó apoyado en el suelo"
+	return ""
+
+
+func _prueba_salto_distancia() -> String:
+	var p := _partida_plana(800, ["lumen", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	var j := p.jugadores[0]
+	var rival := p.jugadores[1]
+	j.x = 600 * Fijo.ESCALA
+	j.mirando = 1
+	rival.x = 1000 * Fijo.ESCALA
+	# Busca un tiro de Destello que caiga junto al rival y lo dispara.
+	var mejor := [9999, 45, 50]
+	for a in range(20, 75, 5):
+		for pot in range(20, 100, 2):
+			var r := p.probar_tiro(j, a, pot, Partida.MODO_ESPECIAL)
+			var d: int = absi(int(r["x"]) - 1000)
+			if d < int(mejor[0]):
+				mejor = [d, a, pot]
+	p.paso({"angulo": int(mejor[1])})
+	p.paso({"disparar": int(mejor[2]), "especial": true})
+	_hasta_apuntar(p)
+	var minima: int = int(p.reglas["destello_distancia_minima"])
+	var distancia: int = absi(j.x - rival.x) / Fijo.ESCALA
+	if distancia < minima - 1:
+		return "Lumen quedó a %d px del rival (mínimo %d)" % [distancia, minima]
+	if j.x > rival.x:
+		return "Lumen apareció al otro lado del rival"
+	return ""
+
+
+func _prueba_racimo_cerca() -> String:
+	var p := _partida_plana(800, ["coral", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	p.jugadores[0].x = 600 * Fijo.ESCALA
+	p.jugadores[0].mirando = 1
+	p.jugadores[1].x = 700 * Fijo.ESCALA
+	p.paso({"angulo": 25})
+	p.paso({"disparar": 25, "especial": true})
+	var eventos := _hasta_apuntar(p)
+	var explosiones := 0
+	for e in eventos:
+		if e["tipo"] == "explosion":
+			explosiones += 1
+	if _hay_evento(eventos, "racimo") or explosiones != 1:
+		return "a quemarropa se abrió (%d explosiones)" % explosiones
 	return ""
 
 

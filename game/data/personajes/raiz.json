@@ -6,7 +6,7 @@
     "es": "Tortuga blindada y lenta. Perfora y levanta muros.",
     "en": "Slow armored tortoise. Drills and raises walls."
   },
-  "vida": 1100,
+  "vida": 950,
   "combustible": 70,
   "velocidad_movimiento": 600,
   "costo_movimiento": 1,
@@ -16,12 +16,12 @@
   "angulo_maximo": 80,
   "radio_cuerpo": 25,
   "altura_centro": 22,
-  "blindaje": 250,
+  "blindaje": 100,
   "disparo": {
     "tipo": "semilla",
     "nombre": "Semilla taladro",
     "nombre_en": "Drill seed",
-    "dano": 320,
+    "dano": 290,
     "radio_crater": 40,
     "radio_dano": 64,
     "velocidad_mil": 900,

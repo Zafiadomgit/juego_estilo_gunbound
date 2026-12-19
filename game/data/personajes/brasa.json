@@ -2,7 +2,7 @@
   "_comentario": "Brasa, gólem de forja. Todos los valores son enteros (los lee la simulación determinista). Distancias en píxeles, velocidades en milipíxeles por tick (60 ticks = 1 s).",
   "id": "brasa",
   "nombre": "Brasa",
-  "vida": 1000,
+  "vida": 1050,
   "combustible": 100,
   "velocidad_movimiento": 800,
   "costo_movimiento": 1,
@@ -15,7 +15,7 @@
   "disparo": {
     "tipo": "bala",
     "nombre": "Bola de magma",
-    "dano": 300,
+    "dano": 320,
     "radio_crater": 46,
     "radio_dano": 70,
     "nombre_en": "Magma ball",

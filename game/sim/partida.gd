@@ -477,9 +477,12 @@ func rebotar(p: ProyectilSim, antes_x: int, antes_y: int) -> void:
 	p.rebotes -= 1
 
 
-## Racimo: ¿ya llegó a lo más alto del vuelo y toca abrirse?
-static func debe_abrirse(p: ProyectilSim) -> bool:
-	return p.tipo == "racimo" and p.fragmentos > 0 and p.ticks_vida > 0 and p.vy >= 0
+## Racimo: ¿ya llegó a lo más alto del vuelo y toca abrirse? Necesita un vuelo
+## mínimo (`racimo_ticks_minimos`): a quemarropa no se abre y todas las piezas no
+## pueden caer juntas sobre el mismo rival.
+func debe_abrirse(p: ProyectilSim) -> bool:
+	return p.tipo == "racimo" and p.fragmentos > 0 and p.vy >= 0 \
+			and p.ticks_vida >= int(reglas.get("racimo_ticks_minimos", 1))
 
 
 ## Crea los fragmentos de un racimo (balas en abanico horizontal).
@@ -597,6 +600,11 @@ func _mover_proyectil(p: ProyectilSim) -> void:
 ## El proyectil llega a su destino: cráter, muro o empuje, y daño.
 func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 	p.activo = false
+	if p.tipo == "racimo" and p.fragmentos > 0:
+		# Chocó antes de abrirse: estalla entero, como dos fragmentos juntos.
+		p.dano = p.fragmento_dano * 2
+		p.radio_crater = p.fragmento_crater
+		p.radio_dano = p.fragmento_radio_dano
 	if p.tipo == "muro":
 		_levantar_muro(px, py, p.muro_ancho, p.muro_alto)
 	elif p.radio_crater > 0:
@@ -630,6 +638,23 @@ func _teletransportar(j: JugadorSim, px: int, py: int) -> void:
 		return
 	var x: int = clampi(px, 1, terreno.ancho - 2)
 	var pie: int = mini(py, terreno.alto - 1)
+	# No aparece pegado a un rival: se queda a `destello_distancia_minima` px, del lado
+	# por el que venía. Si en ese punto no hay suelo debajo, cae donde explotó.
+	var minima: int = int(reglas.get("destello_distancia_minima", 0))
+	for otro in jugadores:
+		if not otro.vivo or otro.equipo == j.equipo:
+			continue
+		var ox: int = otro.x / Fijo.ESCALA
+		if absi(x - ox) >= minima:
+			continue
+		var lado: int = signi(j.x / Fijo.ESCALA - ox)
+		if lado == 0:
+			lado = -j.mirando
+		var nx: int = clampi(ox + lado * minima, 1, terreno.ancho - 2)
+		var suelo: int = _suelo_bajo(nx, maxi(0, py - 150))
+		if suelo >= 0:
+			x = nx
+			pie = suelo
 	while pie > 0 and terreno.es_solido(x, pie):
 		pie -= 1
 	j.x = x * Fijo.ESCALA + Fijo.ESCALA / 2
@@ -638,6 +663,14 @@ func _teletransportar(j: JugadorSim, px: int, py: int) -> void:
 	j.vy = 0
 	j.cayendo = false
 	_emitir({"tipo": "teletransporte", "jugador": j.id, "x": x, "y": pie})
+
+
+## Primer píxel sólido bajando desde `desde` en la columna `x` (-1 si es el vacío).
+func _suelo_bajo(x: int, desde: int) -> int:
+	for y in range(desde, terreno.alto):
+		if terreno.es_solido(x, y):
+			return y
+	return -1
 
 
 ## Lanza al jugador hacia `direccion` (signo) con la fuerza dada.

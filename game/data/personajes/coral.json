@@ -6,7 +6,7 @@
     "es": "Cangrejo artillero. Perla pesada y racimo de esporas.",
     "en": "Artillery crab. Heavy pearl and a spore cluster."
   },
-  "vida": 1000,
+  "vida": 960,
   "combustible": 90,
   "velocidad_movimiento": 750,
   "costo_movimiento": 1,
@@ -21,7 +21,7 @@
     "tipo": "bala",
     "nombre": "Perla pesada",
     "nombre_en": "Heavy pearl",
-    "dano": 330,
+    "dano": 310,
     "radio_crater": 30,
     "radio_dano": 58,
     "viento_mil": 450,
