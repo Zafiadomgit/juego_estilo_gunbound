@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.4.1, campeones pintados a mano y montados por capas:** [`docs/v0.4.1.md`](docs/v0.4.1.md)
 - **Hito 4, balance de campeones y modo online (v0.4.0):** [`docs/hito4.md`](docs/hito4.md)
 - v0.3.1, intro de Lumen Studio, vuelo más lento y ultis: [`docs/v0.3.1.md`](docs/v0.3.1.md)
 - Hito 3, 5 campeones, poderes nuevos, menú y resumen de partida: [`docs/hito3.md`](docs/hito3.md)

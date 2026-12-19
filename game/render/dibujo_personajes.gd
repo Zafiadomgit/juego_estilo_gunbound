@@ -30,9 +30,26 @@ const COLOR_CORAL_CLARO := Color("#F7B08C")
 const COLOR_CARACOLA := Color("#F1DCC0")
 
 
+## Usar los campeones pintados por capas (`RigCampeon`) cuando existan. Si se apaga,
+## o falta el rig de un campeón, se dibuja la versión vectorial de este archivo.
+static var pintados: bool = true
+## Transformación que ha puesto quien llama (ver `transformar`). El rig pintado la
+## necesita para componer la de cada capa encima.
+static var base: Transform2D = Transform2D.IDENTITY
+
+
+## Igual que `draw_set_transform`, pero recordando la transformación para el rig.
+static func transformar(ci: CanvasItem, pos: Vector2, giro: float = 0.0, escala: Vector2 = Vector2.ONE) -> void:
+	base = Transform2D(giro, escala, 0.0, pos)
+	ci.draw_set_transform_matrix(base)
+
+
+## `retroceso` (0..1): empujón del arma al disparar (solo en la versión pintada).
 static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destello: float,
-		espejo: float = 1.0) -> Vector2:
+		espejo: float = 1.0, retroceso: float = 0.0) -> Vector2:
 	LUZ = Vector2(0.7 * espejo, -0.7)
+	if pintados and RigCampeon.tiene(id):
+		return RigCampeon.dibujar(ci, base, id, t, angulo, destello, retroceso)
 	match id:
 		"cirro":
 			return _cirro(ci, t, angulo, destello)

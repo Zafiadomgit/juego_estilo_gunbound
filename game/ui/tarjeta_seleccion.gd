@@ -86,7 +86,7 @@ func _dibujar_mini(r: Rect2) -> void:
 	else:
 		var e := radio / 40.0 * (1.08 if seleccionada else 1.0)
 		var salto := -absf(sin(_t * 4.0)) * 3.0 if seleccionada else 0.0
-		draw_set_transform(centro + Vector2(-2, radio * 0.62 + salto), 0.0, Vector2(e, e))
+		DibujoPersonajes.transformar(self, centro + Vector2(-2, radio * 0.62 + salto), 0.0, Vector2(e, e))
 		DibujoPersonajes.dibujar(self, id, _t, 35.0, 0.0)
 		draw_set_transform(Vector2.ZERO)
 	var nombre := str(_datos.get("nombre", id)) if id != "" else Textos.t("ALEATORIO")
@@ -108,7 +108,7 @@ func _dibujar_personaje(r: Rect2) -> void:
 	draw_circle(centro, 84, Paleta.TINTA)
 	draw_circle(centro, 80, Paleta.CIELO_CLARO)
 	draw_circle(centro + Vector2(0, 60), 60, Color(Paleta.MUSGO, 0.6))
-	draw_set_transform(centro + Vector2(-6, 54), 0.0, Vector2(2.3, 2.3))
+	DibujoPersonajes.transformar(self, centro + Vector2(-6, 54), 0.0, Vector2(2.3, 2.3))
 	DibujoPersonajes.dibujar(self, id, _t, 40.0 + sin(_t * 1.5) * 10.0, 0.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var y := r.position.y + 228

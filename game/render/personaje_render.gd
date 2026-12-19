@@ -12,15 +12,24 @@ var es_activo: bool = false
 var mostrar_guia: bool = false
 var _t: float = 0.0
 var _destello: float = 0.0
+var _retroceso: float = 0.0
+## Boca del arma en coordenadas del mundo (la última vez que se dibujó).
+var boca_mundo: Vector2 = Vector2.ZERO
 
 
 func golpe() -> void:
 	_destello = 1.0
 
 
+## Retroceso del arma al disparar (el fogonazo lo dibuja `Efectos`).
+func disparo() -> void:
+	_retroceso = 1.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_destello = maxf(0.0, _destello - delta * 3.0)
+	_retroceso = maxf(0.0, _retroceso - delta * 4.0)
 	if jugador:
 		position = Vector2(jugador.x, jugador.y) / Fijo.ESCALA
 	queue_redraw()
@@ -36,9 +45,12 @@ func _draw() -> void:
 	if not jugador.vivo:
 		_dibujar_escombros()
 		return
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(m, 1.0))
+	DibujoPersonajes.transformar(self, Vector2.ZERO, 0.0, Vector2(m, 1.0))
 	var id: String = str(jugador.personaje.get("id", "brasa"))
-	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello, m)
+	# El retroceso se suaviza con una curva: golpe seco y vuelta lenta.
+	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello, m,
+			_retroceso * _retroceso)
+	boca_mundo = position + Vector2(boca.x * m, boca.y)
 	var rad := deg_to_rad(float(jugador.angulo))
 	var direccion := Vector2(cos(rad), -sin(rad))
 	# Guía de apuntado: puntos en la dirección del disparo.
@@ -54,6 +66,8 @@ func _draw() -> void:
 		draw_arc(Vector2(0, -26), r, 0.0, TAU, 40, Color(Color.WHITE, 0.75), 2.5, true)
 	# Marcador de equipo (no se voltea). Cirro es más alto por la vela.
 	var alto := 92.0 if id == "cirro" else 78.0
+	if DibujoPersonajes.pintados and RigCampeon.tiene(id):
+		alto = RigCampeon.alto(id) + 14.0
 	_marcador(Vector2(0, -alto + sin(_t * 3.0) * (3.0 if es_activo else 1.0)))
 
 

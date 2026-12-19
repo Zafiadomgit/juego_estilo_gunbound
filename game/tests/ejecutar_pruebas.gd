@@ -754,6 +754,19 @@ func _prueba_personajes() -> String:
 	for id in Datos.PERSONAJES:
 		if not id in DibujoPersonajes.CON_DIBUJO:
 			return "%s no tiene dibujo" % id
+		# Versión pintada por capas: tiene que existir, con un arma que tenga boca y
+		# texturas que carguen.
+		if not RigCampeon.tiene(id):
+			return "%s no tiene rig pintado" % id
+		var rig: Dictionary = RigCampeon._datos[id]
+		var con_boca := false
+		for capa: Dictionary in rig["capas"]:
+			if not ResourceLoader.exists(str(capa["textura"])):
+				return "%s: falta la textura %s" % [id, capa["textura"]]
+			if str(capa["tipo"]) == "arma" and capa.has("boca") and capa.has("pivote"):
+				con_boca = true
+		if not con_boca:
+			return "%s: el rig no tiene arma con boca" % id
 		var d := Datos.personaje(id)
 		for clave in ["vida", "combustible", "radio_cuerpo", "altura_centro", "disparo", "especial", "ulti", "descripcion"]:
 			if not d.has(clave):

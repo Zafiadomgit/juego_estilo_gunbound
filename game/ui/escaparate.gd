@@ -169,6 +169,6 @@ func _dibujar_personajes() -> void:
 		var espejo := 1.0 if x <= size.x / 2.0 + 1.0 else -1.0
 		DibujoPersonajes.elipse(self, Vector2(x, _superficie(x) + 2.0), Vector2(26, 5) * e / 1.6,
 				Color(Paleta.TINTA, 0.25))
-		draw_set_transform(pie + Vector2(0, sin(_t * 1.1) * 4.0), 0.0, Vector2(e * espejo, e))
+		DibujoPersonajes.transformar(self, pie + Vector2(0, sin(_t * 1.1) * 4.0), 0.0, Vector2(e * espejo, e))
 		DibujoPersonajes.dibujar(self, ids[i], _t + i * 0.7, 35.0 + sin(_t * 0.8 + i) * 12.0, 0.0, espejo)
 		draw_set_transform(Vector2(0, sin(_t * 1.1) * 4.0))

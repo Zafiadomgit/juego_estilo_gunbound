@@ -415,6 +415,12 @@ func _manejar_eventos(eventos: Array) -> void:
 				var es_ulti: bool = bool(e.get("ulti", false))
 				var modo: int = Partida.MODO_ULTI if es_ulti else (Partida.MODO_ESPECIAL if e["especial"] else Partida.MODO_NORMAL)
 				var datos := Partida.datos_modo(j, modo)
+				# Retroceso del arma y fogonazo en su boca (efecto aparte de la pose).
+				var figura: PersonajeRender = _personajes[j.id]
+				figura.disparo()
+				var rad := deg_to_rad(float(j.angulo))
+				_efectos.fogonazo(figura.boca_mundo, Vector2(cos(rad) * j.mirando, -sin(rad)),
+						DibujoPersonajes.color_principal(str(j.personaje.get("id", "brasa"))))
 				if es_ulti:
 					# La ulti se anuncia: nombre en grande, destello y temblor.
 					_hud.mostrar_banner("¡%s!" % Textos.nombre_ataque(datos).to_upper())

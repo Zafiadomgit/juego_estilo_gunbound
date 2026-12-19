@@ -55,7 +55,7 @@ func _draw() -> void:
 		return
 	var rebote := 1.0 + sin(_entrada * PI) * 0.12
 	var escala := 3.0 * rebote
-	draw_set_transform(Vector2(ventana.get_center().x - 4, suelo + 10), 0.0, Vector2(escala, escala))
+	DibujoPersonajes.transformar(self, Vector2(ventana.get_center().x - 4, suelo + 10), 0.0, Vector2(escala, escala))
 	DibujoPersonajes.dibujar(self, _id, _t, 35.0 + sin(_t * 1.2) * 12.0, 0.0)
 	draw_set_transform(Vector2.ZERO)
 	# Nombre y rol.

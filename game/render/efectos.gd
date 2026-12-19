@@ -13,6 +13,8 @@ var _particulas: Array[Dictionary] = []
 var _textos: Array[Dictionary] = []
 ## Anillos que se expanden (ráfaga, escudo, curación).
 var _anillos: Array[Dictionary] = []
+## Fogonazos en la boca del arma al disparar (aparte de la pose del campeón).
+var _fogonazos: Array[Dictionary] = []
 var _t: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -57,6 +59,23 @@ func chispas(pos: Vector2, color: Color, cantidad: int = 14) -> void:
 				"color": color, "flota": true})
 
 
+## Fogonazo al disparar: estrella de luz en la boca del arma, humo en bolas y unas
+## chispas en la dirección del tiro. Va aparte del dibujo del campeón (las poses
+## pintadas traían el efecto pegado; aquí se separa para que valga con cualquier pose).
+func fogonazo(pos: Vector2, direccion: Vector2, color: Color) -> void:
+	_fogonazos.append({"pos": pos, "dir": direccion, "t": 0.0, "color": color})
+	for i in 5:
+		var d := direccion.rotated(_rng.randf_range(-0.5, 0.5))
+		_particulas.append({"pos": pos, "vel": d * _rng.randf_range(30.0, 90.0) + Vector2(0, -30),
+				"vida": _rng.randf_range(0.5, 0.9), "t": 0.0, "r": _rng.randf_range(4.0, 7.0),
+				"color": Color(Paleta.ROCA_SOMBRA.lightened(0.45), 0.7), "flota": true})
+	for i in 7:
+		var d := direccion.rotated(_rng.randf_range(-0.35, 0.35))
+		_particulas.append({"pos": pos, "vel": d * _rng.randf_range(160.0, 320.0),
+				"vida": _rng.randf_range(0.2, 0.4), "t": 0.0, "r": _rng.randf_range(1.5, 2.8),
+				"color": color.lightened(0.3)})
+
+
 func texto(pos: Vector2, cadena: String, color: Color) -> void:
 	_textos.append({"pos": pos, "texto": cadena, "color": color, "t": 0.0})
 
@@ -86,6 +105,9 @@ func _process(delta: float) -> void:
 	for a in _anillos:
 		a["t"] += delta
 	_anillos = _anillos.filter(func(a: Dictionary) -> bool: return a["t"] < 0.5)
+	for f in _fogonazos:
+		f["t"] += delta
+	_fogonazos = _fogonazos.filter(func(f: Dictionary) -> bool: return f["t"] < 0.24)
 	_textos = _textos.filter(func(t: Dictionary) -> bool: return t["t"] < 1.4)
 	queue_redraw()
 
@@ -107,6 +129,14 @@ func _draw() -> void:
 		var k: float = a["t"] / 0.5
 		draw_arc(a["pos"], a["radio"] * (0.3 + k), 0.0, TAU, 48, Color(a["color"], 0.8 * (1.0 - k)),
 				6.0 * (1.0 - k) + 1.0, true)
+	for f in _fogonazos:
+		var k: float = f["t"] / 0.24
+		var d: Vector2 = f["dir"]
+		var c: Vector2 = f["pos"] + d * 6.0
+		var giro := d.angle()
+		_estrella(c, 28.0 * (1.0 - k * 0.5), 8.0, giro, Color(f["color"], 0.75 * (1.0 - k)), 2.0)
+		_estrella(c, 18.0 * (1.0 - k * 0.5), 5.0, giro + PI / 8.0, Color(Paleta.CREMA_SOL, 1.0 - k), 0.0)
+		draw_circle(c, 8.0 * (1.0 - k), Color(Color.WHITE, 1.0 - k))
 	for e in _explosiones:
 		var k: float = e["t"] / 0.6
 		var r: float = e["radio"] * (0.6 + k * 0.8)
