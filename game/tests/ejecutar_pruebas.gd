@@ -56,6 +56,7 @@ func _init() -> void:
 		_generar_vector()
 	_probar("Vector de referencia (para la versión en TypeScript)", _prueba_vector)
 	_probar("Aspectos: cada campeón tiene skins con todas sus texturas", _prueba_aspectos)
+	_probar("Arte pintado: fondos, rocas, decorado, iconos y HUD cargan", _prueba_arte_pintado)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -917,4 +918,29 @@ func _prueba_vector() -> String:
 	var hashes := _ejecutar_guion(int(vector["semilla"]), int(vector["ticks"]))
 	if hashes[hashes.size() - 1] != int(vector["hash_final"]):
 		return "el hash final cambió: ¿se tocaron las reglas o la simulación?"
+	return ""
+
+
+# v0.6.0: todo el arte pintado que usa el juego tiene que existir y cargar.
+func _prueba_arte_pintado() -> String:
+	for carpeta: String in Fondo.CARPETAS.values():
+		for archivo in ["fondo.jpg", "roca.png"]:
+			var ruta := "res://assets/mapas/%s/%s" % [carpeta, archivo]
+			if not ResourceLoader.exists(ruta):
+				return "falta " + ruta
+	var datos: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/arte_mapas.json"))
+	if not datos is Dictionary:
+		return "arte_mapas.json no se lee"
+	for id_mapa: String in datos["decorado"]:
+		var piezas: Array = datos["decorado"][id_mapa]
+		if piezas.size() < 8:
+			return "%s tiene pocas piezas de decorado" % id_mapa
+		for pieza: Dictionary in piezas:
+			if not ResourceLoader.exists(str(pieza["textura"])):
+				return "falta " + str(pieza["textura"])
+	if not ArteHud.disponible():
+		return "falta el kit del HUD"
+	for nombre in ["curacion", "doble", "escudo", "ulti", "pausa", "izquierda", "arriba", "lluvia", "rafaga", "muro", "destello", "racimo"]:
+		if ArteHud.icono(nombre) == null:
+			return "falta el icono " + nombre
 	return ""

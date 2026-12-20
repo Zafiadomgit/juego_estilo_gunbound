@@ -1,0 +1,298 @@
+{
+ "decorado": {
+  "pradera_flotante": [
+   {
+    "textura": "res://assets/decorado/pradera/01-arbol.png",
+    "tipo": "planta",
+    "tam": [
+     255,
+     258
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/02-arbolito.png",
+    "tipo": "planta",
+    "tam": [
+     147,
+     192
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/03-pino.png",
+    "tipo": "planta",
+    "tam": [
+     178,
+     250
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/04-arbusto.png",
+    "tipo": "planta",
+    "tam": [
+     198,
+     130
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/05-hierba.png",
+    "tipo": "planta",
+    "tam": [
+     187,
+     128
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/06-flores.png",
+    "tipo": "planta",
+    "tam": [
+     149,
+     118
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/07-roca_musgo.png",
+    "tipo": "fija",
+    "tam": [
+     202,
+     144
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/08-rocas.png",
+    "tipo": "fija",
+    "tam": [
+     152,
+     85
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/09-ruina.png",
+    "tipo": "fija",
+    "tam": [
+     144,
+     200
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/10-estandarte.png",
+    "tipo": "planta",
+    "tam": [
+     112,
+     212
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/11-setas.png",
+    "tipo": "fija",
+    "tam": [
+     134,
+     108
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/pradera/12-tronco.png",
+    "tipo": "fija",
+    "tam": [
+     226,
+     122
+    ]
+   }
+  ],
+  "canon_ceniza": [
+   {
+    "textura": "res://assets/decorado/ceniza/01-columnas.png",
+    "tipo": "fija",
+    "tam": [
+     201,
+     222
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/02-columna.png",
+    "tipo": "fija",
+    "tam": [
+     121,
+     234
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/03-arbol_seco.png",
+    "tipo": "fija",
+    "tam": [
+     232,
+     242
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/04-matorral_seco.png",
+    "tipo": "planta",
+    "tam": [
+     162,
+     155
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/05-brasero.png",
+    "tipo": "fuego",
+    "tam": [
+     138,
+     214
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/06-cuenco_fuego.png",
+    "tipo": "fuego",
+    "tam": [
+     171,
+     180
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/07-roca_lava.png",
+    "tipo": "fija",
+    "tam": [
+     200,
+     146
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/08-rocas.png",
+    "tipo": "fija",
+    "tam": [
+     195,
+     101
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/09-costillas.png",
+    "tipo": "fija",
+    "tam": [
+     302,
+     210
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/10-craneo.png",
+    "tipo": "fija",
+    "tam": [
+     255,
+     140
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/11-fumarola.png",
+    "tipo": "humo",
+    "tam": [
+     151,
+     214
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/ceniza/12-obsidiana.png",
+    "tipo": "fija",
+    "tam": [
+     156,
+     182
+    ]
+   }
+  ],
+  "bosque_cristal": [
+   {
+    "textura": "res://assets/decorado/cristal/01-cristales.png",
+    "tipo": "brillo",
+    "tam": [
+     236,
+     237
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/02-cristal_lila.png",
+    "tipo": "brillo",
+    "tam": [
+     130,
+     136
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/03-aguja.png",
+    "tipo": "brillo",
+    "tam": [
+     119,
+     204
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/04-seta.png",
+    "tipo": "brillo",
+    "tam": [
+     196,
+     188
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/05-setas.png",
+    "tipo": "brillo",
+    "tam": [
+     184,
+     172
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/06-farol.png",
+    "tipo": "luz",
+    "tam": [
+     126,
+     206
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/07-roca_cristal.png",
+    "tipo": "brillo",
+    "tam": [
+     186,
+     173
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/08-rocas.png",
+    "tipo": "fija",
+    "tam": [
+     168,
+     92
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/09-arbol_cristal.png",
+    "tipo": "planta",
+    "tam": [
+     179,
+     226
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/10-helecho.png",
+    "tipo": "planta",
+    "tam": [
+     196,
+     160
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/11-arco.png",
+    "tipo": "fija",
+    "tam": [
+     277,
+     206
+    ]
+   },
+   {
+    "textura": "res://assets/decorado/cristal/12-flor.png",
+    "tipo": "flota",
+    "tam": [
+     128,
+     208
+    ]
+   }
+  ]
+ }
+}

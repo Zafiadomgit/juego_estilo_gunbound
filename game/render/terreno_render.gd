@@ -38,6 +38,11 @@ func configurar(terreno: Terreno, mapa: Dictionary = {}) -> void:
 	if paleta.has("veta_fuerza"):
 		mat.set_shader_parameter("veta_fuerza", float(paleta["veta_fuerza"]) / 100.0)
 	mat.set_shader_parameter("bioma", int(BIOMAS.get(str(mapa.get("ambiente", "polen")), 0)))
+	# Roca pintada del bioma, si existe (v0.6.0).
+	var ruta := "res://assets/mapas/%s/roca.png" % Fondo.CARPETAS.get(str(mapa.get("ambiente", "polen")), "pradera")
+	if Fondo.usar_pintado and ResourceLoader.exists(ruta):
+		mat.set_shader_parameter("textura_roca", load(ruta))
+		mat.set_shader_parameter("con_textura", true)
 	material = mat
 	_ops_dibujadas = terreno.operaciones.size()
 	_crateres.clear()

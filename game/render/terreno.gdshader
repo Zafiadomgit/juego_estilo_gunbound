@@ -12,6 +12,10 @@
 //   - Borde de cráter al rojo que se enfría a roca oscura en 1,5 s.
 //   - Contorno oscuro suave, solo abajo y en los lados en sombra.
 // Los cráteres y muros heredan el acabado porque todo sale de la máscara.
+//
+// Desde v0.6.0, si hay textura pintada del bioma (`con_textura`), la roca sale de
+// ella (se repite sin costuras) en lugar de los bloques por código; la hierba, la
+// barriga, el borde de luz, los cráteres y el contorno siguen siendo del shader.
 shader_type canvas_item;
 
 uniform sampler2D mascara : filter_linear, repeat_disable;
@@ -29,6 +33,10 @@ uniform float veta_fuerza = 0.6;
 uniform int bioma = 0;
 // Cráteres recientes: x, y, radio (px del mapa) y edad en segundos.
 uniform vec4 crateres[8];
+// Roca pintada del bioma (assets/mapas/<bioma>/roca.png) y cuántos px del mapa ocupa.
+uniform sampler2D textura_roca : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool con_textura = false;
+uniform float tam_textura = 230.0;
 
 float solido(vec2 uv) {
 	return step(0.5, texture(mascara, uv).r);
@@ -157,6 +165,19 @@ vec3 pintar_solido(vec2 uv, vec2 px, vec2 mundo) {
 	float pincel = ruido(diag * vec2(0.04, 0.3)) * 0.6 + ruido(diag * vec2(0.09, 0.7)) * 0.4;
 	c *= 0.9 + 0.2 * pincel;
 
+	// Roca pintada: sustituye a los bloques por código (y a sus detalles de bioma).
+	if (con_textura) {
+		c = texture(textura_roca, mundo / tam_textura).rgb;
+		if (bioma == 1) {
+			// La lava pintada late despacio.
+			float lava = smoothstep(0.25, 0.5, c.r - c.b) * smoothstep(0.55, 0.8, c.r);
+			c *= 1.0 + lava * 0.25 * sin(TIME * 2.0 + mundo.x * 0.02);
+		} else if (bioma == 2) {
+			// Los cristales pintados brillan un poco.
+			float brillo = smoothstep(0.15, 0.35, c.b - c.r) * smoothstep(0.5, 0.8, c.b);
+			c *= 1.0 + brillo * 0.2 * sin(TIME * 1.5 + mundo.y * 0.03);
+		}
+	}
 	// Profundidad: la barriga se oscurece hacia abajo y la roca honda es más fría.
 	float barriga = 1.0 - smoothstep(2.0, 42.0, abajo);
 	c = mix(c, color_sombra.rgb * 0.85, barriga * 0.6);
@@ -164,7 +185,9 @@ vec3 pintar_solido(vec2 uv, vec2 px, vec2 mundo) {
 
 	// Detalle de bioma en lo hondo.
 	float hondo = step(14.0, arriba_lejos) * step(8.0, abajo);
-	if (bioma == 1) {
+	if (con_textura) {
+		// Nada: la textura ya trae sus vetas, cristales o raíces.
+	} else if (bioma == 1) {
 		// Grietas de magma por algunas juntas: brillan y laten despacio.
 		float grieta = (1.0 - smoothstep(0.02, 0.06, b.x)) * step(0.8, hash2(floor(mundo / escala * 0.5)));
 		float pulso = 0.75 + 0.25 * sin(TIME * 2.0 + b.y * 6.0);

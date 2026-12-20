@@ -21,6 +21,12 @@ var _comprobar: float = 0.0
 ## se mecen más rápido cuanto más fuerte es; el cambio es suave, no de golpe.
 var viento: float = 0.0
 var _viento_suave: float = 0.0
+## Piezas pintadas del bioma (v0.6.0, `data/arte_mapas.json`): {textura, tipo, tam}.
+## Si no hay, se usa el decorado dibujado por código de más abajo.
+var _piezas: Array = []
+var _texturas: Array[Texture2D] = []
+## Escala de las piezas pintadas: px del mapa por px de la textura.
+const ESCALA_PINTADA := 0.3
 
 
 func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Array) -> void:
@@ -29,6 +35,7 @@ func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Ar
 	var rng := RandomNumberGenerator.new()
 	rng.seed = semilla * 31 + 7
 	var ambiente: String = str(mapa.get("ambiente", "polen"))
+	_cargar_piezas(str(mapa.get("id", "")))
 	var tipos: Array = {
 		"polen": ["arbol", "arbol", "mata", "mata", "flores", "roca", "ruina", "estandarte"],
 		"ceniza": ["columna", "seco", "seco", "roca", "humo", "brasero"],
@@ -41,12 +48,19 @@ func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Ar
 		for ex in evitar_x:
 			if absi(x - int(ex)) < 70:
 				lejos = false
+		var pieza := rng.randi() % _piezas.size() if not _piezas.is_empty() else -1
+		var escala := rng.randf_range(0.8, 1.3)
+		# Medio ancho de lo que se va a poner, para mirar que el suelo sea llano.
+		var medio := 8
+		if pieza >= 0:
+			escala = rng.randf_range(0.85, 1.1)
+			medio = clampi(int(float(_piezas[pieza]["tam"][0]) * ESCALA_PINTADA * escala * 0.35), 8, 30)
 		# Solo en suelo casi llano (para que no floten de lado).
-		if y > 0 and lejos and absi(terreno.primer_solido_bajo(x - 8, 0) - y) < 6 \
-				and absi(terreno.primer_solido_bajo(x + 8, 0) - y) < 6:
+		if y > 0 and lejos and absi(terreno.primer_solido_bajo(x - medio, 0) - y) < 6 \
+				and absi(terreno.primer_solido_bajo(x + medio, 0) - y) < 6:
 			_elementos.append({"x": x, "y": y, "tipo": tipos[rng.randi() % tipos.size()],
-					"escala": rng.randf_range(0.8, 1.3), "giro": 1.0 if rng.randf() < 0.5 else -1.0,
-					"fase": rng.randf() * TAU, "semilla": rng.randi()})
+					"escala": escala, "giro": 1.0 if rng.randf() < 0.5 else -1.0,
+					"fase": rng.randf() * TAU, "semilla": rng.randi(), "pieza": pieza})
 		x += rng.randi_range(45, 150)
 
 
@@ -78,7 +92,71 @@ func _draw() -> void:
 		_dibujar(e, 1.0 - e["vida"] / 1.2)
 
 
+func _cargar_piezas(id_mapa: String) -> void:
+	_piezas = []
+	_texturas.clear()
+	if not Fondo.usar_pintado:
+		return
+	var json: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/arte_mapas.json"))
+	if json is Dictionary:
+		_piezas = ((json as Dictionary).get("decorado", {}) as Dictionary).get(id_mapa, [])
+	for p: Dictionary in _piezas:
+		_texturas.append(load(str(p["textura"])))
+
+
+## Pieza pintada: textura con los pies en el suelo, su sombra de contacto y, según el
+## tipo, vaivén con el viento, llama, humo, luz o brillo.
+func _dibujar_pintada(e: Dictionary, alfa: float) -> void:
+	var p: Dictionary = _piezas[int(e["pieza"])]
+	var tex := _texturas[int(e["pieza"])]
+	var s: float = float(e["escala"]) * ESCALA_PINTADA
+	var tam := tex.get_size()
+	var base := Vector2(e["x"], e["y"] + 3)
+	var tipo := str(p["tipo"])
+	var fuerza := absf(_viento_suave)
+	draw_set_transform(base, 0.0, Vector2.ONE)
+	_elipse(Vector2(0, -1), Vector2(tam.x * s * 0.42, 3.5), Color(Paleta.TINTA, 0.25 * alfa))
+	# Vaivén: inclina la parte de arriba (cizalla), los pies quedan quietos.
+	var inclinar := 0.0
+	if tipo == "planta":
+		inclinar = (sin(_t * (1.3 + fuerza * 0.18) + e["fase"]) * (0.03 + fuerza * 0.006)
+				+ _viento_suave * 0.012)
+	var alto := 0.0
+	if tipo == "flota":
+		alto = -6.0 + sin(_t * 1.4 + e["fase"]) * 3.0
+	# Se voltea al azar salvo las piezas con la luz pintada de un lado (casi todas):
+	# solo las plantas simétricas.
+	var voltear: float = e["giro"] if tipo == "planta" else 1.0
+	draw_set_transform_matrix(Transform2D(Vector2(s * voltear, 0), Vector2(-inclinar * s, s), base + Vector2(0, alto)))
+	var color := Color(1, 1, 1, alfa)
+	if tipo == "brillo":
+		var b := 1.0 + 0.12 * sin(_t * 2.0 + e["fase"])
+		color = Color(b, b, b, alfa)
+	draw_texture(tex, Vector2(-tam.x / 2.0, -tam.y), color)
+	draw_set_transform(base, 0.0, Vector2.ONE)
+	var arriba := Vector2(0, -tam.y * s)
+	match tipo:
+		"fuego":
+			var llama := 0.8 + 0.2 * sin(_t * 9.0 + e["fase"]) + 0.1 * sin(_t * 23.0)
+			draw_circle(arriba * 0.75, 16.0 * llama, Color(Paleta.MAGMA, 0.16 * alfa))
+			draw_circle(arriba * 0.75, 8.0 * llama, Color(Color("#FFD45C"), 0.18 * alfa))
+		"luz":
+			var luz := 0.6 + 0.4 * sin(_t * 1.6 + e["fase"])
+			var farol := Vector2(tam.x * s * 0.22, -tam.y * s * 0.62)
+			draw_circle(farol, 18.0, Color(Color("#FFE27A"), 0.12 * luz * alfa))
+			draw_circle(farol, 9.0, Color(Color("#FFE27A"), 0.2 * luz * alfa))
+		"humo":
+			for i in 3:
+				var k := fmod(_t * 0.35 + i * 0.33 + e["fase"], 1.0)
+				draw_circle(arriba + Vector2(sin(k * 6.0 + i) * 4.0 + _viento_suave * k * 4.0, -k * 40.0),
+						4.0 + k * 9.0, Color(0.55, 0.5, 0.5, 0.3 * (1.0 - k) * alfa))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _dibujar(e: Dictionary, alfa: float) -> void:
+	if int(e.get("pieza", -1)) >= 0 and int(e["pieza"]) < _piezas.size():
+		_dibujar_pintada(e, alfa)
+		return
 	var base := Vector2(e["x"], e["y"] + 2)
 	var s: float = e["escala"]
 	var tinta := Color(Paleta.TINTA, alfa * 0.45)

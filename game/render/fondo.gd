@@ -14,6 +14,15 @@ extends Node2D
 ##   - Partículas del bioma (polen, ceniza o destellos de cristal).
 ## El fondo nunca compite con un proyectil: menos contraste y nada de blancos puros.
 ## Es solo decorado: usa `float` y tiempo real porque no afecta a la simulación.
+##
+## Desde v0.6.0, si el bioma tiene ilustración pintada (`assets/mapas/<bioma>/fondo.jpg`,
+## ver `tools/procesar_arte_ia.py`), se usa esa imagen con un poco de parallax y encima
+## solo las partículas; lo dibujado por código queda de reserva.
+
+## Carpeta de arte de cada ambiente.
+const CARPETAS := {"polen": "pradera", "ceniza": "ceniza", "cristal": "cristal"}
+## Usar las ilustraciones pintadas cuando existan.
+static var usar_pintado: bool = true
 
 var camara: Camera2D
 ## Colores del bioma (se rellenan con `configurar`; por defecto, la pradera).
@@ -35,6 +44,7 @@ var _motas: Array[Dictionary] = []
 var _estrellas: Array[Vector3] = []
 var _mar: Array[Dictionary] = []
 var _cielo: ImageTexture
+var _pintado: Texture2D
 
 
 func _ready() -> void:
@@ -53,6 +63,10 @@ func configurar(mapa: Dictionary) -> void:
 	ambiente = str(mapa.get("ambiente", "polen"))
 	es_luna = ambiente == "cristal"
 	altura_astro = float(p.get("altura_astro", 60 if ambiente == "ceniza" else 20)) / 100.0
+	_pintado = null
+	var ruta := "res://assets/mapas/%s/fondo.jpg" % CARPETAS.get(ambiente, "pradera")
+	if usar_pintado and ResourceLoader.exists(ruta):
+		_pintado = load(ruta)
 	_crear_decorado()
 
 
@@ -128,6 +142,9 @@ func _draw() -> void:
 	var mov := Vector2.ZERO
 	if camara:
 		mov = camara.get_screen_center_position()
+	if _pintado:
+		_dibujar_pintado(tam, mov)
+		return
 	if _cielo:
 		draw_texture_rect(_cielo, Rect2(Vector2.ZERO, tam), false)
 	else:
@@ -148,6 +165,24 @@ func _draw() -> void:
 		var x: float = fposmod(n["x"] * tam.x * 1.4 + _t * n["vel"] * tam.x
 				- mov.x * 0.04 * n["capa"], tam.x * 1.4) - tam.x * 0.2
 		_dibujar_nube(Vector2(x, n["y"] * tam.y), n["escala"], n["bolas"])
+	_dibujar_motas(tam)
+
+
+## Ilustración pintada que cubre la pantalla (recortando lo que sobre) con un
+## parallax muy lento según la cámara y un balanceo mínimo, más las partículas.
+func _dibujar_pintado(tam: Vector2, mov: Vector2) -> void:
+	var tex := _pintado.get_size()
+	var escala := maxf(tam.x / tex.x, tam.y / tex.y) * 1.08
+	var dibujo := tex * escala
+	var sobra := dibujo - tam
+	var desplaza := Vector2(clampf(-mov.x * 0.02, -sobra.x / 2.0, sobra.x / 2.0),
+			clampf(-mov.y * 0.015 + sin(_t * 0.15) * 3.0, -sobra.y / 2.0, sobra.y / 2.0))
+	draw_texture_rect(_pintado, Rect2(-sobra / 2.0 + desplaza, dibujo), false)
+	for e in _estrellas:
+		# Algunas estrellas titilan por encima de las pintadas.
+		if e.z > 1.4:
+			var brillo := 0.25 + 0.35 * absf(sin(_t * 0.9 + e.x * 40.0))
+			_estrella(Vector2(e.x * tam.x, e.y * tam.y * 0.5), e.z * 0.8, Color(color_sol, brillo))
 	_dibujar_motas(tam)
 
 

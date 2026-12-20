@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.6.0, mapas, decorado, iconos e interfaz pintados con IA:** [`docs/v0.6.0.md`](docs/v0.6.0.md)
 - **v0.5.0, mapas repintados y aspectos (skins) de los campeones:** [`docs/v0.5.0.md`](docs/v0.5.0.md)
 - **v0.4.2, retoque de los campeones por capas:** [`docs/v0.4.2.md`](docs/v0.4.2.md)
 - **v0.4.1, campeones pintados a mano y montados por capas:** [`docs/v0.4.1.md`](docs/v0.4.1.md)
