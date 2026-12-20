@@ -96,9 +96,9 @@ static func _textura_luz() -> Texture2D:
 
 ## Dibuja al campeón y devuelve la boca del arma en coordenadas locales (pies = 0,0,
 ## mirando a la derecha). `retroceso` (0..1) es el empujón del disparo y `destello`
-## (0..1) el del golpe recibido.
+## (0..1) el del golpe recibido. `aspecto` es la skin (ver `Aspectos`).
 static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, angulo: float,
-		destello: float, retroceso: float = 0.0) -> Vector2:
+		destello: float, retroceso: float = 0.0, aspecto: String = "") -> Vector2:
 	_cargar()
 	var c: Dictionary = _datos[id]
 	var escala := float(c["escala"])
@@ -116,7 +116,7 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 	var color := Color(brillo, brillo * (1.0 - destello * 0.2), brillo * (1.0 - destello * 0.25))
 	var boca := Vector2(0, -40)
 	for capa: Dictionary in c["capas"]:
-		var tex := _textura(str(capa["textura"]))
+		var tex := _textura(Aspectos.textura(str(capa["textura"]), aspecto))
 		var pos := Vector2(float(capa["pos"][0]), float(capa["pos"][1]))
 		var local := _movimiento(capa, t, angulo, retroceso)
 		ci.draw_set_transform_matrix(base * cuerpo * local)

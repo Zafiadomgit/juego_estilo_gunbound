@@ -8,8 +8,9 @@ extends Node2D
 ## semilla de la partida, así que el mismo mapa y la misma semilla dan el mismo
 ## decorado. Si el suelo bajo un elemento se destruye, se cae y desaparece.
 ##
-## Todo se dibuja con la misma luz que el resto: sol arriba a la derecha, sombra
-## plana del lado izquierdo y contorno de tinta.
+## Todo se dibuja con la misma luz que el resto (sol arriba a la derecha) y en el
+## estilo pintado del juego: sombra de contacto en el suelo, masas de color con su
+## lado de sombra y de luz, y un contorno oscuro suave (no una línea de tinta dura).
 
 var terreno: Terreno
 var _elementos: Array[Dictionary] = []
@@ -29,9 +30,9 @@ func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Ar
 	rng.seed = semilla * 31 + 7
 	var ambiente: String = str(mapa.get("ambiente", "polen"))
 	var tipos: Array = {
-		"polen": ["arbol", "arbol", "mata", "mata", "flores", "roca"],
-		"ceniza": ["columna", "seco", "seco", "roca", "humo"],
-		"cristal": ["cristal", "cristal", "seta", "seta", "roca"],
+		"polen": ["arbol", "arbol", "mata", "mata", "flores", "roca", "ruina", "estandarte"],
+		"ceniza": ["columna", "seco", "seco", "roca", "humo", "brasero"],
+		"cristal": ["cristal", "cristal", "seta", "seta", "roca", "farol"],
 	}.get(ambiente, ["roca"])
 	var x := rng.randi_range(20, 80)
 	while x < terreno.ancho - 20:
@@ -80,24 +81,38 @@ func _draw() -> void:
 func _dibujar(e: Dictionary, alfa: float) -> void:
 	var base := Vector2(e["x"], e["y"] + 2)
 	var s: float = e["escala"]
-	var tinta := Color(Paleta.TINTA, alfa)
+	var tinta := Color(Paleta.TINTA, alfa * 0.45)
+	# Sombra de contacto (sin voltear ni escalar en vertical).
+	draw_set_transform(base, 0.0, Vector2(s, s))
+	_elipse(Vector2(-2, 0), Vector2(15.0, 3.0), Color(Paleta.TINTA, 0.22 * alfa))
 	var fuerza := absf(_viento_suave)
 	var vaiven := sin(_t * (1.3 + fuerza * 0.18) + e["fase"]) * (1.5 + fuerza * 0.3) \
 			+ _viento_suave * 0.7 * float(e["giro"])
-	draw_set_transform(base, 0.0, Vector2(s * e["giro"], s))
+	# Las piezas con cara iluminada no se voltean, para que la luz venga siempre de
+	# la derecha como en el terreno y el fondo.
+	var voltear: float = e["giro"] if str(e["tipo"]) in ["mata", "flores", "seco", "humo", "columna"] else 1.0
+	draw_set_transform(base, 0.0, Vector2(s * voltear, s))
 	match str(e["tipo"]):
 		"arbol":
-			# Tronco con contorno y copa en tres masas, con su lado de sombra.
+			# Tronco con su lado iluminado y copa pintada por masas: sombra, medio tono,
+			# luz y unos toques de oro del sol arriba a la derecha.
 			_poligono([Vector2(-4, 0), Vector2(-3, -26), Vector2(3, -26), Vector2(5, 0)],
-					Color("#7A5A3E", alfa), tinta)
+					Color("#6B4A33", alfa), tinta)
+			_poligono([Vector2(1, 0), Vector2(1, -26), Vector2(3, -26), Vector2(5, 0)],
+					Color("#8E6A48", alfa), Color(0, 0, 0, 0))
 			var copa := Vector2(vaiven, -40)
-			for parte in [[Vector2(-12, 4), 14.0], [Vector2(11, 3), 13.0], [Vector2(0, -8), 17.0]]:
-				draw_circle(copa + parte[0], parte[1] + 2.0, tinta)
-			for parte in [[Vector2(-12, 4), 14.0], [Vector2(11, 3), 13.0], [Vector2(0, -8), 17.0]]:
-				draw_circle(copa + parte[0], parte[1], Color("#4E8A3A", alfa))
-			for parte in [[Vector2(-10, 1), 10.0], [Vector2(13, 0), 9.0], [Vector2(3, -11), 12.0]]:
-				draw_circle(copa + parte[0] + Vector2(2, -2), parte[1], Color("#6FA94A", alfa))
-			draw_circle(copa + Vector2(8, -16), 4.0, Color("#A8CE68", alfa))
+			var masas := [[Vector2(-13, 5), 13.0], [Vector2(12, 4), 12.0], [Vector2(0, -9), 16.0],
+					[Vector2(-8, -16), 10.0], [Vector2(9, -14), 11.0], [Vector2(-2, 6), 12.0]]
+			for parte in masas:
+				draw_circle(copa + parte[0], parte[1] + 1.5, tinta)
+			for parte in masas:
+				draw_circle(copa + parte[0], parte[1], Color("#3F7434", alfa))
+			for parte in masas:
+				draw_circle(copa + parte[0] + Vector2(2.5, -2.5), parte[1] * 0.72, Color("#5E9B40", alfa))
+			for parte in masas:
+				draw_circle(copa + parte[0] + Vector2(4.5, -4.5), parte[1] * 0.38, Color("#8CC05A", alfa))
+			for p in [Vector2(12, -20), Vector2(17, -6), Vector2(4, -24)]:
+				draw_circle(copa + p, 2.2, Color("#F2D88B", alfa * 0.85))
 		"mata":
 			for i in 5:
 				var a := -PI / 2.0 + (i - 2) * 0.35
@@ -158,7 +173,53 @@ func _dibujar(e: Dictionary, alfa: float) -> void:
 			var luz := 0.5 + 0.5 * sin(_t * 1.7 + e["fase"])
 			draw_circle(Vector2(-4, -15), 1.8, Color(Color("#7FE8FF"), alfa * (0.5 + luz * 0.5)))
 			draw_circle(Vector2(4, -17), 1.5, Color(Color("#7FE8FF"), alfa * (0.5 + luz * 0.5)))
+		"ruina":
+			# Columna rota de piedra clara con musgo.
+			var piedra := Color("#C9BFA8", alfa)
+			_poligono([Vector2(-7, 0), Vector2(-7, -30), Vector2(-2, -34), Vector2(3, -29), Vector2(7, -31), Vector2(7, 0)],
+					piedra, tinta)
+			_poligono([Vector2(2, 0), Vector2(3, -29), Vector2(7, -31), Vector2(7, 0)],
+					Color("#E3DAC4", alfa), Color(0, 0, 0, 0))
+			for k in 3:
+				draw_line(Vector2(-7, -8 - k * 9), Vector2(7, -8 - k * 9), Color("#9A8F7A", alfa * 0.7), 1.0)
+			draw_circle(Vector2(-5, -2), 4.0, Color("#5E9B40", alfa))
+			draw_circle(Vector2(-6, -33), 3.0, Color("#6FA94A", alfa))
+			# Base caída a un lado.
+			_poligono([Vector2(9, 0), Vector2(11, -6), Vector2(19, -5), Vector2(19, 0)], piedra, tinta)
+		"estandarte":
+			# Asta de madera con un estandarte coral que ondea con el viento.
+			draw_line(Vector2(0, 0), Vector2(0, -42), Color("#6B4A33", alfa), 3.0)
+			draw_circle(Vector2(0, -43), 2.5, Color("#C9A35A", alfa))
+			var ondea := sin(_t * 3.0 + e["fase"]) * 2.0 + _viento_suave * 0.6 * float(e["giro"])
+			_poligono([Vector2(1, -40), Vector2(16 + ondea, -38), Vector2(14 + ondea * 1.3, -30),
+					Vector2(17 + ondea * 1.5, -22), Vector2(1, -24)], Color("#E8705A", alfa), tinta)
+			_poligono([Vector2(1, -40), Vector2(16 + ondea, -38), Vector2(14 + ondea * 1.3, -34), Vector2(1, -35)],
+					Color("#F29B82", alfa), Color(0, 0, 0, 0))
+		"brasero":
+			# Cuenco de hierro sobre tres patas, con llama que se mueve.
+			draw_line(Vector2(-6, 0), Vector2(-4, -8), Color("#2E2626", alfa), 2.0)
+			draw_line(Vector2(6, 0), Vector2(4, -8), Color("#2E2626", alfa), 2.0)
+			_poligono([Vector2(-9, -8), Vector2(9, -8), Vector2(6, -14), Vector2(-6, -14)], Color("#3A3030", alfa), tinta)
+			var llama := 1.0 + 0.15 * sin(_t * 9.0 + e["fase"])
+			draw_circle(Vector2(0, -18), 9.0 * llama, Color(Paleta.MAGMA, 0.25 * alfa))
+			_poligono([Vector2(-5, -14), Vector2(0, -14 - 14 * llama), Vector2(5, -14)], Color(Paleta.MAGMA, alfa), Color(0, 0, 0, 0))
+			_poligono([Vector2(-2.5, -14), Vector2(0, -14 - 8 * llama), Vector2(2.5, -14)], Color("#FFD45C", alfa), Color(0, 0, 0, 0))
+		"farol":
+			# Farol de latón sobre un poste, con luz que late.
+			draw_line(Vector2(0, 0), Vector2(0, -30), Color("#4A4F6E", alfa), 2.5)
+			var luz_f := 0.6 + 0.4 * sin(_t * 1.6 + e["fase"])
+			draw_circle(Vector2(0, -34), 12.0, Color(Color("#FFE27A"), 0.18 * luz_f * alfa))
+			_poligono([Vector2(-4, -30), Vector2(4, -30), Vector2(5, -38), Vector2(-5, -38)], Color("#C9A35A", alfa), tinta)
+			draw_rect(Rect2(Vector2(-3, -37), Vector2(6, 6)), Color(Color("#FFE27A"), alfa * (0.7 + 0.3 * luz_f)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _elipse(c: Vector2, radios: Vector2, color: Color) -> void:
+	var puntos := PackedVector2Array()
+	for i in 16:
+		var a := TAU * i / 16.0
+		puntos.append(c + Vector2(cos(a) * radios.x, sin(a) * radios.y))
+	draw_colored_polygon(puntos, color)
 
 
 ## Polígono relleno con contorno de tinta (si el color del contorno no es transparente).

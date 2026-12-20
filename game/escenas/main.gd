@@ -239,6 +239,7 @@ func _plantel(titulo: String, elegido: String, con_aleatorio: bool, al_elegir: C
 	ficha.fuente = _negrita
 	ficha.custom_minimum_size = Vector2(640, 470)
 	ficha.mostrar(elegido)
+	ficha.aspecto_cambiado.connect(func(_pj: String, _aspecto: String) -> void: _sonido.sfx("click", -6.0))
 	fila.add_child(ficha)
 	var rejilla := GridContainer.new()
 	rejilla.columns = 3

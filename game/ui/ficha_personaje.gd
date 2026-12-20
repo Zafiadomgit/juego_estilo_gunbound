@@ -3,6 +3,11 @@ extends Control
 ## Ficha grande del personaje elegido (pantalla de selección y de campeones):
 ## retrato animado en una ventana de cielo, nombre, rol, descripción, estadísticas y
 ## los dos ataques con su explicación. Se actualiza con `mostrar(id)`.
+## Arriba del retrato está el selector de aspecto (skin): flechas para pasar de uno a
+## otro; el elegido se guarda en `Config` y es el que se lleva a las partidas.
+
+## Se emite al cambiar de aspecto (para el sonido del menú).
+signal aspecto_cambiado(id: String, aspecto: String)
 
 var fuente: Font
 var _id: String = ""
@@ -10,6 +15,40 @@ var _datos: Dictionary = {}
 var _t: float = 0.0
 ## Al cambiar de personaje, el retrato entra con un pequeño rebote.
 var _entrada: float = 1.0
+## Zonas táctiles de las flechas del selector de aspecto (se calculan al dibujar).
+var _flecha_izq := Rect2()
+var _flecha_der := Rect2()
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _gui_input(evento: InputEvent) -> void:
+	var toque := evento is InputEventMouseButton and (evento as InputEventMouseButton).pressed \
+			and (evento as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+	if evento is InputEventScreenTouch and (evento as InputEventScreenTouch).pressed:
+		toque = true
+	if not toque or _id == "":
+		return
+	var pos: Vector2 = evento.position
+	if _flecha_izq.grow(10).has_point(pos):
+		_cambiar_aspecto(-1)
+		accept_event()
+	elif _flecha_der.grow(10).has_point(pos):
+		_cambiar_aspecto(1)
+		accept_event()
+
+
+func _cambiar_aspecto(paso: int) -> void:
+	var lista := Aspectos.ids(_id)
+	if lista.size() < 2:
+		return
+	var i := lista.find(Config.aspecto(_id))
+	i = posmod(i + paso, lista.size())
+	Config.elegir_aspecto(_id, lista[i])
+	_entrada = 0.4
+	aspecto_cambiado.emit(_id, lista[i])
 
 
 func mostrar(id: String) -> void:
@@ -58,6 +97,7 @@ func _draw() -> void:
 	DibujoPersonajes.transformar(self, Vector2(ventana.get_center().x - 4, suelo + 10), 0.0, Vector2(escala, escala))
 	DibujoPersonajes.dibujar(self, _id, _t, 35.0 + sin(_t * 1.2) * 12.0, 0.0)
 	draw_set_transform(Vector2.ZERO)
+	_selector_aspecto(ventana)
 	# Nombre y rol.
 	var x := 272.0
 	_texto(Vector2(x, 66), str(_datos.get("nombre", _id)), 50, Paleta.TINTA, -1, HORIZONTAL_ALIGNMENT_LEFT)
@@ -81,6 +121,32 @@ func _draw() -> void:
 	_ataque(Vector2(20, ya), _datos["disparo"], Partida.MODO_NORMAL)
 	_ataque(Vector2(20, ya + 52), _datos["especial"], Partida.MODO_ESPECIAL)
 	_ataque(Vector2(20, ya + 104), _datos["ulti"], Partida.MODO_ULTI)
+
+
+## Pastilla con el nombre del aspecto, flechas a los lados y un punto por aspecto.
+func _selector_aspecto(ventana: Rect2) -> void:
+	var lista := Aspectos.ids(_id)
+	if lista.size() < 2:
+		_flecha_izq = Rect2()
+		_flecha_der = Rect2()
+		return
+	var actual := Config.aspecto(_id)
+	var caja := Rect2(ventana.position + Vector2(10, 10), Vector2(ventana.size.x - 20, 40))
+	_caja_redonda(caja, 20, Color(Paleta.TINTA, 0.55))
+	_texto(caja.position + Vector2(0, 21), Aspectos.nombre(_id, actual), 19, Paleta.CREMA_SOL, caja.size.x)
+	var n := lista.size()
+	for k in n:
+		var punto := caja.position + Vector2(caja.size.x / 2.0 + (k - (n - 1) / 2.0) * 12.0, 32)
+		draw_circle(punto, 3.5 if lista[k] == actual else 2.5,
+				Paleta.CREMA_SOL if lista[k] == actual else Color(Paleta.CREMA_SOL, 0.45))
+	_flecha_izq = Rect2(caja.position + Vector2(4, 4), Vector2(32, 32))
+	_flecha_der = Rect2(caja.end - Vector2(36, 36), Vector2(32, 32))
+	for r in [_flecha_izq, _flecha_der]:
+		var c: Vector2 = (r as Rect2).get_center()
+		var dir := -1.0 if r == _flecha_izq else 1.0
+		draw_circle(c, 15, Paleta.CREMA_SOL)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(6 * dir, 0), c + Vector2(-4 * dir, -7),
+				c + Vector2(-4 * dir, 7)]), Paleta.TINTA)
 
 
 ## Una fila de ataque: disparo normal (●), especial (★) o ulti (⚡, violeta).

@@ -104,7 +104,8 @@ func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Fo
 	_fin_online = false
 	sala.mensaje_partida.connect(_mensaje_online)
 	sala.rival_se_fue.connect(_rival_desconectado)
-	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1},
+	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1,
+			"aspectos": cfg.get("aspectos", [])},
 			fuente, negrita)
 
 
@@ -151,6 +152,19 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	_manejar_eventos([{"tipo": "turno", "jugador": partida.activo, "turno": 1, "viento": partida.viento}])
 
 
+## Aspecto (skin) de cada jugador. Online llega en la configuración de la sala; en
+## local, el jugador 1 lleva el suyo, la IA uno al azar y en partidas de dos en el
+## mismo móvil el segundo también el elegido. Es solo dibujo: no entra en la partida.
+func _aspecto_de(j: JugadorSim) -> String:
+	var pj := str(j.personaje.get("id", "brasa"))
+	var lista: Array = config.get("aspectos", [])
+	if j.id < lista.size():
+		return Aspectos.validar(pj, str(lista[j.id]))
+	if _ia != null and j.id == _ia.id_jugador:
+		return Aspectos.para_ia(pj, semilla)
+	return Config.aspecto(pj)
+
+
 func _construir_escena() -> void:
 	for c in get_children():
 		c.queue_free()
@@ -162,7 +176,7 @@ func _construir_escena() -> void:
 	_fondo.configurar(partida.mapa)
 	capa_fondo.add_child(_fondo)
 	_terreno_render = TerrenoRender.new()
-	_terreno_render.configurar(partida.terreno, partida.mapa.get("paleta", {}))
+	_terreno_render.configurar(partida.terreno, partida.mapa)
 	add_child(_terreno_render)
 	_decorado = Decorado.new()
 	var apariciones: Array = []
@@ -173,6 +187,7 @@ func _construir_escena() -> void:
 	for j in partida.jugadores:
 		var r := PersonajeRender.new()
 		r.jugador = j
+		r.aspecto = _aspecto_de(j)
 		add_child(r)
 		_personajes.append(r)
 	_efectos = Efectos.new()

@@ -45,6 +45,7 @@
   "musica": "res://assets/audio/music/village.ogg",
   "ambiente": "polen",
   "paleta": {
+    "flor": "#E8705A",
     "musgo": "#7FB04A",
     "musgo_claro": "#A8CE68",
     "roca": "#675951",

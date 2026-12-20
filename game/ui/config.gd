@@ -9,6 +9,8 @@ static var musica: bool = true
 static var efectos: bool = true
 static var tutorial_visto: bool = false
 static var dificultad: int = 1
+## Aspecto (skin) elegido para cada campeón: {id_campeón: id_aspecto}.
+static var aspectos: Dictionary = {}
 
 
 static func cargar() -> void:
@@ -19,6 +21,10 @@ static func cargar() -> void:
 		efectos = bool(c.get_value("sonido", "efectos", true))
 		tutorial_visto = bool(c.get_value("general", "tutorial_visto", false))
 		dificultad = int(c.get_value("general", "dificultad", 1))
+		aspectos = {}
+		if c.has_section("aspectos"):
+			for pj in c.get_section_keys("aspectos"):
+				aspectos[pj] = str(c.get_value("aspectos", pj, Aspectos.ORIGINAL))
 	if idioma == "":
 		idioma = Textos.idioma_sistema()
 	Textos.cambiar_idioma(idioma)
@@ -32,7 +38,19 @@ static func guardar() -> void:
 	c.set_value("general", "dificultad", dificultad)
 	c.set_value("sonido", "musica", musica)
 	c.set_value("sonido", "efectos", efectos)
+	for pj in aspectos:
+		c.set_value("aspectos", pj, aspectos[pj])
 	c.save(RUTA)
+
+
+## Aspecto elegido para un campeón (el original si no eligió ninguno o ya no existe).
+static func aspecto(pj: String) -> String:
+	return Aspectos.validar(pj, str(aspectos.get(pj, Aspectos.ORIGINAL)))
+
+
+static func elegir_aspecto(pj: String, id: String) -> void:
+	aspectos[pj] = Aspectos.validar(pj, id)
+	guardar()
 
 
 ## Silencia los buses de audio según los ajustes.

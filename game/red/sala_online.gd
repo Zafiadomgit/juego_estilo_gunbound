@@ -9,8 +9,9 @@ extends Node
 ##   skyfire:sala:<CÓDIGO>    los dos jugadores de una sala
 ##
 ## Saludo en la sala:
-##   invitado → "hola"   {personaje, version}
-##   anfitrión → "inicio" {semilla, mapa, personajes, version}   (o "llena" / "version")
+##   invitado → "hola"   {personaje, aspecto, version}
+##   anfitrión → "inicio" {semilla, mapa, personajes, aspectos, version}
+## (el aspecto es la skin: solo cosmético, no entra en la simulación ni en el hash)   (o "llena" / "version")
 ## Durante la partida:
 ##   "entradas" {hasta, entradas}   (Lockstep)
 ##   "control"  {turno, hash}
@@ -145,7 +146,8 @@ func _al_unirse(canal: String) -> void:
 		estado.emit(Textos.t("ONLINE_ESPERANDO", [codigo]))
 	else:
 		estado.emit(Textos.t("ONLINE_SALUDANDO"))
-		rt.enviar(canal, "hola", {"id": mi_id, "personaje": personaje, "version": VERSION})
+		rt.enviar(canal, "hola", {"id": mi_id, "personaje": personaje,
+				"aspecto": Config.aspecto(personaje), "version": VERSION})
 
 
 func _al_cambiar_presencia(canal: String, presentes: Dictionary) -> void:
@@ -213,6 +215,8 @@ func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
 				"semilla": _rng.randi() & 0x7FFFFFFF,
 				"mapa": Datos.MAPAS[_rng.randi() % Datos.MAPAS.size()],
 				"personajes": [personaje, rival_pj],
+				"aspectos": [Config.aspecto(personaje),
+						Aspectos.validar(rival_pj, str(datos.get("aspecto", Aspectos.ORIGINAL)))],
 				"version": VERSION,
 				"para": _rival,
 			}
@@ -244,7 +248,8 @@ func _process(delta: float) -> void:
 		_reintento += delta
 		if _reintento >= 2.0:
 			_reintento = 0.0
-			rt.enviar(_canal_sala(), "hola", {"id": mi_id, "personaje": personaje, "version": VERSION})
+			rt.enviar(_canal_sala(), "hola", {"id": mi_id, "personaje": personaje,
+					"aspecto": Config.aspecto(personaje), "version": VERSION})
 
 
 func _empezar(datos: Dictionary, local: int) -> void:
@@ -253,7 +258,7 @@ func _empezar(datos: Dictionary, local: int) -> void:
 	for id in datos.get("personajes", ["brasa", "brasa"]):
 		ids.append(str(id))
 	empezar.emit({"semilla": int(datos.get("semilla", 1)), "mapa": str(datos.get("mapa", Datos.MAPAS[0])),
-			"personajes": ids, "local": local})
+			"personajes": ids, "local": local, "aspectos": datos.get("aspectos", [])})
 
 
 func _canal_sala() -> String:

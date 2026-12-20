@@ -11,7 +11,7 @@ const IDIOMAS: Array[String] = ["es", "en"]
 ## clave → [español, inglés]. Los %s / %d se rellenan con `Textos.t(clave, [args])`.
 const TABLA := {
 	# Menú principal
-	"SUBTITULO": ["Prototipo · Hito 4", "Prototype · Milestone 4"],
+	"SUBTITULO": ["Prototipo", "Prototype"],
 	"CAMPEONES": ["Campeones", "Champions"],
 	"ALEATORIO_DESC": ["Te toca uno al azar.", "You get a random one."],
 	"RECARGA": ["recarga %d turnos", "recharges in %d turns"],

@@ -55,6 +55,7 @@ func _init() -> void:
 	if generar:
 		_generar_vector()
 	_probar("Vector de referencia (para la versión en TypeScript)", _prueba_vector)
+	_probar("Aspectos: cada campeón tiene skins con todas sus texturas", _prueba_aspectos)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -747,6 +748,29 @@ func _prueba_racimo() -> String:
 	explosiones.sort()
 	if explosiones[4] - explosiones[0] < 60:
 		return "las esporas cayeron demasiado juntas: %s" % str(explosiones)
+	return ""
+
+
+func _prueba_aspectos() -> String:
+	for id in Datos.PERSONAJES:
+		var lista := Aspectos.ids(id)
+		if lista.size() < 3 or lista[0] != Aspectos.ORIGINAL:
+			return "%s: aspectos %s (hacen falta el original y al menos dos más)" % [id, lista]
+		for a: Dictionary in Aspectos.lista(id):
+			var nombre: Dictionary = a.get("nombre", {})
+			if str(nombre.get("es", "")) == "" or str(nombre.get("en", "")) == "":
+				return "%s/%s: falta el nombre en algún idioma" % [id, a["id"]]
+		for capa: Dictionary in RigCampeon._datos[id]["capas"]:
+			var original := load(str(capa["textura"])) as Texture2D
+			for aspecto in lista:
+				var ruta := Aspectos.textura(str(capa["textura"]), aspecto)
+				if not ResourceLoader.exists(ruta):
+					return "%s: falta %s" % [id, ruta]
+				if (load(ruta) as Texture2D).get_size() != original.get_size():
+					return "%s: %s no mide lo mismo que la capa original" % [id, ruta]
+		# Un aspecto desconocido (p. ej. de otra versión online) vuelve al original.
+		if Aspectos.validar(id, "no_existe") != Aspectos.ORIGINAL:
+			return "un aspecto desconocido no vuelve al original"
 	return ""
 
 

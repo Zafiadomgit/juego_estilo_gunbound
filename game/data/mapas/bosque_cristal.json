@@ -55,6 +55,7 @@
   "musica": "res://assets/audio/music/cristal.ogg",
   "ambiente": "cristal",
   "paleta": {
+    "flor": "#C9A6FF",
     "musgo": "#5FB3A1",
     "musgo_claro": "#9BE3D0",
     "roca": "#3F4566",

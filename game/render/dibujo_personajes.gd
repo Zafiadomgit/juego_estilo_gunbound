@@ -54,11 +54,14 @@ static func escala_para(id: String, lado: float) -> float:
 
 
 ## `retroceso` (0..1): empujón del arma al disparar (solo en la versión pintada).
+## `aspecto`: skin del campeón (solo en la versión pintada; "" = la elegida en Config).
 static func dibujar(ci: CanvasItem, id: String, t: float, angulo: float, destello: float,
-		espejo: float = 1.0, retroceso: float = 0.0) -> Vector2:
+		espejo: float = 1.0, retroceso: float = 0.0, aspecto: String = "") -> Vector2:
 	LUZ = Vector2(0.7 * espejo, -0.7)
 	if pintados and RigCampeon.tiene(id):
-		return RigCampeon.dibujar(ci, base, id, t, angulo, destello, retroceso)
+		if aspecto == "":
+			aspecto = Config.aspecto(id)
+		return RigCampeon.dibujar(ci, base, id, t, angulo, destello, retroceso, aspecto)
 	match id:
 		"cirro":
 			return _cirro(ci, t, angulo, destello)

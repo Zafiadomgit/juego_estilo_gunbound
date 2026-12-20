@@ -10,6 +10,8 @@ extends Node2D
 var jugador: JugadorSim
 var es_activo: bool = false
 var mostrar_guia: bool = false
+## Aspecto (skin) del campeón: solo cambia el dibujo.
+var aspecto: String = ""
 var _t: float = 0.0
 var _destello: float = 0.0
 var _retroceso: float = 0.0
@@ -49,7 +51,7 @@ func _draw() -> void:
 	var id: String = str(jugador.personaje.get("id", "brasa"))
 	# El retroceso se suaviza con una curva: golpe seco y vuelta lenta.
 	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello, m,
-			_retroceso * _retroceso)
+			_retroceso * _retroceso, aspecto)
 	boca_mundo = position + Vector2(boca.x * m, boca.y)
 	var rad := deg_to_rad(float(jugador.angulo))
 	var direccion := Vector2(cos(rad), -sin(rad))

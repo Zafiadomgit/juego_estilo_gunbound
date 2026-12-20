@@ -86,28 +86,43 @@ func _dibujar_isla() -> void:
 	for p in cuerpo:
 		sombra.append(p + Vector2(10, 14))
 	draw_colored_polygon(sombra, Color(tinta, 0.12))
-	# Contorno de tinta (el de abajo, desplazado, lo hace más grueso: el peso cae).
-	var c := Vector2(size.x / 2.0, size.y * 0.7)
-	for contorno in Geometry2D.offset_polygon(cuerpo, 3.5):
-		draw_colored_polygon(contorno, tinta)
-		var abajo := PackedVector2Array()
-		for p in contorno:
-			abajo.append(p + Vector2(0, 3))
-		draw_colored_polygon(abajo, tinta)
-	# Roca: tono de sombra y, encima, la parte iluminada desplazada hacia el sol.
+	# Contorno oscuro suave (estilo pintado: sin línea de tinta dura).
+	for contorno in Geometry2D.offset_polygon(cuerpo, 3.0):
+		draw_colored_polygon(contorno, Color(tinta, 0.6))
+	# Roca facetada como las islas del fondo: tiras de triángulos entre el borde de
+	# arriba y la panza, cada uno con su tono según mire hacia el sol (arriba a la
+	# derecha) o hacia la sombra.
 	draw_colored_polygon(cuerpo, Paleta.ROCA_SOMBRA)
-	var luz := PackedVector2Array()
-	for p in cuerpo:
-		luz.append(c + (p - c) * 0.9 + Vector2(10, -8))
-	draw_colored_polygon(luz, Paleta.ROCA)
-	# Estratos: líneas onduladas irregulares, solo dentro de la roca.
-	for k in 3:
-		var y := _forma_arriba[0].y + 30.0 + k * 26.0
-		var linea := PackedVector2Array()
-		for i in 18:
-			var x := lerpf(_forma_arriba[0].x + 30.0 + k * 25.0, _forma_arriba[_forma_arriba.size() - 1].x - 40.0 - k * 30.0, i / 17.0)
-			linea.append(Vector2(x, y + sin(i * 1.3 + k) * 3.0 + (i % 3) * 1.2))
-		draw_polyline(linea, Color(tinta, 0.22), 2.0)
+	var n := _forma_arriba.size()
+	var sol := Vector2(0.6, -0.8)
+	for i in n - 1:
+		var a := _forma_arriba[i] + Vector2(0, 8)
+		var b := _forma_arriba[i + 1] + Vector2(0, 8)
+		var c1 := _forma_abajo[n - 1 - i]
+		var d := _forma_abajo[n - 2 - i]
+		var medio_a := a.lerp(c1, 0.45 + 0.1 * sin(i * 2.1))
+		var medio_b := b.lerp(d, 0.45 + 0.1 * sin(i * 2.1 + 1.0))
+		for tri in [[a, b, medio_a], [b, medio_b, medio_a], [medio_a, medio_b, c1], [medio_b, d, c1]]:
+			var p0: Vector2 = tri[0]
+			var p1: Vector2 = tri[1]
+			var p2: Vector2 = tri[2]
+			var normal := (p1 - p0).cross(p2 - p0)
+			var lado := (p1 + p2 - p0 * 2.0).normalized()
+			var luz := clampf(0.5 + 0.5 * Vector2(lado.y, -lado.x).dot(sol) * signf(normal) + sin(i * 3.7) * 0.15, 0.0, 1.0)
+			var hondo := clampf((p0.y + p1.y + p2.y) / 3.0 / size.y - 0.62, 0.0, 0.4) * 1.4
+			var tono := Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, luz).lerp(Paleta.ROCA.lightened(0.15), maxf(luz - 0.7, 0.0) * 2.0)
+			draw_colored_polygon(PackedVector2Array(tri), tono.darkened(hondo))
+	# Panza más oscura y un filo de luz cálida en el lado del sol.
+	var panza := PackedVector2Array()
+	for i in range(_forma_abajo.size()):
+		panza.append(_forma_abajo[i])
+	for i in range(_forma_abajo.size() - 1, -1, -1):
+		panza.append(_forma_abajo[i] + Vector2(0, -10))
+	draw_colored_polygon(panza, Color(tinta, 0.25))
+	for i in range(n / 2, n - 1):
+		var k := float(i - n / 2) / float(n / 2)
+		draw_line(_forma_arriba[i] + Vector2(0, 10), _forma_arriba[i + 1] + Vector2(0, 10),
+				Color(Paleta.ORO_ATARDECER, 0.25 * k), 3.0)
 	# Gemas incrustadas (color de magma, como las vetas del terreno).
 	for g in [Vector2(0.3, 0.8), Vector2(0.62, 0.76), Vector2(0.48, 0.88)]:
 		var p := Vector2(size.x * g.x, size.y * g.y)
@@ -131,12 +146,14 @@ func _dibujar_isla() -> void:
 	var borde_hierba := PackedVector2Array()
 	for p in hierba:
 		borde_hierba.append(p + Vector2(0, 2.5))
-	draw_colored_polygon(borde_hierba, tinta)
+	draw_colored_polygon(borde_hierba, Color(tinta, 0.35))
 	draw_colored_polygon(hierba, Paleta.MUSGO)
 	var brillo := PackedVector2Array()
 	for p in _forma_arriba:
 		brillo.append(p + Vector2(0, -2))
 	draw_polyline(brillo, Paleta.MUSGO.lightened(0.35), 3.0)
+	# Brillo dorado del sol en la mitad derecha del césped.
+	draw_polyline(brillo.slice(brillo.size() / 2), Color(Paleta.ORO_ATARDECER, 0.45), 2.0)
 	for i in range(0, _forma_arriba.size() - 1):
 		var a := _forma_arriba[i]
 		for k in 2:
