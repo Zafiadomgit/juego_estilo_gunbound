@@ -13,6 +13,8 @@ static var dificultad: int = 1
 static var aspectos: Dictionary = {}
 ## Cinemáticas de las ultis: Cinematica.Modo (0 siempre, 1 solo la primera vez, 2 nunca).
 static var cinematicas: int = 0
+## Potenciadores elegidos la última vez (se repiten en la siguiente partida).
+static var potenciadores: Array = []
 ## Campeones cuya cinemática ya se vio alguna vez.
 static var cinematicas_vistas: Array = []
 
@@ -27,6 +29,7 @@ static func cargar() -> void:
 		dificultad = int(c.get_value("general", "dificultad", 1))
 		cinematicas = int(c.get_value("general", "cinematicas", 0))
 		cinematicas_vistas = Array(c.get_value("general", "cinematicas_vistas", []))
+		potenciadores = Array(c.get_value("general", "potenciadores", []))
 		aspectos = {}
 		if c.has_section("aspectos"):
 			for pj in c.get_section_keys("aspectos"):
@@ -44,6 +47,7 @@ static func guardar() -> void:
 	c.set_value("general", "dificultad", dificultad)
 	c.set_value("general", "cinematicas", cinematicas)
 	c.set_value("general", "cinematicas_vistas", cinematicas_vistas)
+	c.set_value("general", "potenciadores", potenciadores)
 	c.set_value("sonido", "musica", musica)
 	c.set_value("sonido", "efectos", efectos)
 	for pj in aspectos:

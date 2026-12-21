@@ -26,6 +26,8 @@ var _estado_online: Label
 var _modo_ia: bool = true
 var _nivel_ia: int = 1
 var _personajes: Array[String] = ["", ""]
+## Potenciadores elegidos por cada jugador (se empieza con los de la última vez).
+var _potenciadores: Array = [[], []]
 var _mapa: String = ""
 ## Pila de pantallas para el botón "Volver" (y el "atrás" de Android).
 var _historial: Array[Callable] = []
@@ -35,13 +37,12 @@ var _pantalla_actual: Callable
 func _ready() -> void:
 	Textos.registrar()
 	Config.cargar()
+	_potenciadores = [Config.potenciadores.duplicate(), Config.potenciadores.duplicate()]
 	_nivel_ia = Config.dificultad
-	_fuente = load("res://assets/fuentes/Fredoka-latin.woff2")
-	var variacion := FontVariation.new()
-	variacion.base_font = _fuente
-	variacion.variation_embolden = 0.6
-	_negrita = variacion
-	# Tema global: Fredoka en todos los textos.
+	# v0.7.3: fuente de píxel (Pixelify Sans, licencia OFL) en toda la interfaz.
+	_fuente = PixelUI.fuente(500)
+	_negrita = PixelUI.fuente(700)
+	# Tema global: la misma fuente en todos los textos.
 	_tema = Theme.new()
 	_tema.default_font = _negrita
 	_tema.default_font_size = 26
@@ -140,29 +141,14 @@ func _pantalla_inicio() -> void:
 	portada.fuente = _negrita
 	portada.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(portada)
-	# Logo pintado (v0.6.7); si faltase la imagen, el de texto con degradado.
-	var tex_logo := ArteHud.textura("res://assets/ui/logo.png")
-	if tex_logo:
-		var logo := TextureRect.new()
-		logo.texture = tex_logo
-		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.position = Vector2(40, 8)
-		logo.size = Vector2(470, 262)
-		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		# Brillo que barre el logo de vez en cuando (sombreador sobre la textura).
-		var brillo := ShaderMaterial.new()
-		brillo.shader = _SOMBREADOR_BRILLO
-		logo.material = brillo
-		_menu.add_child(logo)
-		_animar_logo(logo)
-	else:
-		var logo_texto := Logo.new()
-		logo_texto.fuente = _negrita
-		logo_texto.position = Vector2(64, 40)
-		logo_texto.size = Vector2(560, 180)
-		logo_texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_menu.add_child(logo_texto)
+	# Logo en píxel (v0.7.3), del mismo estilo que los botones.
+	var logo := LogoPixel.new()
+	logo.fuente = _negrita
+	logo.position = Vector2(40, 40)
+	logo.size = Vector2(470, 190)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(logo)
+	_animar_logo(logo)
 	var jugar := _boton_pintado(Textos.t("JUGAR").to_upper(), Textos.t("CONTRA_LA_IA"), Color("#F2643E"),
 			Color.WHITE, Vector2(430, 144), 58, func() -> void:
 				_modo_ia = true
@@ -204,15 +190,19 @@ func _pantalla_inicio() -> void:
 		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		aviso.add_theme_font_override("font", _negrita)
 		aviso.add_theme_font_size_override("font_size", 18)
-		var bola := StyleBoxFlat.new()
-		bola.bg_color = Paleta.CORAL
-		bola.set_corner_radius_all(15)
-		bola.border_color = Color.WHITE
-		bola.set_border_width_all(2)
-		aviso.add_theme_stylebox_override("normal", bola)
+		aviso.add_theme_color_override("font_color", PixelUI.PERGAMINO_CLARO)
+		aviso.add_theme_color_override("font_outline_color", PixelUI.TINTA)
+		aviso.add_theme_constant_override("outline_size", 5)
+
 		aviso.position = Vector2(60, -4)
 		aviso.size = Vector2(30, 30)
 		aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var insignia := Control.new()
+		insignia.position = aviso.position
+		insignia.size = aviso.size
+		insignia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		insignia.draw.connect(func() -> void: PixelUI.redondo(insignia, Vector2(15, 15), 42, "rojo"))
+		pase.add_child(insignia)
 		pase.add_child(aviso)
 	_menu.add_child(pase)
 	# Los botones entran escalonados desde la izquierda.
@@ -241,19 +231,16 @@ func _animar_logo(logo: Control) -> void:
 	var reposo := logo.position
 	logo.pivot_offset = logo.size * 0.5
 	logo.position = reposo + Vector2(0, -60)
-	logo.scale = Vector2(0.8, 0.8)
 	logo.modulate.a = 0.0
 	var entrada := logo.create_tween().set_parallel()
 	entrada.tween_property(logo, "position", reposo, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	entrada.tween_property(logo, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	entrada.tween_property(logo, "modulate:a", 1.0, 0.3)
 	entrada.chain().tween_callback(func() -> void:
 		var flota := logo.create_tween().set_loops()
-		flota.tween_property(logo, "position:y", reposo.y - 5.0, 1.8).set_trans(Tween.TRANS_SINE)
-		flota.tween_property(logo, "position:y", reposo.y + 2.0, 1.8).set_trans(Tween.TRANS_SINE)
-		var mece := logo.create_tween().set_loops()
-		mece.tween_property(logo, "rotation", deg_to_rad(0.8), 2.6).set_trans(Tween.TRANS_SINE)
-		mece.tween_property(logo, "rotation", deg_to_rad(-0.8), 2.6).set_trans(Tween.TRANS_SINE))
+		# Flota a saltos de un píxel del dibujo (3 px), como en los juegos de píxel.
+		flota.tween_property(logo, "position:y", reposo.y - 3.0, 0.9).set_delay(0.9)
+		flota.tween_property(logo, "position:y", reposo.y, 0.9).set_delay(0.9)
+		pass)
 
 
 ## Entrada de un botón: se desliza desde la izquierda con un pequeño rebote.
@@ -267,28 +254,31 @@ func _entrar_desde_izquierda(b: Control, retraso: float) -> void:
 	tw.tween_property(b, "modulate:a", 1.0, 0.25).set_delay(retraso)
 
 
-## Botón de pastilla pintada (marco de latón del kit del HUD), con el interior teñido
-## de `color` y el texto encima; `sub` es una línea pequeña opcional debajo.
-func _boton_pintado(texto: String, sub: String, color: Color, color_texto: Color, tam: Vector2,
-		tam_texto: int, accion: Callable) -> TextureButton:
-	var b := TextureButton.new()
-	b.texture_normal = ArteHud.tenida("pastilla", color)
-	b.texture_pressed = ArteHud.tenida("pastilla", color.darkened(0.15))
-	b.texture_hover = ArteHud.tenida("pastilla", color.lightened(0.06))
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_SCALE
+## Botón de placa de madera (píxel, v0.7.3) con la cara del color más parecido a
+## `color` y el texto encima; `sub` es una línea pequeña opcional debajo.
+func _boton_pintado(texto: String, sub: String, color: Color, _color_texto: Color, tam: Vector2,
+		tam_texto: int, accion: Callable) -> Button:
+	var b := Button.new()
+	var cara := Estilo.cara_de(color)
+	b.add_theme_stylebox_override("normal", PixelUI.caja_placa(cara))
+	b.add_theme_stylebox_override("hover", PixelUI.caja_placa(cara))
+	b.add_theme_stylebox_override("pressed", PixelUI.caja_placa(cara, true))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.size = tam
 	b.custom_minimum_size = tam
 	b.pressed.connect(accion)
+	var claro := cara in ["crema", "oro", "apagado"]
+	var col := PixelUI.TINTA if claro else PixelUI.PERGAMINO_CLARO
 	var caja := VBoxContainer.new()
 	caja.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	caja.offset_bottom = -6
 	caja.alignment = BoxContainer.ALIGNMENT_CENTER
-	caja.add_theme_constant_override("separation", -8)
+	caja.add_theme_constant_override("separation", -4)
 	caja.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(caja)
-	caja.add_child(_etiqueta(texto, tam_texto, color_texto))
+	caja.add_child(_etiqueta(texto, tam_texto, col))
 	if sub != "":
-		caja.add_child(_etiqueta(sub, 18, color_texto))
+		caja.add_child(_etiqueta(sub, 18, col))
 	return b
 
 
@@ -304,57 +294,38 @@ func _etiqueta(texto: String, tam: int, color: Color) -> Label:
 	l.add_theme_color_override("font_color", color)
 	if color.get_luminance() > 0.6:
 		# Texto claro sobre color: contorno de tinta para que se lea.
-		l.add_theme_color_override("font_outline_color", Color("#26141C"))
-		l.add_theme_constant_override("outline_size", maxi(4, tam / 8))
+		l.add_theme_color_override("font_outline_color", PixelUI.TINTA)
+		l.add_theme_constant_override("outline_size", maxi(6, tam / 6))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
 
-## Icono pintado que asoma por el extremo izquierdo de una pastilla; el texto se
-## corre a la derecha para dejarle sitio.
-func _poner_icono(boton: TextureButton, nombre: String) -> void:
-	var tex := ArteHud.icono(nombre)
-	if tex == null:
-		return
-	var icono := TextureRect.new()
-	icono.texture = tex
-	icono.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icono.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icono.position = Vector2(-16, -6)
-	icono.size = Vector2(64, 64)
+## Icono de píxel a la izquierda de una placa; el texto se corre a la derecha.
+func _poner_icono(boton: Control, nombre: String) -> void:
+	var icono := Control.new()
+	icono.position = Vector2(8, 10)
+	icono.size = Vector2(48, 48)
 	icono.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icono.draw.connect(func() -> void: PixelUI.icono(icono, nombre, Vector2(24, 24)))
 	boton.add_child(icono)
 	var caja := boton.get_child(0) as Control
-	caja.offset_left = 36
+	caja.offset_left = 44
 	caja.offset_right = -6
 
 
-## Botón redondo de utilidad (84 px) con un icono pintado y su nombre debajo. Sin
-## icono (`""`) dibuja un engranaje (Ajustes: aún no hay icono pintado para eso).
+## Botón redondo de utilidad (medallón de píxel) con su icono y el nombre debajo.
 func _boton_redondo(icono: String, texto: String, accion: Callable) -> Control:
 	var raiz := Control.new()
 	raiz.size = Vector2(84, 112)
-	var b := TextureButton.new()
-	b.texture_normal = ArteHud.tenida("boton", Paleta.CREMA_SOL)
-	b.texture_pressed = ArteHud.tenida("boton", Paleta.CREMA_SOL.darkened(0.15))
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_SCALE
+	var b := BaseButton.new()
 	b.size = Vector2(84, 84)
 	b.pressed.connect(accion)
+	b.draw.connect(func() -> void:
+		var abajo := 3.0 if b.button_pressed or b.get_draw_mode() == BaseButton.DRAW_PRESSED else 0.0
+		PixelUI.redondo(b, Vector2(42, 42 + abajo), 78)
+		PixelUI.icono(b, icono, Vector2(42, 40 + abajo)))
 	raiz.add_child(b)
-	var dibujo := Control.new()
-	dibujo.size = Vector2(84, 84)
-	dibujo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex := ArteHud.icono(icono) if icono != "" else null
-	dibujo.draw.connect(func() -> void:
-		if tex:
-			dibujo.draw_texture_rect(tex, Rect2(Vector2(17, 17), Vector2(50, 50)), false)
-		else:
-			_engranaje(dibujo, Vector2(42, 42), 19.0))
-	b.add_child(dibujo)
-	var l := _etiqueta(texto, 17, Color.WHITE)
-	l.add_theme_color_override("font_outline_color", Color("#26141C"))
-	l.add_theme_constant_override("outline_size", 5)
+	var l := _etiqueta(texto, 17, PixelUI.PERGAMINO_CLARO)
 	l.position = Vector2(-20, 86)
 	l.size = Vector2(124, 24)
 	raiz.add_child(l)
@@ -406,11 +377,40 @@ func _pantalla_personaje(indice: int) -> void:
 		_personajes[indice] = "brasa"
 	var caja := _plantel(titulo, _personajes[indice], indice == 1, func(id: String) -> void:
 		_personajes[indice] = id)
-	caja.add_child(_barra_inferior(func() -> void:
+	var barra := _barra_inferior(func() -> void:
 		if indice == 0:
 			_ir_a(_pantalla_personaje.bind(1))
 		else:
-			_ir_a(_pantalla_mapa)))
+			_ir_a(_pantalla_mapa))
+	# Potenciadores de este jugador (la IA elige los suyos sola).
+	if not (_modo_ia and indice == 1):
+		_poner_selector(barra, _potenciadores[indice], func(lista: Array[String]) -> void:
+			_potenciadores[indice] = lista
+			Config.potenciadores = lista
+			Config.guardar())
+	caja.add_child(barra)
+
+
+## Selector de potenciadores a la izquierda de la barra de abajo.
+func _poner_selector(barra: Control, elegidos: Array, al_cambiar: Callable) -> void:
+	var sel := SelectorPotenciadores.new()
+	sel.fuente = _negrita
+	sel.anfitrion = _capa_menu
+	sel.elegidos = Partida.potenciadores_validos(elegidos)
+	sel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	sel.cambiado.connect(func(lista: Array[String]) -> void:
+		_sonido.sfx("click", -6.0)
+		al_cambiar.call(lista))
+	var hueco := Control.new()
+	hueco.custom_minimum_size = Vector2(48, 0)
+	barra.add_child(hueco)
+	barra.move_child(hueco, 0)
+	barra.add_child(sel)
+	barra.move_child(sel, 1)
+	var empuje := Control.new()
+	empuje.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	barra.add_child(empuje)
+	barra.move_child(empuje, 2)
 
 
 ## Galería de campeones: la misma ficha, solo para mirar.
@@ -568,15 +568,9 @@ func _pantalla_online() -> void:
 	campo.custom_minimum_size = Vector2(260, 64)
 	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	campo.add_theme_font_size_override("font_size", 30)
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(Estilo.FONDO, 0.92)
-	estilo.set_corner_radius_all(32)
-	estilo.set_border_width_all(3)
-	estilo.border_color = Estilo.FILO
-	campo.add_theme_stylebox_override("normal", estilo)
-	var foco := estilo.duplicate() as StyleBoxFlat
-	foco.border_color = Paleta.AZUL_EQUIPO
-	campo.add_theme_stylebox_override("focus", foco)
+	# Ranura de pergamino hundida (píxel); el cursor ya marca el foco.
+	campo.add_theme_stylebox_override("normal", PixelUI.caja("ranura", 18))
+	campo.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	campo.add_theme_color_override("font_color", Estilo.TEXTO)
 	campo.add_theme_color_override("font_placeholder_color", Estilo.TEXTO_SUAVE)
 	campo.add_theme_color_override("caret_color", Estilo.FILO)
@@ -598,7 +592,11 @@ func _pantalla_online() -> void:
 func _pantalla_personaje_online() -> void:
 	var caja := _plantel(Textos.t("ELIGE_PERSONAJE"), _pj_online, false, func(id: String) -> void:
 		_pj_online = id)
-	caja.add_child(_barra_inferior(_volver, Textos.t("LISTO")))
+	var barra := _barra_inferior(_volver, Textos.t("LISTO"))
+	_poner_selector(barra, Config.potenciadores, func(lista: Array[String]) -> void:
+		Config.potenciadores = lista
+		Config.guardar())
+	caja.add_child(barra)
 
 
 ## Crea una sala nueva (cierra la anterior, si la había) y engancha sus señales.
@@ -644,7 +642,15 @@ func _jugar() -> void:
 		if ids[i] == "":
 			ids[i] = Datos.PERSONAJES[rng.randi() % Datos.PERSONAJES.size()]
 	var mapa := _mapa if _mapa != "" else Datos.MAPAS[rng.randi() % Datos.MAPAS.size()]
-	var config := {"mapa": mapa, "personajes": ids, "ia": _nivel_ia if _modo_ia else -1}
+	# Potenciadores: los elegidos por cada jugador; la IA coge tres al azar.
+	var pots: Array = [Partida.potenciadores_validos(_potenciadores[0]), Partida.potenciadores_validos(_potenciadores[1])]
+	if _modo_ia:
+		var bolsa: Array = Partida.ITEMS.duplicate()
+		var ia_pots: Array[String] = []
+		while ia_pots.size() < Partida.POTENCIADORES_A_ELEGIR:
+			ia_pots.append(bolsa.pop_at(rng.randi() % bolsa.size()))
+		pots[1] = ia_pots
+	var config := {"mapa": mapa, "personajes": ids, "ia": _nivel_ia if _modo_ia else -1, "potenciadores": pots}
 	_capa_menu.queue_free()
 	_juego = Juego.new()
 	add_child(_juego)
@@ -665,30 +671,25 @@ func _titulo(texto: String, tam: int, contorno: int, color: Color = Paleta.CREMA
 	return l
 
 
-## Botón de texto. Los claros (crema, nube) son de cristal oscuro con filo de oro;
-## los de color (coral, azul…) son pastillas de ese color.
-func _boton(texto: String, fondo: Color, color_texto: Color, accion: Callable,
-		tam: Vector2 = Vector2(260, 72), tam_texto: int = 32) -> Button:
+## Botón de texto: placa de madera con remaches y la cara del color más parecido a
+## `fondo` (crema, rojo, azul, verde…). Texto de tinta en las claras y de papel con
+## contorno en las de color.
+func _boton(texto: String, fondo: Color, _color_texto: Color, accion: Callable,
+		tam: Vector2 = Vector2(260, 72), tam_texto: int = 28) -> Button:
 	var b := Button.new()
 	b.text = texto
 	b.custom_minimum_size = tam
 	b.add_theme_font_size_override("font_size", tam_texto)
-	var claro := fondo.get_luminance() > 0.7
-	var texto_color := Estilo.TEXTO if claro else color_texto
+	var cara := Estilo.cara_de(fondo)
+	var claro := cara in ["crema", "oro", "apagado"]
 	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(estado, texto_color)
-	b.add_theme_color_override("font_outline_color", Color("#0B1020"))
-	b.add_theme_constant_override("outline_size", 6)
-	var normal := Estilo.estilo_panel(int(tam.y / 2.0), Estilo.FILO if claro else fondo.darkened(0.45),
-			Estilo.FONDO if claro else fondo, 0.92, 10)
-	var encima := normal.duplicate() as StyleBoxFlat
-	encima.bg_color = normal.bg_color.lightened(0.08)
-	var pulsado := normal.duplicate() as StyleBoxFlat
-	pulsado.bg_color = normal.bg_color.darkened(0.15)
-	pulsado.shadow_offset = Vector2(0, 2)
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", encima)
-	b.add_theme_stylebox_override("pressed", pulsado)
+		b.add_theme_color_override(estado, PixelUI.TINTA if claro else PixelUI.PERGAMINO_CLARO)
+	if not claro:
+		b.add_theme_color_override("font_outline_color", PixelUI.TINTA)
+		b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_stylebox_override("normal", PixelUI.caja_placa(cara))
+	b.add_theme_stylebox_override("hover", PixelUI.caja_placa(cara))
+	b.add_theme_stylebox_override("pressed", PixelUI.caja_placa(cara, true))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(accion)
 	return b
@@ -724,23 +725,28 @@ func _cabecera(caja: VBoxContainer, titulo: String, sub: String = "") -> void:
 	volver.size = Vector2(78, 78)
 	volver.pressed.connect(_volver)
 	_menu.add_child(volver)
-	var t := _etiqueta(titulo.to_upper(), 50, Estilo.TEXTO)
+	var t := _etiqueta(titulo.to_upper(), 50, PixelUI.PERGAMINO_CLARO)
 	t.add_theme_constant_override("outline_size", 12)
-	t.add_theme_color_override("font_outline_color", Color("#0B1020"))
-	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
-	t.add_theme_constant_override("shadow_offset_y", 5)
+	t.add_theme_color_override("font_outline_color", PixelUI.TINTA)
+	t.add_theme_color_override("font_shadow_color", PixelUI.LACRE)
+	t.add_theme_constant_override("shadow_offset_x", 0)
+	t.add_theme_constant_override("shadow_offset_y", 6)
+	t.add_theme_constant_override("shadow_outline_size", 12)
 	t.position = Vector2(128, 14)
 	_menu.add_child(t)
 	if sub != "":
-		var l := _etiqueta(sub, 22, Estilo.FILO)
+		var l := _etiqueta(sub, 22, PixelUI.LATON_CLARO)
 		l.position = Vector2(132, 76)
 		_menu.add_child(l)
-	# Línea dorada que remata la cabecera.
-	var linea := ColorRect.new()
-	linea.color = Color(Estilo.FILO, 0.55)
-	linea.position = Vector2(128, 108)
-	linea.size = Vector2(420, 3)
+	# Línea de puntos de tinta que remata la cabecera.
+	var linea := Control.new()
+	linea.position = Vector2(129, 108)
+	linea.size = Vector2(420, 6)
 	linea.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linea.draw.connect(func() -> void:
+		for x in range(0, 420, 12):
+			linea.draw_rect(Rect2(Vector2(x, 0), Vector2(6, 6)), PixelUI.TINTA)
+			linea.draw_rect(Rect2(Vector2(x, 0), Vector2(3, 3)), PixelUI.LATON_CLARO))
 	_menu.add_child(linea)
 
 
@@ -781,11 +787,7 @@ class BotonVolver extends Control:
 	func _draw() -> void:
 		var c := size / 2.0 + Vector2(0, 3.0 if _abajo else 0.0)
 		Estilo.boton_redondo(self, c, size.x / 2.0)
-		var tex := ArteHud.icono("izquierda")
-		if tex:
-			ArteHud.dibujar_icono(self, tex, c, size.x * 0.5)
-		else:
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-14, 0), c + Vector2(8, -14), c + Vector2(8, 14)]), Estilo.TEXTO)
+		PixelUI.icono(self, "izquierda", c)
 
 
 ## Botón principal de avanzar: pastilla coral brillante con texto y flecha, que late.
@@ -811,23 +813,22 @@ class BotonPrincipal extends Control:
 			accept_event()
 
 	func _draw() -> void:
-		var late := 1.0 + 0.025 * sin(_t * 4.0)
+		# Placa roja; la flecha avanza y vuelve a saltos de un píxel para decir "aquí".
 		var r := Rect2(Vector2.ZERO, size)
-		r = Rect2(r.get_center() - r.size * late / 2.0, r.size * late)
 		Estilo.pastilla(self, r, Paleta.CORAL, _abajo)
-		var dy := 3.0 if _abajo else 0.0
+		var dy := 3.0 if _abajo else -1.0
 		var tam := 32
 		var w := fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-		var x := r.get_center().x - (w + 34) / 2.0
-		Estilo.texto(self, fuente, Vector2(x, r.get_center().y + 12 + dy), texto, tam, Color.WHITE, -1,
-				HORIZONTAL_ALIGNMENT_LEFT, 7)
-		var p := Vector2(x + w + 22, r.get_center().y + dy)
-		var flecha := PackedVector2Array([p + Vector2(12, 0), p + Vector2(-4, -13), p + Vector2(-4, 13)])
-		var sombra := PackedVector2Array()
-		for q in flecha:
-			sombra.append(q + Vector2(0, 3))
-		draw_colored_polygon(sombra, Color(0, 0, 0, 0.35))
-		draw_colored_polygon(flecha, Color.WHITE)
+		var x := roundf(r.get_center().x - (w + 34) / 2.0)
+		Estilo.texto(self, fuente, Vector2(x, r.get_center().y + 11 + dy), texto, tam, PixelUI.PERGAMINO_CLARO, -1,
+				HORIZONTAL_ALIGNMENT_LEFT, 6)
+		var p := Vector2(x + w + 18 + (3.0 if int(_t * 3.0) % 2 == 0 else 0.0), r.get_center().y - 13 + dy).round()
+		for k in 5:
+			var alto := 27 - k * 6
+			draw_rect(Rect2(p + Vector2(k * 3 - 3, 13 - alto / 2.0 - 3), Vector2(6, alto + 6)).abs(), PixelUI.TINTA)
+		for k in 4:
+			var alto := 21 - k * 6
+			draw_rect(Rect2(p + Vector2(k * 3, 13 - alto / 2.0), Vector2(3, alto)), PixelUI.PERGAMINO_CLARO)
 
 
 ## Tarjeta de la clasificatoria: emblema de la liga, puntos, récord y botón de jugar.

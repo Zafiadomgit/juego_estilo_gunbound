@@ -163,17 +163,17 @@ func _construir() -> void:
 	_banner.size = Vector2(900, 80)
 	_anclar(_banner, Control.PRESET_CENTER, Vector2(-450, -170))
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.add_theme_constant_override("outline_size", 14)
+	_banner.add_theme_constant_override("outline_size", 12)
 	_banner.add_theme_color_override("font_outline_color", Paleta.TINTA)
 	_banner.modulate.a = 0.0
 	add_child(_banner)
 	# Ítems: columna a la izquierda, a media altura.
-	for i in Partida.ITEMS.size():
-		var item: String = Partida.ITEMS[i]
+	# Una ranura por potenciador elegido; el icono depende del jugador del turno.
+	for i in Partida.POTENCIADORES_A_ELEGIR:
 		var b := _boton("", Vector2(78, 78), Control.PRESET_CENTER_LEFT, Vector2(22, -150 + i * 90))
 		b.redondo = true
-		b.icono_item = item
-		b.presionado.connect(func() -> void: item_pedido.emit(item))
+		b.icono_item = Partida.ITEMS_POR_DEFECTO[i]
+		b.presionado.connect(func() -> void: item_pedido.emit(b.icono_item))
 		_botones_item.append(b)
 	# Pausa (arriba, junto al viento).
 	var pausa := _boton("Ⅱ", Vector2(64, 64), Control.PRESET_CENTER_TOP, Vector2(186, 30))
@@ -204,11 +204,9 @@ func _construir_panel_fin() -> void:
 	var caja := VBoxContainer.new()
 	caja.add_theme_constant_override("separation", 18)
 	_texto_fin = _etiqueta("", 46, Estilo.TEXTO)
-	_texto_fin.add_theme_constant_override("outline_size", 10)
-	_texto_fin.add_theme_color_override("font_outline_color", Color("#0B1020"))
 	_texto_fin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caja.add_child(_texto_fin)
-	_texto_xp = _etiqueta("", 24, Color("#F2B84B"))
+	_texto_xp = _etiqueta("", 22, PixelUI.LACRE)
 	_texto_xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_texto_xp.visible = false
 	caja.add_child(_texto_xp)
@@ -231,7 +229,7 @@ func _construir_panel_fin() -> void:
 	_panel_fin.visible = false
 	# Velo oscuro detrás del panel: el combate queda de fondo y el resumen se lee mejor.
 	_velo_fin = ColorRect.new()
-	_velo_fin.color = Color(Paleta.TINTA, 0.45)
+	_velo_fin.color = Color(PixelUI.TINTA, 0.55)
 	_velo_fin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_velo_fin.mouse_filter = Control.MOUSE_FILTER_STOP
 	_velo_fin.visible = false
@@ -354,12 +352,18 @@ func _process(delta: float) -> void:
 	_boton_especial.deshabilitado = not puede or j.enfriamiento_especial > 0
 	_boton_especial.id_personaje = str(j.personaje.get("id", "brasa"))
 	_nombre_especial.text = Textos.nombre_ataque(j.personaje["especial"])
-	for b in _botones_item:
+	for i in _botones_item.size():
+		var b := _botones_item[i]
+		b.visible = i < j.potenciadores.size()
+		if b.visible:
+			b.icono_item = j.potenciadores[i]
 		var quedan: int = int(j.items.get(b.icono_item, 0))
 		b.cantidad = quedan
 		b.deshabilitado = not puede or j.item_usado or quedan <= 0
 		b.ignorar = bloqueado
-		b.activo = (b.icono_item == "doble" and j.doble_pendiente) or (b.icono_item == "escudo" and j.escudo > 0)
+		b.activo = (b.icono_item == "doble" and j.doble_pendiente) or (b.icono_item == "escudo" and j.escudo > 0) \
+				or (b.icono_item == "salto" and j.salto_pendiente) or (b.icono_item == "espejo" and j.espejo) \
+				or (b.icono_item == "vampiro" and j.vampiro_pendiente)
 	_aviso_ia.visible = ia_pensando and partida.fase == Partida.Fase.APUNTAR
 	_boton_especial.activo = especial_activo
 	_boton_ulti.activo = ulti_activa
@@ -416,20 +420,17 @@ func _boton_texto(texto: String, fondo: Color, color_texto: Color) -> Button:
 	b.custom_minimum_size = Vector2(200, 72)
 	b.add_theme_font_override("font", fuente_negrita)
 	b.add_theme_font_size_override("font_size", 30)
-	var claro := fondo.get_luminance() > 0.7
+	# v0.7.3: placa de madera con la cara del color del botón.
+	var cara := Estilo.cara_de(fondo)
+	var claro := cara in ["crema", "oro"]
 	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(estado, Estilo.TEXTO if claro else color_texto)
-	b.add_theme_color_override("font_outline_color", Color("#0B1020"))
-	b.add_theme_constant_override("outline_size", 6)
-	var normal := Estilo.estilo_panel(36, Estilo.FILO if claro else fondo.darkened(0.45),
-			Estilo.FONDO_ALTO if claro else fondo, 0.95, 10)
-	var encima := normal.duplicate() as StyleBoxFlat
-	encima.bg_color = normal.bg_color.lightened(0.08)
-	var pulsado := normal.duplicate() as StyleBoxFlat
-	pulsado.bg_color = normal.bg_color.darkened(0.15)
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", encima)
-	b.add_theme_stylebox_override("pressed", pulsado)
+		b.add_theme_color_override(estado, PixelUI.TINTA if claro else PixelUI.PERGAMINO_CLARO)
+	if not claro:
+		b.add_theme_color_override("font_outline_color", PixelUI.TINTA)
+		b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_stylebox_override("normal", PixelUI.caja_placa(cara))
+	b.add_theme_stylebox_override("hover", PixelUI.caja_placa(cara))
+	b.add_theme_stylebox_override("pressed", PixelUI.caja_placa(cara, true))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return b
 
@@ -438,20 +439,11 @@ func _boton_texto(texto: String, fondo: Color, color_texto: Color) -> Button:
 ## o crema redondeada con contorno de tinta si no. Las cajas muy pequeñas (radio
 ## menor de 20) siguen siendo planas: el marco no cabe.
 static func _estilo_caja(color: Color, radio: int) -> StyleBox:
-	# v0.7.1: las cajas claras son de cristal oscuro con filo de oro (Estilo).
+	# v0.7.3: todo es píxel. Las cajas claras son pergamino con marco de madera; las
+	# de color, una placa de la cara más parecida (ver Estilo.cara_de).
 	if color.get_luminance() > 0.7:
 		return Estilo.estilo_panel(radio, Estilo.FILO, Estilo.FONDO, 0.92, 24)
-	if radio >= 20 and ArteHud.disponible():
-		return ArteHud.estilo(color).duplicate()
-	var e := StyleBoxFlat.new()
-	e.bg_color = color
-	e.set_corner_radius_all(radio)
-	e.border_color = Paleta.TINTA
-	e.set_border_width_all(3)
-	e.shadow_color = Color(Paleta.TINTA, 0.25)
-	e.shadow_offset = Vector2(0, 5)
-	e.shadow_size = 2
-	return e
+	return PixelUI.caja_placa(Estilo.cara_de(color), false, 14)
 
 
 ## Caja redondeada de las piezas del HUD (crema con contorno de tinta).
@@ -464,10 +456,12 @@ static func dibujar_caja(c: CanvasItem, rect: Rect2, radio: float, color: Color 
 
 
 # --- Piezas del HUD ---------------------------------------------------------------
+# v0.7.3: todo en píxel-art de pergamino (PixelUI). Nada de degradados ni brillos
+# suaves: marcos de madera, papel, tinta y medallones con tachas de latón.
 
-## Placa de jugador (v0.7.1): medallón con el retrato del campeón y aro del color del
-## equipo, nombre, vida con número y, finas debajo, combustible y carga de la ulti.
-## La del jugador 2 va en espejo (retrato a la derecha). La del turno brilla.
+## Placa de jugador: medallón con el campeón (cara del color del equipo), nombre, vida
+## con número y, finas debajo, combustible y carga de la ulti. La del jugador 2 va en
+## espejo. La del turno tiene las cantoneras del color del equipo y una flecha encima.
 class TarjetaJugador extends Control:
 	var hud: Hud
 	var jugador: JugadorSim
@@ -478,69 +472,56 @@ class TarjetaJugador extends Control:
 		var equipo := Paleta.equipo(jugador.equipo)
 		var t := Time.get_ticks_msec() / 1000.0
 		var f := hud.fuente_negrita
-		var placa := Rect2(Vector2(44, 10), Vector2(size.x - 48, size.y - 20)) if not derecha \
-				else Rect2(Vector2(4, 10), Vector2(size.x - 48, size.y - 20))
-		if activo:
-			var e := StyleBoxFlat.new()
-			e.bg_color = Color(equipo, 0.25 + 0.12 * sin(t * 4.0))
-			e.set_corner_radius_all(24)
-			e.draw(get_canvas_item(), placa.grow(6))
-		Estilo.panel(self, placa, 18, equipo if activo else Estilo.FILO_OSCURO.lightened(0.2), 0.86, 3.0)
-		# Medallón del retrato, por fuera del borde de la placa.
-		var c := Vector2(48, size.y / 2.0) if not derecha else Vector2(size.x - 48, size.y / 2.0)
-		draw_circle(c + Vector2(0, 4), 46, Estilo.SOMBRA)
-		draw_circle(c, 46, equipo.darkened(0.5))
-		draw_circle(c, 42, equipo)
-		draw_circle(c, 37, equipo.darkened(0.55))
-		draw_circle(c + Vector2(0, -6), 30, equipo.darkened(0.3))
+		var placa := Rect2(Vector2(57, 6), Vector2(size.x - 60, size.y - 12)) if not derecha \
+				else Rect2(Vector2(3, 6), Vector2(size.x - 60, size.y - 12))
+		Estilo.panel(self, placa, 0, equipo if activo else PixelUI.LATON)
+		# Medallón del retrato, montado sobre el borde de la placa.
+		var c := Vector2(51, size.y / 2.0) if not derecha else Vector2(size.x - 51, size.y / 2.0)
+		PixelUI.redondo(self, c, 96, "azul" if jugador.equipo == 0 else "rojo")
 		var id := str(jugador.personaje.get("id", "brasa"))
-		var e2 := DibujoPersonajes.escala_para(id, 64.0)
-		DibujoPersonajes.transformar(self, c + Vector2(0, 30), 0.0, Vector2(e2 * (-1.0 if derecha else 1.0), e2))
+		var e2 := DibujoPersonajes.escala_para(id, 58.0)
+		DibujoPersonajes.transformar(self, c + Vector2(0, 26), 0.0, Vector2(e2 * (-1.0 if derecha else 1.0), e2))
 		DibujoPersonajes.dibujar(self, id, t, 35.0, 0.0)
 		draw_set_transform(Vector2.ZERO)
-		# Marca de equipo (círculo / rombo) sobre el medallón.
-		var m := c + Vector2(30 if not derecha else -30, 30)
-		if jugador.equipo == 0:
-			draw_circle(m, 11, Color("#0B1020"))
-			draw_circle(m, 8, equipo)
-		else:
-			draw_colored_polygon(PackedVector2Array([m + Vector2(0, -13), m + Vector2(13, 0),
-					m + Vector2(0, 13), m + Vector2(-13, 0)]), Color("#0B1020"))
-			draw_colored_polygon(PackedVector2Array([m + Vector2(0, -9), m + Vector2(9, 0),
-					m + Vector2(0, 9), m + Vector2(-9, 0)]), equipo)
+		# Flecha de turno que bota encima del medallón.
+		if activo:
+			var y := -4.0 + roundf(absf(sin(t * 4.0)) * 2.0) * PixelUI.P
+			PixelUI.icono_girado(self, "izquierda", c + Vector2(0, y + 62), PI / 2.0)
 		# Textos y barras.
-		var x0 := placa.position.x + (54.0 if not derecha else 14.0)
-		var ancho := placa.size.x - 68.0
+		var x0 := placa.position.x + (48.0 if not derecha else 18.0)
+		var ancho := placa.size.x - 69.0
 		var alin := HORIZONTAL_ALIGNMENT_LEFT if not derecha else HORIZONTAL_ALIGNMENT_RIGHT
 		var nombre := "%s · %s" % [hud.nombres[jugador.id], jugador.personaje["nombre"]]
-		Estilo.texto(self, f, Vector2(x0, placa.position.y + 27), nombre, 19, Estilo.TEXTO, ancho, alin)
+		PixelUI.texto(self, f, Vector2(x0, placa.position.y + 34), nombre, 18, PixelUI.TINTA, ancho, alin)
 		var k_vida := float(jugador.vida) / float(jugador.vida_max)
-		var color_vida := Color("#6FCF5A") if k_vida > 0.5 else (Color("#F2B84B") if k_vida > 0.25 else Color("#F0604A"))
-		var barra := Rect2(Vector2(x0, placa.position.y + 36), Vector2(ancho, 16))
-		Estilo.barra(self, barra, k_vida, color_vida)
-		var cifra := str(jugador.vida)
-		Estilo.texto(self, f, barra.position + Vector2(0, 14), cifra, 14, Color.WHITE, ancho - 8,
-				HORIZONTAL_ALIGNMENT_RIGHT if not derecha else HORIZONTAL_ALIGNMENT_LEFT)
-		var mitad := (ancho - 8.0) / 2.0
+		var color_vida := Color("#6EAA40") if k_vida > 0.5 else (Color("#E8B24C") if k_vida > 0.25 else Color("#C8343A"))
+		var barra := Rect2(Vector2(x0, placa.position.y + 41), Vector2(snappedf(ancho, 3), 18))
+		PixelUI.barra(self, barra, k_vida, color_vida)
+		PixelUI.texto(self, f, barra.position + Vector2(6, 15), str(jugador.vida), 15, PixelUI.PERGAMINO_CLARO,
+				barra.size.x - 12, HORIZONTAL_ALIGNMENT_RIGHT if not derecha else HORIZONTAL_ALIGNMENT_LEFT, 4)
+		var mitad := snappedf((ancho - 6.0) / 2.0, 3)
 		var k_comb := float(jugador.combustible) / float(jugador.combustible_max)
-		var y_finas := placa.position.y + 59
-		Estilo.barra(self, Rect2(x0, y_finas, mitad, 6), k_comb, Color("#F2B84B"))
+		var y_finas := placa.position.y + 62
+		PixelUI.barra(self, Rect2(x0, y_finas, mitad, 9), k_comb, Color("#E8B24C"))
 		var k_ulti := float(jugador.carga_ulti) / float(hud.partida.reglas["ulti_carga_max"])
 		var llena := k_ulti >= 1.0
-		var brillo := 0.5 + 0.5 * sin(t * 6.0)
-		Estilo.barra(self, Rect2(x0 + mitad + 8, y_finas, mitad, 6), k_ulti,
-				BotonHud.COLOR_ULTI.lerp(Color.WHITE, brillo * 0.6) if llena else BotonHud.COLOR_ULTI)
-		# Estados activos: escudo y doble disparo, junto al medallón.
-		var x := placa.end.x - 22.0 if not derecha else placa.position.x + 22.0
-		var paso := -30.0 if not derecha else 30.0
+		var parpadeo := int(t * 4.0) % 2 == 0
+		PixelUI.barra(self, Rect2(x0 + mitad + 6, y_finas, mitad, 9), k_ulti,
+				BotonHud.COLOR_ULTI.lightened(0.35) if llena and parpadeo else BotonHud.COLOR_ULTI)
+		# Estados activos: escudo y doble disparo, en la esquina de la placa.
+		var x := placa.end.x - 24.0 if not derecha else placa.position.x + 24.0
+		var paso := -36.0 if not derecha else 36.0
 		if jugador.escudo > 0:
-			BotonHud.dibujar_icono_item(self, "escudo", Vector2(x, placa.position.y - 2), 0.5)
+			PixelUI.icono(self, "escudo", Vector2(x, placa.position.y + 2))
 			x += paso
-		if jugador.doble_pendiente:
-			BotonHud.dibujar_icono_item(self, "doble", Vector2(x, placa.position.y - 2), 0.5)
+		for estado in [["doble", jugador.doble_pendiente], ["espejo", jugador.espejo],
+				["salto", jugador.salto_pendiente], ["vampiro", jugador.vampiro_pendiente]]:
+			if estado[1]:
+				PixelUI.icono(self, estado[0], Vector2(x, placa.position.y + 2))
+				x += paso
 
 
-## Turno y segundos restantes en un anillo que se vacía.
+## Turno y segundos restantes en un aro de píxeles que se vacía.
 class Temporizador extends Control:
 	var hud: Hud
 
@@ -550,23 +531,21 @@ class Temporizador extends Control:
 		var tps: int = int(p.reglas["ticks_por_segundo"])
 		var total: float = float(int(p.reglas["segundos_por_turno"]) * tps)
 		var k := float(p.ticks_restantes) / total if p.fase == Partida.Fase.APUNTAR else 0.0
-		Estilo.panel(self, Rect2(Vector2.ZERO, size), 20)
-		Estilo.texto(self, f, Vector2(16, 32), Textos.t("TURNO").to_upper(), 14, Estilo.TEXTO_SUAVE)
-		Estilo.texto(self, f, Vector2(16, 76), str(p.turno), 40, Estilo.TEXTO)
-		var c := Vector2(size.x - 44, size.y / 2.0)
+		Estilo.panel(self, Rect2(Vector2.ZERO, size))
+		PixelUI.texto(self, hud.fuente, Vector2(18, 32), Textos.t("TURNO").to_upper(), 14, Estilo.TEXTO_SUAVE)
+		PixelUI.texto(self, f, Vector2(18, 75), str(p.turno), 36, PixelUI.TINTA)
+		var c := Vector2(size.x - 46, size.y / 2.0)
 		var urgente := p.fase == Partida.Fase.APUNTAR and p.segundos_restantes() <= 5
-		var color := Color("#F0604A") if urgente else Color("#6FCF5A")
-		if urgente:
-			draw_circle(c, 36 + 3 * sin(Time.get_ticks_msec() / 90.0), Color(color, 0.25))
-		draw_circle(c, 32, Color("#05070F"))
-		draw_arc(c, 25, 0, TAU, 48, Estilo.PISTA.lightened(0.12), 8.0, true)
-		if k > 0.0:
-			draw_arc(c, 25, -PI / 2.0, -PI / 2.0 + TAU * k, 48, color, 8.0, true)
-		var seg := str(p.segundos_restantes()) if p.fase == Partida.Fase.APUNTAR else "–"
-		Estilo.texto(self, f, c + Vector2(-30, 9), seg, 24, Estilo.TEXTO, 60, HORIZONTAL_ALIGNMENT_CENTER)
+		var color := Color("#C8343A") if urgente else Color("#6EAA40")
+		if urgente and int(Time.get_ticks_msec() / 250) % 2 == 0:
+			color = Color("#E8B24C")
+		PixelUI.aro(self, c, 30, 20, k, color, PixelUI.PERGAMINO_SOMBRA)
+		var seg := str(p.segundos_restantes()) if p.fase == Partida.Fase.APUNTAR else "-"
+		PixelUI.texto(self, f, c + Vector2(-30, 8), seg, 20, PixelUI.TINTA, 60, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## Viento del turno: flecha con estelas que se mueve y la fuerza en grande.
+## Viento: flecha de píxel que apunta hacia donde sopla (más larga y roja cuanto más
+## fuerte) y la fuerza en grande.
 class IndicadorViento extends Control:
 	var hud: Hud
 
@@ -574,123 +553,102 @@ class IndicadorViento extends Control:
 		var v := hud.partida.viento
 		var f := hud.fuente_negrita
 		var t := Time.get_ticks_msec() / 1000.0
-		Estilo.panel(self, Rect2(Vector2.ZERO, size), 20)
-		Estilo.texto(self, f, Vector2(16, 32), Textos.t("VIENTO").to_upper(), 14, Estilo.TEXTO_SUAVE)
-		var c := Vector2(62, 62)
+		Estilo.panel(self, Rect2(Vector2.ZERO, size))
+		PixelUI.texto(self, hud.fuente, Vector2(18, 32), Textos.t("VIENTO").to_upper(), 14, Estilo.TEXTO_SUAVE)
+		var c := Vector2(66, 60)
 		var fuerza := clampf(absf(v) / 10.0, 0.0, 1.0)
-		var color := Color("#8FD3F4").lerp(Color("#F2B84B"), fuerza)
-		var dir := signf(v)
 		if v == 0:
-			draw_circle(c, 7, color)
+			PixelUI.texto(self, f, c + Vector2(-30, 10), "-", 30, Estilo.TEXTO_SUAVE, 60, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			# Estelas que corren en el sentido del viento.
-			for k in 3:
-				var fase := fposmod(t * (0.8 + fuerza) + k / 3.0, 1.0)
-				var x := c.x + dir * (fase - 0.5) * 70.0
-				var y := c.y - 14.0 + k * 14.0
-				draw_line(Vector2(x - dir * 10.0, y), Vector2(x + dir * 10.0, y), Color(color, 0.5 * sin(fase * PI)), 3.0)
-			var largo := 16.0 + fuerza * 18.0
-			var punta := c + Vector2(dir * largo, 0)
-			draw_line(c - Vector2(dir * largo, 0), punta, Color("#05070F"), 12.0)
-			draw_line(c - Vector2(dir * largo, 0), punta, color, 7.0)
-			draw_colored_polygon(PackedVector2Array([punta + Vector2(dir * 14, 0),
-					punta + Vector2(-dir * 4, -13), punta + Vector2(-dir * 4, 13)]), color)
-		Estilo.texto(self, f, Vector2(size.x - 62, 78), str(absi(v)), 40, Estilo.TEXTO, 50, HORIZONTAL_ALIGNMENT_CENTER)
+			# La flecha se mece un píxel en el sentido del viento.
+			var vaiven := roundf(sin(t * (3.0 + fuerza * 5.0))) * PixelUI.P * signf(v)
+			var tinte := Color("#FFFFFF").lerp(Color("#FFB08A"), fuerza)
+			PixelUI.icono(self, "izquierda", c + Vector2(vaiven, 0), 1, tinte, Vector2(-signf(v), 1))
+			# Rayitas de viento detrás de la flecha.
+			for k in mini(3, 1 + int(fuerza * 3.0)):
+				var x := c.x - signf(v) * (30.0 + k * 9.0)
+				draw_rect(Rect2(Vector2(x, c.y - 9 + k * 9).round(), Vector2(6, 3)), Estilo.TEXTO_SUAVE)
+		PixelUI.texto(self, f, Vector2(size.x - 64, 76), str(absi(v)), 36, PixelUI.TINTA, 50, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## Barra de potencia (v0.7.1): pista con degradado de amarillo a rojo, marcas cada 10,
-## el número grande a la derecha y la potencia del tiro anterior como una flecha de oro.
+## Barra de potencia: pista de madera, relleno en columnas de píxel de amarillo a
+## rojo, marcas cada 10, el tiro anterior como una flecha de lacre y el número.
 class BarraPotencia extends Control:
 	var hud: Hud
 
 	func _draw() -> void:
 		var j := hud.partida.jugador_activo()
 		var f := hud.fuente_negrita
-		Estilo.panel(self, Rect2(Vector2.ZERO, size), 20)
-		Estilo.texto(self, f, Vector2(18, 26), Textos.t("POTENCIA").to_upper(), 14, Estilo.TEXTO_SUAVE)
-		var interior := Rect2(Vector2(16, 34), Vector2(size.x - 104, size.y - 48))
-		var rid := get_canvas_item()
-		var e := StyleBoxFlat.new()
-		e.set_corner_radius_all(int(interior.size.y / 2.0) + 2)
-		e.bg_color = Color("#05070F")
-		e.draw(rid, interior.grow(3))
-		e.set_corner_radius_all(int(interior.size.y / 2.0))
-		e.bg_color = Estilo.PISTA.lightened(0.07)
-		e.draw(rid, interior)
+		Estilo.panel(self, Rect2(Vector2.ZERO, size))
+		var pista := Rect2(Vector2(18, 30), Vector2(snappedf(size.x - 114, 3), 33))
+		PixelUI.dibujar(self, "barra_gruesa", pista)
+		var dentro := pista.grow(-9)
 		var cargando := hud.potencia_cargando
 		if cargando >= 0:
-			# Degradado en franjas: amarillo → naranja → rojo.
-			var w := interior.size.x * cargando / 100.0
-			var tramos := 24
-			for i in tramos:
-				var x0 := interior.size.x * i / tramos
-				if x0 >= w:
-					break
-				var x1 := minf(interior.size.x * (i + 1) / tramos, w)
-				var k := float(i) / tramos
-				var col := Color("#FFE066").lerp(Color("#FF8A2A"), minf(k * 1.6, 1.0)).lerp(Color("#F0383A"), maxf(0.0, k - 0.6) * 2.5)
-				draw_rect(Rect2(interior.position + Vector2(x0, 2), Vector2(x1 - x0, interior.size.y - 4)), col)
-			draw_rect(Rect2(interior.position + Vector2(4, 4), Vector2(maxf(0.0, w - 8.0), interior.size.y * 0.25)),
-					Color(1, 1, 1, 0.3))
-			draw_rect(Rect2(interior.position + Vector2(w - 3, 0), Vector2(3, interior.size.y)), Color.WHITE)
-		# Marcas cada 10 (más largas cada 50).
+			var columnas := int(dentro.size.x / PixelUI.P)
+			var llenas := int(round(columnas * cargando / 100.0))
+			for i in llenas:
+				var k := float(i) / columnas
+				var col := Color("#F6D35B").lerp(Color("#E8862E"), minf(k * 1.6, 1.0)).lerp(Color("#C8343A"), maxf(0.0, k - 0.6) * 2.5)
+				var x := dentro.position.x + i * PixelUI.P
+				draw_rect(Rect2(Vector2(x, dentro.position.y), Vector2(PixelUI.P, dentro.size.y)), col)
+				draw_rect(Rect2(Vector2(x, dentro.position.y), Vector2(PixelUI.P, PixelUI.P)), col.lightened(0.35))
+				draw_rect(Rect2(Vector2(x, dentro.end.y - PixelUI.P), Vector2(PixelUI.P, PixelUI.P)), col.darkened(0.3))
+		# Marcas cada 10 (más largas en el 50).
 		for k in range(1, 10):
-			var x := interior.position.x + interior.size.x * k / 10.0
-			var largo := interior.size.y * (0.5 if k == 5 else 0.28)
-			draw_line(Vector2(x, interior.end.y - largo), Vector2(x, interior.end.y), Color(1, 1, 1, 0.28), 2.0)
-		# Tiro anterior: flecha de oro encima de la pista.
+			var x := snappedf(dentro.position.x + dentro.size.x * k / 10.0, 3)
+			var largo := 9.0 if k == 5 else 6.0
+			draw_rect(Rect2(Vector2(x, dentro.end.y - largo), Vector2(3, largo)), Color(PixelUI.TINTA, 0.55))
+		PixelUI.texto(self, hud.fuente, Vector2(20, 26), Textos.t("POTENCIA").to_upper(), 14, Estilo.TEXTO_SUAVE)
+		# Tiro anterior: flecha de lacre encima de la pista.
 		if j.ultima_potencia >= 0:
-			var x := interior.position.x + interior.size.x * j.ultima_potencia / 100.0
-			draw_colored_polygon(PackedVector2Array([Vector2(x, interior.position.y + 2), Vector2(x - 8, interior.position.y - 10),
-					Vector2(x + 8, interior.position.y - 10)]), Estilo.FILO)
-			draw_line(Vector2(x, interior.position.y), Vector2(x, interior.end.y), Color(Estilo.FILO, 0.8), 2.0)
+			var x := snappedf(dentro.position.x + dentro.size.x * j.ultima_potencia / 100.0, 3)
+			for fila in 3:
+				draw_rect(Rect2(Vector2(x - fila * 3 - 1, pista.position.y - 3 - fila * 3), Vector2(3 + fila * 6, 3)), PixelUI.LACRE)
+			draw_rect(Rect2(Vector2(x - 1, dentro.position.y), Vector2(3, dentro.size.y)), Color(PixelUI.LACRE, 0.85))
 			var ant := Textos.t("ANT")
-			var w_ant := f.get_string_size(ant, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			Estilo.texto(self, f, Vector2(clampf(x + 10, interior.position.x, interior.end.x - w_ant), 26), ant, 13, Estilo.FILO)
+			var w_ant := hud.fuente.get_string_size(ant, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			PixelUI.texto(self, hud.fuente, Vector2(clampf(x + 12, dentro.position.x + 90, pista.end.x - w_ant), 26), ant, 14, PixelUI.LACRE)
 		# Número grande a la derecha.
-		var valor := str(cargando) if cargando >= 0 else (str(j.ultima_potencia) if j.ultima_potencia >= 0 else "–")
-		Estilo.texto(self, f, Vector2(size.x - 84, size.y - 20), valor, 38,
-				Estilo.TEXTO if cargando >= 0 else Estilo.TEXTO_SUAVE, 72, HORIZONTAL_ALIGNMENT_CENTER)
+		var valor := str(cargando) if cargando >= 0 else (str(j.ultima_potencia) if j.ultima_potencia >= 0 else "-")
+		PixelUI.texto(self, f, Vector2(size.x - 94, size.y - 22), valor, 34,
+				PixelUI.TINTA if cargando >= 0 else Estilo.TEXTO_SUAVE, 80, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## Dial del ángulo: semicírculo graduado con una aguja al ángulo actual.
+## Dial del ángulo: medio reloj de pergamino con la aguja de píxel y el número.
 class DialAngulo extends Control:
 	var hud: Hud
 
 	func _draw() -> void:
 		var j := hud.partida.jugador_activo()
 		var f := hud.fuente_negrita
-		Estilo.panel(self, Rect2(Vector2.ZERO, size), 18)
-		var c := Vector2(size.x / 2.0, size.y - 14)
-		var r := size.x / 2.0 - 14
-		draw_arc(c, r, PI, TAU, 24, Color("#05070F"), 7.0, true)
-		draw_arc(c, r, PI, TAU, 24, Estilo.PISTA.lightened(0.15), 4.0, true)
-		for k in 7:
-			var a := PI + PI * k / 6.0
-			draw_line(c + Vector2(cos(a), sin(a)) * (r - 6), c + Vector2(cos(a), sin(a)) * (r + 2), Color(1, 1, 1, 0.35), 2.0)
-		# Ángulo visto hacia donde mira el jugador (de 0 a 180 en el semicírculo).
+		var tex := PixelUI.textura("dial")
+		if tex:
+			draw_texture(tex, ((size - tex.get_size()) / 2.0).round())
+		var base := Vector2(size.x / 2.0, (size.y + (tex.get_size().y if tex else 0.0)) / 2.0 - 9)
+		var r := 36.0
 		var ang := deg_to_rad(float(j.angulo))
 		var dir := Vector2(cos(ang), -sin(ang))
 		if j.mirando < 0:
 			dir.x = -dir.x
-		draw_line(c, c + dir * (r - 2), Color("#05070F"), 6.0, true)
-		draw_line(c, c + dir * (r - 2), Estilo.FILO, 3.0, true)
-		draw_circle(c, 5, Estilo.FILO)
-		Estilo.texto(self, f, Vector2(0, size.y - 8), "%d°" % j.angulo, 20, Estilo.TEXTO, size.x,
-				HORIZONTAL_ALIGNMENT_CENTER, 4)
+		PixelUI.linea(self, base, base + dir * r, PixelUI.LACRE)
+		draw_rect(Rect2((base - Vector2(4.5, 4.5)).round(), Vector2(9, 9)), PixelUI.TINTA)
+		PixelUI.texto(self, f, Vector2(0, base.y - 12), "%d°" % j.angulo, 17, PixelUI.TINTA, size.x,
+				HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## Botón del HUD dibujado a mano, con señales de pulsar y soltar (para mantener).
+## Botón del HUD dibujado con piezas de píxel, con señales de pulsar y soltar (para
+## mantener pulsado).
 class BotonHud extends Control:
 	signal presionado
 	signal soltado
 
-	## Color de la ulti (violeta eléctrico, distinto del coral del especial).
+	## Color de la ulti (violeta eléctrico, distinto del rojo del especial).
 	const COLOR_ULTI := Color("8a5cf0")
-	## Botones de texto que se dibujan con un icono pintado: [icono, volteo].
-	const ICONOS_TEXTO := {"◀": ["izquierda", Vector2(1, 1)], "▶": ["izquierda", Vector2(-1, 1)],
-			"▲": ["arriba", Vector2(1, 1)], "▼": ["arriba", Vector2(1, -1)], "Ⅱ": ["pausa", Vector2(1, 1)]}
-	## Icono pintado del especial de cada campeón.
+	## Botones de texto que se dibujan con un icono: [icono, giro].
+	const ICONOS_TEXTO := {"◀": ["izquierda", 0.0], "▶": ["izquierda", PI],
+			"▲": ["izquierda", PI / 2.0], "▼": ["izquierda", -PI / 2.0], "Ⅱ": ["pausa", 0.0]}
+	## Icono del especial de cada campeón.
 	const ICONOS_ESPECIAL := {"brasa": "lluvia", "cirro": "rafaga", "raiz": "muro", "lumen": "destello",
 			"coral": "racimo"}
 
@@ -703,7 +661,7 @@ class BotonHud extends Control:
 	var deshabilitado: bool = false
 	var activo: bool = false
 	var dibujo_especial: bool = false
-	## Botón de ulti: dibuja la carga (0..1) como un anillo alrededor.
+	## Botón de ulti: dibuja la carga (0..1) como un aro alrededor.
 	var es_ulti: bool = false
 	var carga: float = 0.0
 	var enfriamiento: int = 0
@@ -734,186 +692,77 @@ class BotonHud extends Control:
 			_pulsado = false
 			soltado.emit()
 
-	func _draw() -> void:
-		var base := color
+	## Cara del botón según su estado.
+	func _cara() -> String:
 		if activo:
-			base = Paleta.MAGMA
+			return "oro"
 		if deshabilitado:
-			base = base.lerp(Paleta.MUSGO_GRIS, 0.6)
-		var hundido := 4.0 if _pulsado else 0.0
-		var r := Rect2(Vector2(0, hundido), size - Vector2(0, 4))
-		var cristal := color.is_equal_approx(Paleta.CREMA_SOL)
-		if cristal and redondo:
-			# v0.7.1: botones de cristal oscuro con aro de oro (el activo, de magma).
-			var c := size / 2.0 + Vector2(0, hundido)
-			Estilo.boton_redondo(self, c, size.x / 2.0 - 2.0, Paleta.MAGMA.darkened(0.2) if activo else Estilo.FONDO,
-					Paleta.MAGMA if activo else Estilo.FILO, deshabilitado and not activo)
-		elif cristal:
-			Estilo.panel(self, r, 20, Paleta.MAGMA if activo else (Estilo.FILO_OSCURO if deshabilitado else Estilo.FILO),
-					0.9 if not deshabilitado else 0.6)
-		elif redondo and ArteHud.disponible():
-			var c := size / 2.0
-			draw_circle(c + Vector2(0, 5), size.x / 2.0, Color(Paleta.TINTA, 0.25))
-			ArteHud.boton_redondo(self, c + Vector2(0, hundido), size.x / 2.0, base)
-		elif redondo:
-			var c := size / 2.0
-			draw_circle(c + Vector2(0, 5), size.x / 2.0, Color(Paleta.TINTA, 0.3))
-			draw_circle(c + Vector2(0, hundido), size.x / 2.0, Paleta.TINTA)
-			draw_circle(c + Vector2(0, hundido), size.x / 2.0 - 4.0, base)
-			draw_circle(c + Vector2(-size.x * 0.12, -size.y * 0.14 + hundido), size.x * 0.18, Color(Color.WHITE, 0.18))
-		else:
-			Hud.dibujar_caja(self, r, 24, base)
-		if dibujo_especial:
-			_dibujar_icono_especial(size / 2.0 + Vector2(0, hundido))
+			return "apagado"
 		if es_ulti:
-			_dibujar_ulti(hundido)
+			return "violeta" if carga >= 1.0 else "crema"
+		return Estilo.cara_de(color)
+
+	func _draw() -> void:
+		var hundido := 3.0 if _pulsado else 0.0
+		var c := size / 2.0 + Vector2(0, hundido)
+		var gris := Color(1, 1, 1, 0.45) if deshabilitado and not activo else Color.WHITE
+		if redondo:
+			if es_ulti and carga >= 1.0 and not deshabilitado:
+				# Ulti llena: aro de lacre que parpadea por fuera.
+				if int(Time.get_ticks_msec() / 300) % 2 == 0:
+					PixelUI.aro(self, size / 2.0, size.x / 2.0 + 9, size.x / 2.0 + 3, 1.0, COLOR_ULTI.lightened(0.3), COLOR_ULTI)
+			PixelUI.redondo(self, c, size.x, _cara())
+		else:
+			PixelUI.placa(self, Rect2(Vector2.ZERO, size), _cara(), _pulsado)
+			c = size / 2.0 + Vector2(0, 3 if _pulsado else -1)
+		if dibujo_especial:
+			_dibujar_icono_especial(c, gris)
+		if es_ulti:
+			_dibujar_ulti(c)
 			return
 		if icono_item != "":
-			BotonHud.dibujar_icono_item(self, icono_item, size / 2.0 + Vector2(0, hundido - 4), 1.0)
-			# Contador en una pastilla abajo a la derecha.
-			var c := Vector2(size.x - 14, size.y - 16)
-			draw_circle(c, 14, Paleta.TINTA)
-			draw_circle(c, 11.5, Paleta.CORAL if cantidad > 0 else Paleta.MUSGO_GRIS)
-			var f2 := hud.fuente_negrita
-			var cad := str(cantidad)
-			var w := f2.get_string_size(cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			draw_string(f2, c + Vector2(-w / 2.0, 7), cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
-		if texto in ICONOS_TEXTO and ArteHud.disponible():
+			PixelUI.icono(self, icono_item, c + Vector2(0, -2), 1, gris)
+			# Contador en un medallón pequeño abajo a la derecha.
+			var cc := Vector2(size.x - 12, size.y - 12)
+			PixelUI.redondo(self, cc, 42, "rojo" if cantidad > 0 else "apagado")
+			PixelUI.texto(self, hud.fuente_negrita, cc + Vector2(-20, 7), str(cantidad), 17,
+					PixelUI.PERGAMINO_CLARO, 40, HORIZONTAL_ALIGNMENT_CENTER, 4)
+			return
+		if texto in ICONOS_TEXTO:
 			var datos: Array = ICONOS_TEXTO[texto]
-			var tex := ArteHud.icono(datos[0])
-			if tex:
-				ArteHud.dibujar_icono(self, tex, size / 2.0 + Vector2(0, hundido - 2), minf(size.x, size.y) * 0.56,
-						Color(1, 1, 1, 0.5) if deshabilitado else Color.WHITE, datos[1])
-				return
+			PixelUI.icono_girado(self, datos[0], c, datos[1], 1, gris)
+			return
 		if texto != "":
 			var f := hud.fuente_negrita
-			var tam := f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto)
-			var pos := Vector2((size.x - tam.x) / 2.0, size.y / 2.0 + tam_texto * 0.36 + hundido)
-			var col := Estilo.TEXTO if color_texto.is_equal_approx(Paleta.TINTA) else color_texto
-			Estilo.texto(self, f, pos, texto, tam_texto, col, -1, HORIZONTAL_ALIGNMENT_LEFT, 6)
+			var claro := Estilo.cara_de(color) not in ["crema", "apagado", "oro"] or activo
+			PixelUI.texto(self, f, c + Vector2(-size.x / 2.0, tam_texto * 0.36), texto, tam_texto,
+					PixelUI.PERGAMINO_CLARO if claro else PixelUI.TINTA, size.x, HORIZONTAL_ALIGNMENT_CENTER, 6 if claro else 0)
 
-	## Botón de ulti: disco violeta, anillo de carga y, si está llena, un halo que late.
-	func _dibujar_ulti(hundido: float) -> void:
-		var c := size / 2.0 + Vector2(0, hundido)
-		var r := size.x / 2.0
+	## Botón de ulti: aro de carga de píxeles, rayo y porcentaje (o "ULTI" si está llena).
+	func _dibujar_ulti(c: Vector2) -> void:
 		var llena := carga >= 1.0
-		var t := Time.get_ticks_msec() / 1000.0
-		if llena and not deshabilitado:
-			var pulso := 0.5 + 0.5 * sin(t * 6.0)
-			draw_circle(c, r + 10.0 + pulso * 6.0, Color(COLOR_ULTI, 0.18 + 0.15 * pulso))
-		var base := COLOR_ULTI if llena else COLOR_ULTI.lerp(Paleta.MUSGO_GRIS, 0.65)
-		if activo:
-			base = Paleta.ORO_ATARDECER
-		# v0.7.1: cristal violeta (llena) u oscuro (cargando), con aro de oro.
-		Estilo.boton_redondo(self, c, r - 2.0, base.darkened(0.15) if llena or activo else Estilo.FONDO,
-				Estilo.FILO if llena or activo else COLOR_ULTI.lerp(Estilo.TEXTO_SUAVE, 0.4))
-		# Anillo de carga (de arriba en sentido horario).
-		draw_arc(c, r - 9.0, 0, TAU, 40, Color("#05070F", 0.7), 7.0, true)
-		if carga > 0.0:
-			draw_arc(c, r - 9.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(carga, 0.0, 1.0), 40,
-					Paleta.CREMA_SOL if llena else Paleta.ORO_ATARDECER, 5.0, true)
-		# Rayo central y texto.
-		var icono_ulti := ArteHud.icono("ulti") if ArteHud.disponible() else null
-		if icono_ulti:
-			ArteHud.dibujar_icono(self, icono_ulti, c + Vector2(0, -6), r * 0.95,
-					Color.WHITE if llena else Color(0.8, 0.8, 0.85, 0.8))
-		var rayo := PackedVector2Array([c + Vector2(4, -26), c + Vector2(-10, -2), c + Vector2(0, -2),
-				c + Vector2(-5, 16), c + Vector2(11, -8), c + Vector2(1, -8)])
-		var sombra := PackedVector2Array()
-		for q in rayo:
-			sombra.append(q + Vector2(0, 2))
-		if icono_ulti == null:
-			draw_colored_polygon(sombra, Paleta.TINTA)
-			draw_colored_polygon(rayo, Color.WHITE if llena else Paleta.NUBE)
-		var f := hud.fuente_negrita
+		var r := size.x / 2.0 - 15.0
+		if not llena:
+			PixelUI.aro(self, c, r, r - 6, clampf(carga, 0.0, 1.0), COLOR_ULTI, PixelUI.PERGAMINO_SOMBRA)
+		PixelUI.icono(self, "ulti", c + Vector2(0, -6), 1, Color.WHITE if llena else Color(1, 1, 1, 0.6))
 		var cad := "ULTI" if llena else "%d%%" % int(carga * 100.0)
-		var w := f.get_string_size(cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var pos := c + Vector2(-w / 2.0, 36)
-		for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
-			draw_string(f, pos + d, cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Paleta.TINTA)
-		draw_string(f, pos, cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+		PixelUI.texto(self, hud.fuente_negrita, c + Vector2(-40, 26), cad, 15,
+				PixelUI.PERGAMINO_CLARO if llena else PixelUI.TINTA, 80, HORIZONTAL_ALIGNMENT_CENTER, 4 if llena else 0)
 
-	## Icono del especial de cada personaje: lluvia (Brasa), ráfaga (Cirro), muro (Raíz).
-	func _dibujar_icono_especial(c: Vector2) -> void:
-		var claro := Paleta.ORO_ATARDECER if not activo else Paleta.CREMA_SOL
-		var pintado := ArteHud.icono(str(ICONOS_ESPECIAL.get(id_personaje, "lluvia"))) if ArteHud.disponible() else null
-		if pintado:
-			ArteHud.dibujar_icono(self, pintado, c + Vector2(0, -10), size.x * 0.52,
-					Color(1, 1, 1, 0.55) if deshabilitado else Color.WHITE)
-		match "" if pintado else id_personaje:
-			"":
-				pass
-			"cirro":
-				draw_arc(c + Vector2(0, -8), 20.0, PI * 0.1, PI * 1.6, 20, Paleta.TINTA, 9.0, true)
-				draw_arc(c + Vector2(0, -8), 20.0, PI * 0.1, PI * 1.6, 20, Color.WHITE, 5.0, true)
-				draw_arc(c + Vector2(2, -8), 9.0, PI * 0.6, PI * 2.0, 14, Paleta.TINTA, 7.0, true)
-				draw_arc(c + Vector2(2, -8), 9.0, PI * 0.6, PI * 2.0, 14, Paleta.CIELO_CLARO, 3.5, true)
-			"raiz":
-				var muro := Rect2(c + Vector2(-20, -28), Vector2(40, 36))
-				draw_rect(muro.grow(3), Paleta.TINTA)
-				draw_rect(muro, DibujoPersonajes.COLOR_CORTEZA.lightened(0.15))
-				for k in 3:
-					draw_line(c + Vector2(-20, -18 + k * 10), c + Vector2(20, -18 + k * 10), Paleta.TINTA, 2.0)
-				draw_circle(c + Vector2(-10, -30), 6.0, Paleta.MUSGO)
-				draw_circle(c + Vector2(8, -31), 7.0, Paleta.MUSGO)
-			"lumen":
-				# Destello: estrella con rayos.
-				for k in 8:
-					var a := TAU * k / 8.0
-					draw_line(c + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 12.0,
-							c + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 22.0, Paleta.TINTA, 4.0)
-				draw_circle(c + Vector2(0, -8), 12.0, Paleta.TINTA)
-				draw_circle(c + Vector2(0, -8), 9.0, DibujoPersonajes.COLOR_LUZ_LUMEN)
-				draw_circle(c + Vector2(0, -8), 4.0, Color.WHITE)
-			"coral":
-				# Racimo: una vaina arriba y cinco esporas en abanico.
-				draw_circle(c + Vector2(0, -22), 8.0, Paleta.TINTA)
-				draw_circle(c + Vector2(0, -22), 6.0, DibujoPersonajes.COLOR_CORAL)
-				for k in 5:
-					var p := c + Vector2((k - 2) * 10.0, -2.0 + absf(k - 2) * 3.0)
-					draw_circle(p, 5.5, Paleta.TINTA)
-					draw_circle(p, 3.8, DibujoPersonajes.COLOR_CORAL_CLARO)
-			_:
-				for k in 3:
-					var p := c + Vector2((k - 1) * 20.0, -10.0 + absf(k - 1) * 8.0)
-					draw_circle(p, 10.0, Paleta.TINTA)
-					draw_circle(p, 7.5, claro)
-		var etiqueta: String = ({"brasa": "x3", "coral": "x5"}.get(id_personaje, "★")) if enfriamiento == 0 else "%d" % enfriamiento
+	## Icono del especial de cada campeón y, debajo, cuántos proyectiles o los turnos
+	## que faltan para poder usarlo.
+	func _dibujar_icono_especial(c: Vector2, modular: Color) -> void:
+		PixelUI.icono(self, str(ICONOS_ESPECIAL.get(id_personaje, "lluvia")), c + Vector2(0, -8), 1, modular)
+		var etiqueta: String = ({"brasa": "x3", "coral": "x5"}.get(id_personaje, "")) if enfriamiento == 0 else "%d" % enfriamiento
 		var f := hud.fuente_negrita
 		if enfriamiento > 0:
-			# Recargando: velo oscuro y el número de turnos en grande.
-			draw_circle(c, size.x / 2.0 - 8.0, Color(Estilo.FONDO, 0.55))
-			Estilo.texto(self, f, c + Vector2(-30, 14), etiqueta, 38, Estilo.TEXTO, 60, HORIZONTAL_ALIGNMENT_CENTER, 6)
+			# Recargando: el número de turnos en grande encima.
+			PixelUI.texto(self, f, c + Vector2(-30, 14), etiqueta, 36, PixelUI.PERGAMINO_CLARO, 60, HORIZONTAL_ALIGNMENT_CENTER, 6)
 			return
-		Estilo.texto(self, f, c + Vector2(-30, 34), etiqueta, 22, Estilo.TEXTO, 60, HORIZONTAL_ALIGNMENT_CENTER, 6)
+		if etiqueta != "":
+			PixelUI.texto(self, f, c + Vector2(-30, 30), etiqueta, 17, PixelUI.TINTA, 60, HORIZONTAL_ALIGNMENT_CENTER)
 
-	## Iconos de los ítems, dibujados a mano. `e` es la escala (1 = botón de 78 px).
+	## Iconos de los ítems (para el tutorial y otras pantallas). `e` es la escala: se
+	## redondea a 1 o 2 para no deformar el píxel.
 	static func dibujar_icono_item(ci: CanvasItem, item: String, c: Vector2, e: float) -> void:
-		var pintado := ArteHud.icono(item) if ArteHud.disponible() else null
-		if pintado:
-			ArteHud.dibujar_icono(ci, pintado, c, 50.0 * e)
-			return
-		match item:
-			"curacion":
-				# Cruz con brillo.
-				ci.draw_rect(Rect2(c + Vector2(-8, -20) * e, Vector2(16, 40) * e).grow(3 * e), Paleta.TINTA)
-				ci.draw_rect(Rect2(c + Vector2(-20, -8) * e, Vector2(40, 16) * e).grow(3 * e), Paleta.TINTA)
-				ci.draw_rect(Rect2(c + Vector2(-8, -20) * e, Vector2(16, 40) * e), Paleta.MUSGO)
-				ci.draw_rect(Rect2(c + Vector2(-20, -8) * e, Vector2(40, 16) * e), Paleta.MUSGO)
-				ci.draw_rect(Rect2(c + Vector2(-5, -17) * e, Vector2(5, 14) * e), Color(Color.WHITE, 0.5))
-			"doble":
-				# Dos proyectiles uno tras otro.
-				for k in 2:
-					var p := c + Vector2(-10 + k * 16, 6 - k * 12) * e
-					ci.draw_circle(p, 11 * e, Paleta.TINTA)
-					ci.draw_circle(p, 8 * e, Paleta.MAGMA)
-					ci.draw_circle(p + Vector2(-3, -3) * e, 3 * e, Paleta.ORO_ATARDECER)
-			"escudo":
-				var forma := PackedVector2Array([c + Vector2(0, -22) * e, c + Vector2(18, -14) * e,
-						c + Vector2(15, 6) * e, c + Vector2(0, 22) * e, c + Vector2(-15, 6) * e, c + Vector2(-18, -14) * e])
-				var borde := PackedVector2Array()
-				for p in forma:
-					borde.append(c + (p - c) * 1.22)
-				ci.draw_colored_polygon(borde, Paleta.TINTA)
-				ci.draw_colored_polygon(forma, Paleta.AZUL_EQUIPO)
-				ci.draw_line(c + Vector2(0, -16) * e, c + Vector2(0, 16) * e, Color(Color.WHITE, 0.6), 3 * e)
+		PixelUI.icono(ci, item, c, 2 if e >= 1.5 else 1)

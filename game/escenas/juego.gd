@@ -128,6 +128,7 @@ func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Fo
 	sala.mensaje_partida.connect(_mensaje_online)
 	sala.rival_se_fue.connect(_rival_desconectado)
 	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1,
+			"potenciadores": cfg.get("potenciadores", []),
 			"aspectos": cfg.get("aspectos", [])},
 			fuente, negrita)
 
@@ -160,7 +161,7 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	config = p_config
 	_fuente = fuente
 	_negrita = negrita
-	partida = Datos.partida(semilla, str(config["mapa"]), config["personajes"])
+	partida = Datos.partida(semilla, str(config["mapa"]), config["personajes"], config.get("potenciadores", []))
 	var nivel_ia: int = int(config.get("ia", -1))
 	_ia = IA.new(nivel_ia, 1, semilla) if nivel_ia >= 0 else null
 	registro.clear()
@@ -393,7 +394,9 @@ func _leer_teclado() -> void:
 	for k in 3:
 		var tecla := Input.is_key_pressed(KEY_1 + k)
 		if _cambio("item%d" % k, tecla) and tecla:
-			_item_pendiente = Partida.ITEMS[k]
+			var lista := partida.jugador_activo().potenciadores
+			if k < lista.size():
+				_item_pendiente = lista[k]
 
 
 ## Devuelve true si la tecla cambió de estado desde el tick anterior.
@@ -589,6 +592,36 @@ func _manejar_eventos(eventos: Array) -> void:
 						_efectos.anillo(pos, Paleta.MAGMA, 50.0)
 						_hud.mostrar_banner(Textos.t("DOBLE_LISTO"))
 						_sonido.sfx("doble")
+					"salto":
+						_efectos.anillo(pos, DibujoPersonajes.COLOR_LUZ_LUMEN, 50.0)
+						_hud.mostrar_banner(Textos.t("SALTO_LISTO"))
+						_sonido.sfx("doble", -2.0, 1.3)
+					"espejo":
+						_efectos.anillo(pos, Paleta.CIELO_CLARO, 64.0)
+						_hud.mostrar_banner(Textos.t("ESPEJO_LISTO"))
+						_sonido.sfx("escudo", 0.0, 1.25)
+					"vampiro":
+						_efectos.chispas(pos, Color("#BA343A"), 16)
+						_hud.mostrar_banner(Textos.t("VAMPIRO_LISTO"))
+						_sonido.sfx("doble", -2.0, 0.8)
+					"calma":
+						_efectos.anillo(pos, Color.WHITE, 80.0)
+						_hud.mostrar_banner(Textos.t("CALMA_LISTA"))
+						_sonido.sfx("rafaga", -6.0, 0.7)
+			"espejo":
+				# Disparo devuelto: destello en el punto y aviso sobre el del espejo.
+				var j := partida.jugadores[int(e["jugador"])]
+				_efectos.anillo(Vector2(e["x"], e["y"]), Paleta.CIELO_CLARO, 50.0)
+				_efectos.chispas(Vector2(e["x"], e["y"]), Color.WHITE, 16)
+				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -90),
+						Textos.t("ESPEJO_REBOTE"), Paleta.CIELO_CLARO)
+				_sonido.sfx("bloqueado", -2.0, 1.4)
+			"vampiro":
+				var j := partida.jugadores[int(e["jugador"])]
+				var pos_v := Vector2(j.x, j.centro_y()) / Fijo.ESCALA
+				_efectos.chispas(pos_v, Color("#E26864"), 18)
+				_efectos.texto(pos_v + Vector2(0, -50), Textos.t("CURA", [int(e["cantidad"])]), Color("#E26864"))
+				_sonido.sfx("curacion", -2.0, 0.9)
 			"escudo":
 				var j := partida.jugadores[int(e["jugador"])]
 				_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Color.WHITE, 45.0)

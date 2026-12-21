@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.7.3, interfaz en píxel-art de pergamino y madera, potenciadores elegibles (salto, espejo, vampiro, calma…), animación de disparo pintada:** [`docs/v0.7.3.md`](docs/v0.7.3.md)
 - **v0.7.2, clasificatoria con ligas y puntos Elo, cinemática de Raíz:** [`docs/v0.7.2.md`](docs/v0.7.2.md)
 - **v0.7.1, caminar pintado de los cuatro campeones con patas, menús y HUD nuevos, pase de temporada:** [`docs/v0.7.1.md`](docs/v0.7.1.md)
 - **v0.7.0, Brasa camina con fotogramas pintados (prueba):** [`docs/v0.7.0.md`](docs/v0.7.0.md)

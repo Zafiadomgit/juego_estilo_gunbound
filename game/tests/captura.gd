@@ -124,6 +124,16 @@ func _initialize() -> void:
 			var p: Partida = _juego().partida
 			p.activo = 1],
 		[1990, _capturar.bind("19-online-turno-rival")],
+		# v0.7.3: pase de batalla y ventana de potenciadores.
+		[1992, func() -> void:
+			_juego().salir_al_menu.emit()],
+		[2002, func() -> void: _main.call("_ir_a", Callable(_main, "_pantalla_pase"))],
+		[2040, _capturar.bind("20-pase")],
+		[2042, func() -> void: _main.call("_ir_a", Callable(_main, "_pantalla_personaje").bind(0))],
+		[2070, func() -> void:
+			for s in _main.get("_menu").find_children("*", "SelectorPotenciadores", true, false):
+				s.abrir()],
+		[2100, _capturar.bind("21-potenciadores")],
 	]
 
 
@@ -168,7 +178,7 @@ func _process(_delta: float) -> bool:
 	for paso in _pasos:
 		if paso[0] == _frame:
 			(paso[1] as Callable).call()
-	return _frame > 2000
+	return _frame > 2110
 
 
 func _capturar(nombre: String) -> void:

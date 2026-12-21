@@ -47,12 +47,15 @@ var activo: bool = true
 var especial: bool = false
 ## Si viene de la ulti (dibujo más grande y sonido propio).
 var ulti: bool = false
+## Potenciadores: lleva a su dueño a donde explote (salto) o le cura con el daño (vampiro).
+var lleva_dueno: bool = false
+var vampiro: bool = false
 
 
 func mezclar_hash(h: int) -> int:
 	for v in [x, y, vx, vy, dano, radio_crater, radio_dano, viento_mil, empuje, perforacion,
 			radio_tunel, int(perforando), muro_ancho, muro_alto, dueno, ticks_vida, int(activo),
 			int(especial), int(ulti), rebotes, rebote_mil, fragmentos, fragmento_separacion, fragmento_dano,
-			fragmento_crater, fragmento_radio_dano]:
+			fragmento_crater, fragmento_radio_dano, int(lleva_dueno), int(vampiro)]:
 		h = Fijo.hash_mezclar(h, v)
 	return h

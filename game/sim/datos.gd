@@ -40,8 +40,12 @@ const MAPAS: Array[String] = ["pradera_flotante", "canon_ceniza", "bosque_crista
 
 
 ## Crea una partida con los personajes y el mapa elegidos (un id por jugador).
-static func partida(semilla: int, id_mapa: String, ids_personajes: Array) -> Partida:
+## `potenciadores`: los elegidos por cada jugador (lista de listas; vacío = por defecto).
+static func partida(semilla: int, id_mapa: String, ids_personajes: Array, potenciadores: Array = []) -> Partida:
 	var lista: Array = []
-	for id in ids_personajes:
-		lista.append(personaje(str(id)))
+	for i in ids_personajes.size():
+		var pj := personaje(str(ids_personajes[i])).duplicate(true)
+		if i < potenciadores.size():
+			pj["potenciadores"] = Partida.potenciadores_validos(potenciadores[i])
+		lista.append(pj)
 	return Partida.nueva(semilla, reglas(), mapa(id_mapa), lista)

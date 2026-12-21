@@ -60,7 +60,7 @@ func _draw() -> void:
 		r.position.y -= 6
 		var halo := StyleBoxFlat.new()
 		halo.bg_color = Color(acento, 0.22 + 0.12 * pulso)
-		halo.set_corner_radius_all(30)
+		halo.set_corner_radius_all(0)
 		halo.draw(get_canvas_item(), r.grow(8))
 	Estilo.panel(self, r, 22, acento if seleccionada else Estilo.FILO_OSCURO.lightened(0.25),
 			0.9, 4.0 if seleccionada else 3.0)
@@ -120,8 +120,8 @@ func _dibujar_mini(r: Rect2) -> void:
 	var placa := Rect2(Vector2(interior.position.x, interior.end.y - 38), Vector2(interior.size.x, 38))
 	var e2 := StyleBoxFlat.new()
 	e2.bg_color = Color(Estilo.PISTA, 0.85)
-	e2.corner_radius_bottom_left = 16
-	e2.corner_radius_bottom_right = 16
+	e2.corner_radius_bottom_left = 0
+	e2.corner_radius_bottom_right = 0
 	e2.draw(get_canvas_item(), placa)
 	draw_rect(Rect2(placa.position, Vector2(placa.size.x, 3)), Color(color.lightened(0.2), 0.9))
 	var nombre := str(_datos.get("nombre", id)) if id != "" else Textos.t("ALEATORIO")
@@ -207,8 +207,8 @@ func _dibujar_mapa(r: Rect2) -> void:
 	var franja := Rect2(Vector2(marco.position.x, imagen.end.y), Vector2(marco.size.x, marco.end.y - imagen.end.y))
 	var e := StyleBoxFlat.new()
 	e.bg_color = Color(Estilo.PISTA, 0.92)
-	e.corner_radius_bottom_left = 16
-	e.corner_radius_bottom_right = 16
+	e.corner_radius_bottom_left = 0
+	e.corner_radius_bottom_right = 0
 	e.draw(get_canvas_item(), franja)
 	draw_rect(Rect2(franja.position, Vector2(franja.size.x, 3)), Color(_acento(), 0.8))
 	var nombre := Textos.nombre_mapa(_datos) if id != "" else Textos.t("ALEATORIO")
@@ -234,8 +234,8 @@ func _dibujar_dificultad(r: Rect2) -> void:
 	for k in 10:
 		var e := StyleBoxFlat.new()
 		e.bg_color = Color(color, 0.05 + 0.025 * (10 - k))
-		e.corner_radius_top_left = 16
-		e.corner_radius_top_right = 16
+		e.corner_radius_top_left = 0
+		e.corner_radius_top_right = 0
 		e.draw(get_canvas_item(), Rect2(cab.position, Vector2(cab.size.x, cab.size.y * (1.0 - k * 0.08))))
 	var c := Vector2(interior.get_center().x, cab.position.y + 78)
 	var giro := _t * (0.4 + nivel * 0.3)
@@ -266,7 +266,7 @@ func _dibujar_dificultad(r: Rect2) -> void:
 	e2.bg_color = Color(color, 0.22)
 	e2.border_color = Color(color, 0.8)
 	e2.set_border_width_all(2)
-	e2.set_corner_radius_all(20)
+	e2.set_corner_radius_all(0)
 	e2.draw(get_canvas_item(), chip)
 	Estilo.texto(self, fuente, Vector2(chip.position.x, chip.end.y - 12), xp, 20, Estilo.TEXTO,
 			chip.size.x, HORIZONTAL_ALIGNMENT_CENTER)

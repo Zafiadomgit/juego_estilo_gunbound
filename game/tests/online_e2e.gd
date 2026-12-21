@@ -43,7 +43,7 @@ func _sala(pj: String) -> SalaOnline:
 
 
 func _al_empezar(cfg: Dictionary, sala: SalaOnline) -> void:
-	var m := {"sala": sala, "p": Datos.partida(int(cfg["semilla"]), str(cfg["mapa"]), cfg["personajes"]),
+	var m := {"sala": sala, "p": Datos.partida(int(cfg["semilla"]), str(cfg["mapa"]), cfg["personajes"], cfg.get("potenciadores", [])),
 			"l": Lockstep.new(int(cfg["local"])), "bot": Prng.new(31 + int(cfg["local"])), "cfg": cfg}
 	sala.mensaje_partida.connect(func(evento: String, datos: Dictionary) -> void:
 		var l: Lockstep = m["l"]

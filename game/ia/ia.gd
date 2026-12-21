@@ -73,6 +73,10 @@ func entrada(p: Partida) -> Dictionary:
 		Paso.INICIO:
 			_espera = 20 + _prng.rango(0, 20)  # Una pequeña pausa "humana".
 			_paso = Paso.GIRAR
+			# Calma: se usa antes de apuntar (cambia el viento con el que se calcula).
+			if int(j.items.get("calma", 0)) > 0 and not j.item_usado and absi(p.viento) >= 6 \
+					and nivel != Nivel.FACIL:
+				return {"item": "calma"}
 			return {}
 		Paso.GIRAR:
 			var lado: int = signi(rival.x - j.x)
@@ -283,4 +287,11 @@ func _elegir_item(j: JugadorSim, puntuacion: int) -> String:
 				return "doble"
 			if vida_pct < 70 and tiene.call("escudo"):
 				return "escudo"
+	# Potenciadores nuevos (v0.7.3), iguales en todos los niveles salvo el azar.
+	if vida_pct < 55 and tiene.call("espejo") and _prng.rango(0, 99) < 60:
+		return "espejo"
+	if puntuacion < 30 and vida_pct < 80 and tiene.call("vampiro"):
+		return "vampiro"
+	if vida_pct < 35 and tiene.call("salto") and _prng.rango(0, 99) < 30:
+		return "salto"
 	return ""

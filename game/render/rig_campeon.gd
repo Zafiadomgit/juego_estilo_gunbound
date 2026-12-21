@@ -153,8 +153,22 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 	# en lugar de las capas. Al arrancar y al pararse se funden las dos (las capas por
 	# debajo, la hoja encima) para que no haya un salto de pose. Las capas se siguen
 	# recorriendo siempre para saber dónde queda la boca del arma (la guía de tiro).
-	var hoja := _hoja_caminar(id) if aspecto == "" or aspecto == Aspectos.ORIGINAL else null
+	var original := aspecto == "" or aspecto == Aspectos.ORIGINAL
+	var hoja := _hoja_caminar(id) if original else null
 	var a_hoja := smoothstep(0.05, 0.9, andar) if hoja else 0.0
+	# Disparo pintado (v0.7.3): al soltar el tiro se ven los fotogramas 3-6 de la hoja
+	# de disparo (culatazo, retroceso, recuperación y vuelta a la guardia). Entra casi
+	# de golpe (el culatazo tiene que notarse) y sale fundiéndose con las capas.
+	var hoja_tiro := _hoja(id, "disparo") if original and tiro >= 0.0 and tiro < DURACION_TIRO else null
+	var cuadro_tiro := 0.0
+	if hoja_tiro:
+		cuadro_tiro = 2.0 + minf(3.999, tiro / DURACION_TIRO * 4.6)
+		var a_tiro := smoothstep(0.0, 0.04, tiro) * (1.0 - smoothstep(DURACION_TIRO - 0.18, DURACION_TIRO, tiro))
+		if a_tiro > a_hoja:
+			hoja = hoja_tiro
+			a_hoja = a_tiro
+		else:
+			hoja_tiro = null
 	var a_capas := 1.0 if a_hoja < 0.5 else (1.0 - a_hoja) * 2.0
 	var color_capas := color
 	color_capas.a *= a_capas
@@ -175,7 +189,10 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 	if a_hoja > 0.01:
 		var color_hoja := color
 		color_hoja.a *= minf(1.0, a_hoja * 2.0)
-		_dibujar_hoja(ci, base, hoja, id, paso, desplazar, giro, color_hoja)
+		if hoja_tiro:
+			_dibujar_cuadro(ci, base, hoja, id, cuadro_tiro, desplazar, giro, color_hoja)
+		else:
+			_dibujar_hoja(ci, base, hoja, id, paso, desplazar, giro, color_hoja)
 	if c.has("luz") and a_capas > 0.99:
 		# Luz del farol: late despacio y se aviva al disparar.
 		var l: Array = c["luz"]
@@ -197,11 +214,41 @@ const AJUSTE_HOJA := {"brasa": 0.85}
 static var _hojas: Dictionary = {}
 
 
+## Segundos que dura la hoja de disparo tras soltar el tiro.
+const DURACION_TIRO := 0.62
+## Igual que AJUSTE_HOJA, para las hojas de disparo.
+const AJUSTE_TIRO := {"brasa": 1.0, "cirro": 1.0, "raiz": 1.22, "coral": 1.18}
+
+
 static func _hoja_caminar(id: String) -> Texture2D:
-	if not _hojas.has(id):
-		var ruta := "res://assets/campeones/%s/caminar.png" % id
-		_hojas[id] = load(ruta) if ResourceLoader.exists(ruta) else null
-	return _hojas[id]
+	return _hoja(id, "caminar")
+
+
+## Hoja pintada `tipo` (caminar, disparo) del campeón, o null si no tiene.
+static func _hoja(id: String, tipo: String) -> Texture2D:
+	var clave := id + "/" + tipo
+	if not _hojas.has(clave):
+		var ruta := "res://assets/campeones/%s/%s.png" % [id, tipo]
+		_hojas[clave] = load(ruta) if ResourceLoader.exists(ruta) else null
+	return _hojas[clave]
+
+
+## Un fotograma suelto de una hoja (cuadro con decimales: mezcla con el siguiente),
+## sin el bote de la zancada. Para la hoja de disparo.
+static func _dibujar_cuadro(ci: CanvasItem, base: Transform2D, hoja: Texture2D, id: String,
+		cuadro: float, desplazar: Vector2, giro: float, color: Color) -> void:
+	var celda := Vector2(hoja.get_width() / float(FOTOGRAMAS), hoja.get_height())
+	var escala := alto(id) * float(AJUSTE_TIRO.get(id, 1.0)) / (celda.y - 2.0 * MARGEN_HOJA)
+	ci.draw_set_transform_matrix(base * Transform2D(giro * 0.4, Vector2(escala, escala), 0.0,
+			Vector2(desplazar.x, minf(0.0, desplazar.y))))
+	var rect := Rect2(-celda.x * 0.5, -celda.y + MARGEN_HOJA, celda.x, celda.y)
+	var i := int(cuadro)
+	ci.draw_texture_rect_region(hoja, rect, Rect2(i * celda.x, 0.0, celda.x, celda.y), color)
+	var mezcla := smoothstep(0.55, 1.0, cuadro - floorf(cuadro))
+	if mezcla > 0.01 and i + 1 < FOTOGRAMAS:
+		var c2 := color
+		c2.a *= mezcla
+		ci.draw_texture_rect_region(hoja, rect, Rect2((i + 1) * celda.x, 0.0, celda.x, celda.y), c2)
 
 
 ## Un fotograma de la hoja, elegido por la fase de la zancada (un ciclo de la hoja =

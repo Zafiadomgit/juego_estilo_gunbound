@@ -14,6 +14,11 @@ no deberían moverse). Así el cuerpo queda clavado y sólo cambian las piernas;
 balanceo arriba/abajo lo pone el juego por código, igual en todos los campeones.
 
 Uso: python3 tools/procesar_caminar.py brasa
+     python3 tools/procesar_caminar.py brasa disparo   (hoja de disparo, v0.7.3)
+
+Con "disparo" la entrada es docs/arte/v0.7.3/originales/<campeón>-disparo.png y el
+registro usa la silueta entera (el cuerpo SÍ se mueve con el retroceso; solo se quita
+el temblor y el cambio de tamaño de la IA). Sale en game/assets/campeones/<pj>/disparo.png.
 """
 import os
 import sys
@@ -81,7 +86,9 @@ def registrar(ref, img, corte):
 
 def main():
     pj = sys.argv[1] if len(sys.argv) > 1 else "brasa"
-    hoja = sin_verde(Image.open(os.path.join(RAIZ, f"docs/arte/v0.7.0/originales/{pj}-caminar.png")))
+    tipo = sys.argv[2] if len(sys.argv) > 2 else "caminar"
+    carpeta = "v0.7.0" if tipo == "caminar" else "v0.7.3"
+    hoja = sin_verde(Image.open(os.path.join(RAIZ, f"docs/arte/{carpeta}/originales/{pj}-{tipo}.png")))
     w, h = hoja.width // COLS, hoja.height // FILAS
     cuadros = []
     for fila in range(FILAS):
@@ -89,7 +96,7 @@ def main():
             celda = hoja.crop((col * w, fila * h, (col + 1) * w, (fila + 1) * h))
             cuadros.append(celda.crop(caja(celda)))
     ref = cuadros[0]
-    corte = int(ref.height * 0.55)
+    corte = int(ref.height * (0.55 if tipo == "caminar" else 1.0))
     # Posición (x, y) de la esquina de cada fotograma en el marco del primero, y su escala.
     colocados = [(ref, 0.0, 0.0)]
     for c in cuadros[1:]:
@@ -113,7 +120,7 @@ def main():
         px = int(i * ancho + ancho / 2 + (x - cx) * escala)
         py = int(ALTO_CELDA - MARGEN - (y1 - y) * escala)
         tira.alpha_composite(c, (px, py))
-    destino = os.path.join(RAIZ, f"game/assets/campeones/{pj}/caminar.png")
+    destino = os.path.join(RAIZ, f"game/assets/campeones/{pj}/{tipo}.png")
     tira.save(destino)
     print(destino, tira.size, "celda", ancho, "x", ALTO_CELDA)
 

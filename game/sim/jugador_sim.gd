@@ -31,10 +31,17 @@ var carga_ulti: int = 0
 var ultima_potencia: int = -1
 ## Escudo activo: absorbe este daño hasta el inicio de su siguiente turno.
 var escudo: int = 0
-## Ítems que le quedan: {"curacion": n, "doble": n, "escudo": n}.
+## Potenciadores que le quedan: {"curacion": n, "salto": n…} (0 = no lo eligió).
 var items: Dictionary = {}
+## Los potenciadores que eligió, en su orden (para los botones del HUD).
+var potenciadores: Array[String] = []
 ## El próximo disparo sale dos veces (ítem "doble").
 var doble_pendiente: bool = false
+## Potenciadores activos: el próximo disparo te lleva a donde explote (salto) o te
+## cura con su daño (vampiro); el espejo devuelve un disparo rival.
+var salto_pendiente: bool = false
+var vampiro_pendiente: bool = false
+var espejo: bool = false
 ## Ya usó un ítem este turno (máximo uno por turno).
 var item_usado: bool = false
 ## Datos del personaje (de JSON); no cambian durante la partida.
@@ -50,7 +57,7 @@ func centro_y() -> int:
 func mezclar_hash(h: int) -> int:
 	for v in [id, equipo, x, y, vx, vy, int(cayendo), y_inicio_caida, vida, combustible,
 			angulo, mirando, int(vivo), enfriamiento_especial, carga_ulti, ultima_potencia, escudo,
-			int(doble_pendiente), int(item_usado)]:
+			int(doble_pendiente), int(item_usado), int(salto_pendiente), int(vampiro_pendiente), int(espejo)]:
 		h = Fijo.hash_mezclar(h, v)
 	# Ítems en orden fijo (no se depende del orden interno del diccionario).
 	for clave in Partida.ITEMS:

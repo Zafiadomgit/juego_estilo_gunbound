@@ -28,7 +28,8 @@ signal fallo(motivo: String)
 
 const PREFIJO := "skyfire:"
 ## Versión del protocolo: dos móviles con versiones distintas no juegan juntos.
-const VERSION := 1
+## v2 (0.7.3): el saludo y el inicio llevan los potenciadores elegidos.
+const VERSION := 2
 ## Letras del código (sin 0/O ni 1/I/L, que se confunden).
 const ALFABETO := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const LARGO_CODIGO := 5
@@ -167,6 +168,7 @@ func _al_unirse(canal: String) -> void:
 		estado.emit(Textos.t("ONLINE_SALUDANDO"))
 		rt.enviar(canal, "hola", {"id": mi_id, "personaje": personaje,
 				"aspecto": Config.aspecto(personaje), "version": VERSION,
+				"potenciadores": Partida.potenciadores_validos(Config.potenciadores),
 				"puntos": Clasificatoria.puntos})
 
 
@@ -261,6 +263,8 @@ func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
 				"personajes": [personaje, rival_pj],
 				"aspectos": [Config.aspecto(personaje),
 						Aspectos.validar(rival_pj, str(datos.get("aspecto", Aspectos.ORIGINAL)))],
+				"potenciadores": [Partida.potenciadores_validos(Config.potenciadores),
+						Partida.potenciadores_validos(datos.get("potenciadores", []))],
 				"version": VERSION,
 				"para": _rival,
 				"puntos": Clasificatoria.puntos,
@@ -296,6 +300,7 @@ func _process(delta: float) -> void:
 			_reintento = 0.0
 			rt.enviar(_canal_sala(), "hola", {"id": mi_id, "personaje": personaje,
 					"aspecto": Config.aspecto(personaje), "version": VERSION,
+				"potenciadores": Partida.potenciadores_validos(Config.potenciadores),
 				"puntos": Clasificatoria.puntos})
 
 
@@ -306,6 +311,7 @@ func _empezar(datos: Dictionary, local: int) -> void:
 		ids.append(str(id))
 	empezar.emit({"semilla": int(datos.get("semilla", 1)), "mapa": str(datos.get("mapa", Datos.MAPAS[0])),
 			"personajes": ids, "local": local, "aspectos": datos.get("aspectos", []),
+			"potenciadores": datos.get("potenciadores", []),
 			"clasificatoria": es_clasificatoria, "puntos_rival": _puntos_rival})
 
 

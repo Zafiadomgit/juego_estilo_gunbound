@@ -152,28 +152,18 @@ func _selector_aspecto(ventana: Rect2) -> void:
 ## Una fila de ataque: disparo normal (●), especial (★) o ulti (⚡, violeta).
 func _ataque(pos: Vector2, datos: Dictionary, modo: int) -> void:
 	var caja := Rect2(pos, Vector2(size.x - 40, 48))
-	var colores := [Color("#7C8AA8"), Paleta.CORAL, Hud.BotonHud.COLOR_ULTI]
-	var fondos := [Color(Estilo.FONDO_ALTO, 0.8), Color(Paleta.CORAL.darkened(0.55), 0.75),
-			Color(Hud.BotonHud.COLOR_ULTI.darkened(0.55), 0.75)]
-	_caja_redonda(caja, 14, fondos[modo])
-	var icono := pos + Vector2(28, 24)
-	draw_rect(Rect2(caja.position + Vector2(0, 8), Vector2(4, caja.size.y - 16)), colores[modo])
-	draw_circle(icono, 17, Estilo.PISTA)
-	draw_circle(icono, 14, colores[modo])
-	if modo == Partida.MODO_ULTI:
-		# Rayo dibujado (la fuente no trae el símbolo ⚡).
-		draw_colored_polygon(PackedVector2Array([icono + Vector2(3, -11), icono + Vector2(-6, 1),
-				icono + Vector2(0, 1), icono + Vector2(-3, 11), icono + Vector2(7, -3),
-				icono + Vector2(1, -3)]), Color.WHITE)
-	else:
-		_texto(icono + Vector2(-17, 8), ["●", "★"][modo], 20, Color.WHITE, 34)
+	# v0.7.3: hoja de pergamino con un medallón de píxel por tipo de ataque.
+	PixelUI.dibujar(self, "pergamino", caja)
+	var icono := pos + Vector2(26, 24)
+	PixelUI.redondo(self, icono, 42, ["crema", "rojo", "violeta"][modo])
+	PixelUI.icono(self, ["chispa", "estrella", "ulti"][modo], icono)
 	var nombre := Textos.nombre_ataque(datos)
 	if modo == Partida.MODO_ESPECIAL:
 		nombre += "  ·  " + Textos.t("RECARGA", [int(datos.get("enfriamiento_turnos", 0))])
 	elif modo == Partida.MODO_ULTI:
 		nombre = Textos.t("ULTI").to_upper() + ": " + nombre
-	_texto(pos + Vector2(56, 20), nombre, 21, Estilo.TEXTO, -1, HORIZONTAL_ALIGNMENT_LEFT)
-	_texto(pos + Vector2(56, 41), Textos.de_datos(datos.get("descripcion", "")), 18, Estilo.TEXTO_SUAVE,
+	_texto(pos + Vector2(56, 21), nombre, 18, Estilo.TEXTO, caja.size.x - 66, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(pos + Vector2(56, 40), Textos.de_datos(datos.get("descripcion", "")), 14, Estilo.TEXTO_SUAVE,
 			caja.size.x - 66, HORIZONTAL_ALIGNMENT_LEFT)
 
 
@@ -185,7 +175,7 @@ func _estadistica(x: float, y: float, nombre: String, k: float, color: Color) ->
 func _caja_redonda(r: Rect2, radio: int, color: Color) -> void:
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = color
-	estilo.set_corner_radius_all(radio)
+	estilo.set_corner_radius_all(0)
 	estilo.draw(get_canvas_item(), r)
 
 

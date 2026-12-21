@@ -1,134 +1,74 @@
 class_name Estilo
-## Estilo "Skyfire" de la interfaz (v0.7.1): paneles de cristal oscuro con filo de
-## oro, textos claros con sombra y acentos de color por pieza. Sustituye a las cajas
-## crema de las pantallas de selección y del HUD de combate, que se perdían sobre los
-## fondos pintados y parecían de plantilla. Todo dibujado por código (sin texturas).
+## Estilo de la interfaz. Desde v0.7.3 es píxel-art de pergamino y madera (PixelUI):
+## marcos nine-patch dibujados a mano, placas con remaches, medallones con tachas de
+## latón y texto en fuente de píxel. Las funciones mantienen la firma de v0.7.1, así
+## todas las pantallas cambian de golpe.
 
-const FONDO := Color("#141B2E")
-const FONDO_ALTO := Color("#26314F")
-const FILO := Color("#E9B44C")
-const FILO_OSCURO := Color("#7A5420")
-const TEXTO := Color("#F6EEDD")
-const TEXTO_SUAVE := Color("#A9B4CF")
-const SOMBRA := Color(0.02, 0.03, 0.08, 0.45)
-const PISTA := Color("#0B1020")
-
-
-## Panel de cristal oscuro: sombra, degradado vertical, brillo arriba y doble filo
-## (oro oscuro fuera, oro claro dentro). `acento` tiñe el filo (equipo, selección…).
-static func panel(ci: CanvasItem, r: Rect2, radio: float = 18.0, acento: Color = FILO,
-		alfa: float = 0.88, grosor: float = 3.0) -> void:
-	var rid := ci.get_canvas_item()
-	var sombra := StyleBoxFlat.new()
-	sombra.bg_color = SOMBRA
-	sombra.set_corner_radius_all(int(radio + 2))
-	sombra.draw(rid, Rect2(r.position + Vector2(0, 6), r.size))
-	var base := StyleBoxFlat.new()
-	base.bg_color = Color(FONDO, alfa)
-	base.set_corner_radius_all(int(radio))
-	base.border_color = acento.darkened(0.45)
-	base.set_border_width_all(int(grosor + 1))
-	base.draw(rid, r)
-	# Degradado: la mitad de arriba más clara (cristal iluminado desde arriba).
-	var alto := StyleBoxFlat.new()
-	alto.bg_color = Color(FONDO_ALTO, alfa * 0.55)
-	alto.set_corner_radius_all(int(radio - grosor))
-	alto.corner_radius_bottom_left = int(radio * 0.4)
-	alto.corner_radius_bottom_right = int(radio * 0.4)
-	var dentro := r.grow(-grosor - 1)
-	alto.draw(rid, Rect2(dentro.position, Vector2(dentro.size.x, dentro.size.y * 0.5)))
-	# Filo claro interior.
-	var filo := StyleBoxFlat.new()
-	filo.draw_center = false
-	filo.border_color = Color(acento, 0.9)
-	filo.set_border_width_all(int(maxf(1.0, grosor - 1.0)))
-	filo.set_corner_radius_all(int(radio - 2))
-	filo.draw(rid, r.grow(-2))
-	# Línea de brillo arriba.
-	ci.draw_line(r.position + Vector2(radio, grosor + 3), Vector2(r.end.x - radio, r.position.y + grosor + 3),
-			Color(1, 1, 1, 0.12), 2.0)
+## Papel de los paneles y texto de tinta encima.
+const FONDO := PixelUI.PERGAMINO
+const FONDO_ALTO := PixelUI.PERGAMINO_CLARO
+## Metal de las cantoneras y acentos.
+const FILO := PixelUI.LATON
+const FILO_OSCURO := Color("#7A5828")
+const TEXTO := PixelUI.TINTA
+const TEXTO_SUAVE := Color("#7A5C48")
+## Texto claro (sobre el cielo o la madera), siempre con contorno de tinta.
+const TEXTO_CLARO := PixelUI.PERGAMINO_CLARO
+const SOMBRA := Color(0.08, 0.05, 0.04, 0.4)
+const PISTA := PixelUI.PISTA
 
 
-## StyleBox equivalente (para PanelContainer y Button). No lleva el degradado.
-static func estilo_panel(radio: int = 22, acento: Color = FILO, fondo: Color = FONDO,
-		alfa: float = 0.92, margen: int = 24) -> StyleBoxFlat:
-	var e := StyleBoxFlat.new()
-	e.bg_color = Color(fondo, alfa)
-	e.set_corner_radius_all(radio)
-	e.border_color = acento
-	e.set_border_width_all(3)
-	e.shadow_color = SOMBRA
-	e.shadow_size = 8
-	e.shadow_offset = Vector2(0, 6)
-	e.set_content_margin_all(margen)
-	return e
+## Panel de madera con papel. `acento` tiñe las cantoneras (equipo, selección…).
+## `radio`, `alfa` y `grosor` se aceptan por compatibilidad y no se usan.
+static func panel(ci: CanvasItem, r: Rect2, _radio: float = 18.0, acento: Color = FILO,
+		_alfa: float = 0.88, _grosor: float = 3.0) -> void:
+	PixelUI.panel(ci, r, acento)
 
 
-## Botón redondo de cristal (controles del HUD): disco oscuro, aro de oro y brillo.
+## StyleBox equivalente (para PanelContainer y Button).
+static func estilo_panel(_radio: int = 22, _acento: Color = FILO, _fondo: Color = FONDO,
+		_alfa: float = 0.92, margen: int = 24) -> StyleBox:
+	return PixelUI.caja("marco", maxi(margen, 18))
+
+
+## Medallón redondo del HUD. La cara se elige por el color pedido.
 static func boton_redondo(ci: CanvasItem, c: Vector2, radio: float, cara: Color = FONDO,
-		acento: Color = FILO, apagado: bool = false) -> void:
-	var aro := acento if not apagado else acento.lerp(TEXTO_SUAVE, 0.7).darkened(0.3)
-	ci.draw_circle(c + Vector2(0, 5), radio, SOMBRA)
-	ci.draw_circle(c, radio, aro.darkened(0.5))
-	ci.draw_circle(c, radio - 2.0, aro)
-	ci.draw_circle(c, radio - 5.0, cara.darkened(0.25) if not apagado else Color(FONDO, 0.8))
-	ci.draw_circle(c + Vector2(0, -radio * 0.12), radio - 8.0, cara.lightened(0.08) if not apagado else Color(FONDO_ALTO, 0.7))
-	ci.draw_arc(c, radio - 9.0, PI * 1.15, PI * 1.85, 20, Color(1, 1, 1, 0.16), 3.0, true)
+		_acento: Color = FILO, apagado: bool = false) -> void:
+	PixelUI.redondo(ci, c, radio * 2.0, "apagado" if apagado else cara_de(cara))
 
 
-## Pastilla brillante de color (botón principal): contorno oscuro, cara de color,
-## mitad de arriba más clara y canto inferior más oscuro.
+## Placa de botón del color más parecido a `color`.
 static func pastilla(ci: CanvasItem, r: Rect2, color: Color, hundido: bool = false) -> void:
-	var rid := ci.get_canvas_item()
-	var radio := int(r.size.y / 2.0)
-	var dy := 3.0 if hundido else 0.0
-	var e := StyleBoxFlat.new()
-	e.set_corner_radius_all(radio)
-	e.bg_color = SOMBRA
-	e.draw(rid, Rect2(r.position + Vector2(0, 7), r.size))
-	e.bg_color = color.darkened(0.55)
-	e.draw(rid, r.grow(2))
-	e.bg_color = color.darkened(0.25)
-	e.draw(rid, Rect2(r.position + Vector2(0, dy), r.size))
-	e.bg_color = color
-	e.draw(rid, Rect2(r.position + Vector2(3, 3 + dy), r.size - Vector2(6, 10)))
-	e.bg_color = color.lightened(0.18)
-	e.set_corner_radius_all(int(radio * 0.8))
-	e.draw(rid, Rect2(r.position + Vector2(10, 6 + dy), Vector2(r.size.x - 20, r.size.y * 0.34)))
+	PixelUI.placa(ci, r, cara_de(color), hundido)
 
 
-## Texto claro con sombra dura y contorno (se lee sobre cualquier fondo).
+## Nombre de la cara de botón (crema, rojo, verde, azul, violeta, oro, oscuro) que más
+## se parece a un color.
+static func cara_de(color: Color) -> String:
+	if color.s < 0.25:
+		return "crema" if color.v > 0.6 else "oscuro"
+	var h := color.h * 360.0
+	if h < 25.0 or h >= 330.0:
+		return "rojo"
+	if h < 60.0:
+		return "oro"
+	if h < 170.0:
+		return "verde"
+	if h < 245.0:
+		return "azul"
+	return "violeta"
+
+
+## Texto: tinta limpia sobre el papel; los colores claros llevan contorno de tinta.
 static func texto(ci: CanvasItem, fuente: Font, pos: Vector2, cadena: String, tam: int,
 		color: Color = TEXTO, ancho: float = -1.0,
 		alineacion: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, contorno: int = 0) -> void:
-	ci.draw_string(fuente, pos + Vector2(0, maxf(2.0, tam * 0.08)), cadena, alineacion, ancho, tam, SOMBRA)
-	if contorno > 0:
-		ci.draw_string_outline(fuente, pos, cadena, alineacion, ancho, tam, contorno, Color("#0B1020"))
-	ci.draw_string(fuente, pos, cadena, alineacion, ancho, tam, color)
+	PixelUI.texto(ci, fuente, pos, cadena, tam, color, ancho, alineacion, contorno)
 
 
-## Barra con pista hundida, relleno redondeado y brillo. `k` en 0..1.
+## Barra con pista oscura y relleno en escalones de píxel. `k` en 0..1.
 static func barra(ci: CanvasItem, r: Rect2, k: float, color: Color, minimo: float = 0.0) -> void:
-	var rid := ci.get_canvas_item()
-	var radio := int(r.size.y / 2.0)
-	var e := StyleBoxFlat.new()
-	e.set_corner_radius_all(radio + 2)
-	e.bg_color = Color("#05070F")
-	e.draw(rid, r.grow(2))
-	e.set_corner_radius_all(radio)
-	e.bg_color = PISTA.lightened(0.06)
-	e.draw(rid, r)
-	var kk := clampf(k, 0.0, 1.0)
-	if kk <= 0.0 and minimo <= 0.0:
-		return
-	kk = maxf(kk, minimo)
-	var lleno := Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * kk), r.size.y))
-	e.bg_color = color
-	e.draw(rid, lleno)
-	if r.size.y >= 8.0:
-		e.bg_color = Color(1, 1, 1, 0.28)
-		e.set_corner_radius_all(int(radio * 0.6))
-		e.draw(rid, Rect2(lleno.position + Vector2(3, 2), Vector2(maxf(0.0, lleno.size.x - 6), r.size.y * 0.32)))
+	PixelUI.barra(ci, r, k, color, minimo)
 
 
 ## Fondo de las pantallas de menú: velo oscuro con viñeta, para que los paneles y los
@@ -140,9 +80,6 @@ class Velo extends Control:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, Color(0.04, 0.06, 0.14, 0.38))
-		# Franja superior más oscura detrás del título y viñeta abajo.
-		for k in 12:
-			var a := 0.035 * (12 - k) / 12.0
-			draw_rect(Rect2(0, k * 10.0, size.x, 10.0), Color(0.02, 0.03, 0.08, a * 3.0))
-			draw_rect(Rect2(0, size.y - (k + 1) * 14.0, size.x, 14.0), Color(0.02, 0.03, 0.08, a * 4.0))
+		# Velo cálido y plano: el cielo pintado queda detrás y los marcos de madera
+		# destacan.
+		draw_rect(r, Color(0.10, 0.06, 0.05, 0.35))

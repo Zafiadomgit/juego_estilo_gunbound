@@ -61,6 +61,7 @@ func _init() -> void:
 	_probar("Cinemáticas: vídeos y ajuste siempre / 1ª vez / nunca", _prueba_cinematicas)
 	_probar("Pase: XP por modo, niveles, tope y reclamar", _prueba_pase)
 	_probar("Clasificatoria: puntos Elo, colocación y ligas", _prueba_clasificatoria)
+	_probar("Potenciadores: elegir 3, calma, espejo, vampiro y salto", _prueba_potenciadores)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -491,6 +492,67 @@ func _prueba_escudo() -> String:
 		return "cuentas de vida incoherentes"
 	if dano_total >= 300:
 		return "el escudo no redujo el daño (%d)" % dano_total
+	return ""
+
+
+## Disparo de prueba de `a` contra `b` puesto a 220 px (el tiro del escudo).
+func _tiro_a_rival(p: Partida, a: JugadorSim, b: JugadorSim) -> Array[Dictionary]:
+	b.x = a.x + a.mirando * 220 * Fijo.ESCALA
+	b.y = a.y
+	p.viento = 0
+	p.paso({"angulo": 45})
+	p.paso({"disparar": 30})
+	return _hasta_apuntar(p)
+
+
+func _prueba_potenciadores() -> String:
+	# Elección: solo los elegidos tienen usos; nombres raros o repetidos se ignoran.
+	var q := Datos.partida(7, "pradera_flotante", ["brasa", "cirro"],
+			[["salto", "espejo", "salto", "nada", "calma"], []])
+	var j0 := q.jugadores[0]
+	if j0.potenciadores != ["salto", "espejo", "calma"] or int(j0.items["salto"]) != 1 or int(j0.items["curacion"]) != 0:
+		return "la elección no se respetó: %s %s" % [j0.potenciadores, j0.items]
+	if q.jugadores[1].potenciadores != Partida.ITEMS_POR_DEFECTO:
+		return "sin elección no se dieron los de por defecto"
+	# Calma: viento a cero.
+	var p := _partida_plana()
+	var a := p.jugador_activo()
+	var b := p.jugadores[1 - a.id]
+	a.items["calma"] = 1
+	p.viento = 7
+	p.paso({"item": "calma"})
+	if p.viento != 0:
+		return "la calma no quitó el viento"
+	# Espejo: el disparo vuelve y el del espejo no recibe daño.
+	p = _partida_plana()
+	a = p.jugador_activo()
+	b = p.jugadores[1 - a.id]
+	b.espejo = true
+	var eventos := _tiro_a_rival(p, a, b)
+	if not _hay_evento(eventos, "espejo"):
+		return "el espejo no devolvió el disparo"
+	if b.vida != b.vida_max:
+		return "el del espejo recibió daño"
+	# Vampiro: el que dispara recupera vida al dar.
+	p = _partida_plana()
+	a = p.jugador_activo()
+	b = p.jugadores[1 - a.id]
+	a.vida = a.vida_max - 300
+	a.items["vampiro"] = 1
+	p.paso({"item": "vampiro"})
+	eventos = _tiro_a_rival(p, a, b)
+	if not _hay_evento(eventos, "vampiro") or a.vida <= a.vida_max - 300:
+		return "el vampiro no curó (vida %d)" % a.vida
+	# Salto: el que dispara aparece donde explota.
+	p = _partida_plana()
+	a = p.jugador_activo()
+	b = p.jugadores[1 - a.id]
+	var x0 := a.x
+	a.items["salto"] = 1
+	p.paso({"item": "salto"})
+	eventos = _tiro_a_rival(p, a, b)
+	if not _hay_evento(eventos, "teletransporte") or a.x == x0:
+		return "el salto no movió al que disparó"
 	return ""
 
 
@@ -942,11 +1004,14 @@ func _prueba_arte_pintado() -> String:
 		for pieza: Dictionary in piezas:
 			if not ResourceLoader.exists(str(pieza["textura"])):
 				return "falta " + str(pieza["textura"])
-	if not ArteHud.disponible():
-		return "falta el kit del HUD"
-	for nombre in ["curacion", "doble", "escudo", "ulti", "pausa", "izquierda", "arriba", "lluvia", "rafaga", "muro", "destello", "racimo"]:
-		if ArteHud.icono(nombre) == null:
-			return "falta el icono " + nombre
+	# v0.7.3: el HUD es el kit píxel de tools/generar_ui_pixel.py.
+	for pieza in ["marco", "pergamino", "ranura", "barra_gruesa", "cinta", "dial", "placa_rojo", "placa_crema"]:
+		if PixelUI.textura(pieza) == null:
+			return "falta la pieza píxel " + pieza
+	for nombre in ["curacion", "doble", "escudo", "salto", "espejo", "vampiro", "calma", "ulti", "pausa",
+			"izquierda", "lluvia", "rafaga", "muro", "destello", "racimo"]:
+		if PixelUI.textura("icono_" + nombre) == null:
+			return "falta el icono píxel " + nombre
 	return ""
 
 

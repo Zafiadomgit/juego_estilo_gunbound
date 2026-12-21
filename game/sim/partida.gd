@@ -12,7 +12,7 @@ extends RefCounted
 ## Entrada de un tick (Dictionary; las claves que falten no hacen nada):
 ##   "mover": -1 | 0 | 1     moverse a la izquierda o la derecha (gasta combustible)
 ##   "angulo": int           fija el ángulo de tiro (se limita al rango del personaje)
-##   "item": String          usa un ítem: "curacion", "doble" o "escudo" (1 por turno)
+##   "item": String          usa un potenciador de los que eligió (1 por turno)
 ##   "disparar": int         dispara con esa potencia (0..100)
 ##   "especial": bool        junto con "disparar", usa el disparo especial
 ##   "ulti": bool            junto con "disparar", usa la ulti (si la barra está llena)
@@ -25,8 +25,19 @@ const MODO_NORMAL := 0
 const MODO_ESPECIAL := 1
 const MODO_ULTI := 2
 
-## Ítems del MVP, en el orden fijo que usa el hash.
-const ITEMS: Array[String] = ["curacion", "doble", "escudo"]
+## Potenciadores (v0.7.3), en el orden fijo que usa el hash. Cada jugador elige 3
+## antes de la partida (`personaje["potenciadores"]`) y tiene un uso de cada uno:
+##   curacion  recupera vida al momento
+##   doble     el próximo disparo sale dos veces
+##   escudo    absorbe daño hasta tu siguiente turno
+##   salto     tu próximo disparo te lleva a donde explote
+##   espejo    devuelve el primer disparo rival que te alcance (hasta tu siguiente turno)
+##   vampiro   tu próximo disparo te cura la mitad del daño que haga
+##   calma     este turno no hay viento
+const ITEMS: Array[String] = ["curacion", "doble", "escudo", "salto", "espejo", "vampiro", "calma"]
+## Los que se llevan si no se eligió nada.
+const ITEMS_POR_DEFECTO: Array[String] = ["curacion", "doble", "escudo"]
+const POTENCIADORES_A_ELEGIR := 3
 
 var reglas: Dictionary = {}
 var mapa: Dictionary = {}
@@ -75,8 +86,10 @@ static func nueva(p_semilla: int, p_reglas: Dictionary, p_mapa: Dictionary,
 		j.combustible = j.combustible_max
 		j.angulo = 45
 		var iniciales: Dictionary = p_reglas.get("items_iniciales", {})
+		var elegidos := potenciadores_validos(j.personaje.get("potenciadores", []))
+		j.potenciadores = elegidos
 		for clave in ITEMS:
-			j.items[clave] = int(iniciales.get(clave, 0))
+			j.items[clave] = int(iniciales.get(clave, 1)) if clave in elegidos else 0
 		var px: int = int(apariciones[i % apariciones.size()]) + p.prng.rango(-variacion, variacion)
 		j.mirando = 1 if px < p.terreno.ancho / 2 else -1
 		p._colocar_en_suelo(j, px)
@@ -84,6 +97,20 @@ static func nueva(p_semilla: int, p_reglas: Dictionary, p_mapa: Dictionary,
 	p.activo = p.prng.rango(0, personajes.size() - 1)
 	p._empezar_turno()
 	return p
+
+
+## Lista limpia de potenciadores elegidos: solo nombres válidos, sin repetir y como
+## mucho `POTENCIADORES_A_ELEGIR`. Si no queda ninguno, los de por defecto.
+static func potenciadores_validos(lista: Variant) -> Array[String]:
+	var res: Array[String] = []
+	if lista is Array:
+		for v in lista:
+			var nombre := str(v)
+			if nombre in ITEMS and not nombre in res and res.size() < POTENCIADORES_A_ELEGIR:
+				res.append(nombre)
+	if res.is_empty():
+		res = ITEMS_POR_DEFECTO.duplicate()
+	return res
 
 
 ## Avanza un tick. Devuelve los eventos ocurridos (para sonido y efectos).
@@ -223,8 +250,9 @@ func _empezar_turno() -> void:
 	var j := jugadores[activo]
 	j.combustible = j.combustible_max
 	j.item_usado = false
-	# El escudo dura hasta el inicio del siguiente turno propio.
+	# El escudo y el espejo duran hasta el inicio del siguiente turno propio.
 	j.escudo = 0
+	j.espejo = false
 	if j.enfriamiento_especial > 0:
 		j.enfriamiento_especial -= 1
 	_cargar_ulti(j, int(reglas["ulti_por_turno"]))
@@ -244,6 +272,14 @@ func _usar_item(j: JugadorSim, item: String) -> void:
 			j.doble_pendiente = true
 		"escudo":
 			j.escudo = int(reglas["escudo_cantidad"])
+		"salto":
+			j.salto_pendiente = true
+		"espejo":
+			j.espejo = true
+		"vampiro":
+			j.vampiro_pendiente = true
+		"calma":
+			viento = 0
 		_:
 			return
 	j.items[item] = int(j.items[item]) - 1
@@ -415,7 +451,13 @@ func _lanzar(j: JugadorSim, potencia: int, modo: int) -> void:
 	var separacion: int = int(datos.get("separacion_angulo", 0))
 	for k in cantidad:
 		var desfase: int = (k - (cantidad - 1) / 2) * separacion if cantidad > 1 else 0
-		proyectiles.append(crear_proyectil(j, j.angulo + desfase, potencia, datos, modo))
+		var p := crear_proyectil(j, j.angulo + desfase, potencia, datos, modo)
+		# Potenciadores que viajan con el disparo: el salto solo en el primero.
+		p.lleva_dueno = j.salto_pendiente and k == 0
+		p.vampiro = j.vampiro_pendiente
+		proyectiles.append(p)
+	j.salto_pendiente = false
+	j.vampiro_pendiente = false
 	fase = Fase.VUELO
 
 
@@ -500,6 +542,7 @@ func fragmentar(p: ProyectilSim) -> Array[ProyectilSim]:
 		f.radio_dano = p.fragmento_radio_dano
 		f.viento_mil = p.viento_mil
 		f.dueno = p.dueno
+		f.vampiro = p.vampiro
 		f.ticks_vida = p.ticks_vida
 		f.especial = p.especial
 		f.ulti = p.ulti
@@ -563,6 +606,7 @@ func _mover_proyectil(p: ProyectilSim) -> void:
 		_nuevos.append_array(fragmentar(p))
 		_emitir({"tipo": "racimo", "x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA})
 		return
+	_comprobar_espejo(p)
 	var antes := Vector2i(p.x, p.y)
 	var choque := avanzar_proyectil(p, p.perforando)
 	var px: int = p.x / Fijo.ESCALA
@@ -611,6 +655,7 @@ func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 		terreno.excavar(px, py, p.radio_crater)
 	_emitir({"tipo": "explosion", "x": px, "y": py, "radio": p.radio_crater,
 			"especial": p.especial, "ulti": p.ulti, "proyectil": p.tipo})
+	var hecho: int = 0
 	for j in jugadores:
 		if not j.vivo:
 			continue
@@ -624,11 +669,44 @@ func _impacto(p: ProyectilSim, px: int, py: int) -> void:
 		var dano: int = p.dano * (alcance - d) / alcance
 		dano = dano * (1000 - j.blindaje()) / 1000
 		if dano > 0:
+			var antes_vida: int = j.vida
 			_danar(j, dano, "explosion", p.dueno)
+			if jugadores[p.dueno].equipo != j.equipo:
+				hecho += antes_vida - j.vida
 		if p.empuje > 0 and j.vivo:
 			_empujar(j, dx if dx != 0 else signi(p.vx), p.empuje * (alcance - d) / alcance)
-	if p.tipo == "salto":
-		_teletransportar(jugadores[p.dueno], px, py)
+	# Vampiro: el dueño recupera la mitad del daño hecho a rivales.
+	var dueno := jugadores[p.dueno]
+	if p.vampiro and hecho > 0 and dueno.vivo:
+		var cura: int = mini(hecho * int(reglas.get("vampiro_porcentaje", 50)) / 100, dueno.vida_max - dueno.vida)
+		if cura > 0:
+			dueno.vida += cura
+			_emitir({"tipo": "vampiro", "jugador": dueno.id, "cantidad": cura})
+	if p.tipo == "salto" or p.lleva_dueno:
+		_teletransportar(dueno, px, py)
+
+
+## Espejo: si un proyectil rival entra en el radio de un jugador con el espejo
+## puesto, se da la vuelta (misma velocidad, sentido contrario) y pasa a ser suyo.
+func _comprobar_espejo(p: ProyectilSim) -> void:
+	var dueno := jugadores[p.dueno]
+	for j in jugadores:
+		if not j.vivo or not j.espejo or j.equipo == dueno.equipo:
+			continue
+		var r: int = int(j.personaje["radio_cuerpo"]) + int(reglas.get("espejo_radio", 46))
+		var dx: int = (p.x - j.x) / Fijo.ESCALA
+		var dy: int = (p.y - j.centro_y()) / Fijo.ESCALA
+		if dx * dx + dy * dy > r * r:
+			continue
+		j.espejo = false
+		p.vx = -p.vx
+		p.vy = -Fijo.absoluto(p.vy)
+		p.dueno = j.id
+		p.ticks_vida = 0
+		p.lleva_dueno = false
+		p.vampiro = false
+		_emitir({"tipo": "espejo", "jugador": j.id, "x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA})
+		return
 
 
 ## Destello: el dueño aparece en el punto de impacto, encima del terreno. Si queda
