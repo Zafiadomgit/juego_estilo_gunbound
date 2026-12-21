@@ -147,7 +147,12 @@ func _pantalla_inicio() -> void:
 		logo.position = Vector2(40, 8)
 		logo.size = Vector2(470, 262)
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Brillo que barre el logo de vez en cuando (sombreador sobre la textura).
+		var brillo := ShaderMaterial.new()
+		brillo.shader = _SOMBREADOR_BRILLO
+		logo.material = brillo
 		_menu.add_child(logo)
+		_animar_logo(logo)
 	else:
 		var logo_texto := Logo.new()
 		logo_texto.fuente = _negrita
@@ -184,6 +189,10 @@ func _pantalla_inicio() -> void:
 	var ajustes := _boton_redondo("ajustes", Textos.t("AJUSTES"), func() -> void: _ir_a(_pantalla_ajustes))
 	ajustes.position = Vector2(192, 570)
 	_menu.add_child(ajustes)
+	# Los botones entran escalonados desde la izquierda.
+	for i in [jugar, local, online, campeones, ajustes].size():
+		var b: Control = [jugar, local, online, campeones, ajustes][i]
+		_entrar_desde_izquierda(b, 0.25 + i * 0.07)
 	var version := Label.new()
 	version.text = "v" + str(ProjectSettings.get_setting("application/config/version", ""))
 	version.add_theme_font_override("font", _negrita)
@@ -196,6 +205,40 @@ func _pantalla_inicio() -> void:
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.add_child(version)
+
+
+const _SOMBREADOR_BRILLO := preload("res://ui/brillo_logo.gdshader")
+
+
+## El logo cae desde arriba con rebote, luego flota y se mece despacio.
+func _animar_logo(logo: Control) -> void:
+	var reposo := logo.position
+	logo.pivot_offset = logo.size * 0.5
+	logo.position = reposo + Vector2(0, -60)
+	logo.scale = Vector2(0.8, 0.8)
+	logo.modulate.a = 0.0
+	var entrada := logo.create_tween().set_parallel()
+	entrada.tween_property(logo, "position", reposo, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	entrada.tween_property(logo, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	entrada.tween_property(logo, "modulate:a", 1.0, 0.3)
+	entrada.chain().tween_callback(func() -> void:
+		var flota := logo.create_tween().set_loops()
+		flota.tween_property(logo, "position:y", reposo.y - 5.0, 1.8).set_trans(Tween.TRANS_SINE)
+		flota.tween_property(logo, "position:y", reposo.y + 2.0, 1.8).set_trans(Tween.TRANS_SINE)
+		var mece := logo.create_tween().set_loops()
+		mece.tween_property(logo, "rotation", deg_to_rad(0.8), 2.6).set_trans(Tween.TRANS_SINE)
+		mece.tween_property(logo, "rotation", deg_to_rad(-0.8), 2.6).set_trans(Tween.TRANS_SINE))
+
+
+## Entrada de un botón: se desliza desde la izquierda con un pequeño rebote.
+func _entrar_desde_izquierda(b: Control, retraso: float) -> void:
+	var destino := b.position
+	b.position = destino - Vector2(120, 0)
+	b.modulate.a = 0.0
+	var tw := b.create_tween().set_parallel()
+	tw.tween_property(b, "position", destino, 0.45).set_delay(retraso) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "modulate:a", 1.0, 0.25).set_delay(retraso)
 
 
 ## Botón de pastilla pintada (marco de latón del kit del HUD), con el interior teñido
