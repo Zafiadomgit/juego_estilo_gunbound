@@ -51,6 +51,8 @@ var _item: String = ""
 var _angulo_objetivo: int = 45
 var _potencia_objetivo: int = 50
 var _espera: int = 0
+## Tiros que lleva la IA en la partida (la normal se va corrigiendo con ellos).
+var _tiros: int = 0
 
 
 func _init(p_nivel: int, p_id: int, semilla: int) -> void:
@@ -157,8 +159,8 @@ func _preparar_busqueda(p: Partida, j: JugadorSim) -> void:
 			usar_ulti = tirada_ulti < 50
 			usar_especial = tirada_especial < 30
 		Nivel.NORMAL:
-			usar_ulti = tirada_ulti < 85
-			usar_especial = tirada_especial < 60
+			usar_ulti = tirada_ulti < 65
+			usar_especial = tirada_especial < 45
 		_:
 			usar_ulti = true
 			usar_especial = true
@@ -174,7 +176,7 @@ func _preparar_busqueda(p: Partida, j: JugadorSim) -> void:
 	_candidatos.clear()
 	_indice = 0
 	_mejores.clear()
-	_afinado = nivel == Nivel.FACIL  # La fácil no afina.
+	_afinado = nivel != Nivel.DIFICIL  # Solo la difícil afina el tiro (v0.7.3).
 	var a_min: int = int(j.personaje["angulo_minimo"])
 	var a_max: int = int(j.personaje["angulo_maximo"])
 	var a := a_min
@@ -253,15 +255,21 @@ func _decidir(p: Partida, j: JugadorSim) -> void:
 			angulo += _prng.rango(-5, 5)
 			potencia += _prng.rango(-9, 9)
 		Nivel.NORMAL:
-			if _prng.rango(0, 99) < 55:
-				angulo += _prng.rango(-2, 2)
-				potencia += _prng.rango(-4, 4)
+			# v0.7.3: la normal falla de verdad y se corrige como una persona: los
+			# primeros tiros se desvían bastante y el error baja con cada tiro (sin
+			# llegar a cero). De vez en cuando calcula mal la fuerza.
+			var f := maxf(0.25, 1.0 - _tiros * 0.18)
+			angulo += int(round(_prng.rango(-4, 4) * f))
+			potencia += int(round(_prng.rango(-8, 8) * f))
+			if _prng.rango(0, 99) < 12:
+				potencia += _prng.rango(-12, 12)
 		_:
 			if _prng.rango(0, 99) < 15:
 				potencia += _prng.rango(-1, 1)
 	_angulo_objetivo = clampi(angulo, int(j.personaje["angulo_minimo"]), int(j.personaje["angulo_maximo"]))
 	_potencia_objetivo = clampi(potencia, 10, 100)
 	_item = _elegir_item(j, int(mejor[0]))
+	_tiros += 1
 
 
 func _elegir_item(j: JugadorSim, puntuacion: int) -> String:

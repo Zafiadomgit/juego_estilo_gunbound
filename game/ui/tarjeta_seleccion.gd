@@ -58,10 +58,11 @@ func _draw() -> void:
 		var pulso := 0.5 + 0.5 * sin(_t * 4.0)
 		r = r.grow(4)
 		r.position.y -= 6
-		var halo := StyleBoxFlat.new()
-		halo.bg_color = Color(acento, 0.22 + 0.12 * pulso)
-		halo.set_corner_radius_all(0)
-		halo.draw(get_canvas_item(), r.grow(8))
+		if pulso > 0.5:
+			var h := r.grow(9)
+			for lado_r in [Rect2(h.position, Vector2(h.size.x, 3)), Rect2(Vector2(h.position.x, h.end.y - 3), Vector2(h.size.x, 3)),
+					Rect2(h.position, Vector2(3, h.size.y)), Rect2(Vector2(h.end.x - 3, h.position.y), Vector2(3, h.size.y))]:
+				draw_rect(lado_r, acento.lightened(0.3))
 	Estilo.panel(self, r, 22, acento if seleccionada else Estilo.FILO_OSCURO.lightened(0.25),
 			0.9, 4.0 if seleccionada else 3.0)
 	match tipo:
@@ -75,11 +76,9 @@ func _draw() -> void:
 			_dibujar_mini(r)
 	if seleccionada and tipo != Tipo.DIFICULTAD:
 		# Marca de elegida arriba a la derecha.
-		var c := Vector2(r.end.x - 20, r.position.y + 20)
-		draw_circle(c, 15, Estilo.FONDO)
-		draw_circle(c, 12, acento)
-		draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-1, 5), c + Vector2(7, -5)]),
-				Color.WHITE, 3.5, true)
+		var c := Vector2(r.end.x - 22, r.position.y + 22)
+		PixelUI.redondo(self, c, 42, "verde")
+		PixelUI.icono(self, "check", c)
 
 
 ## Color de acento de la tarjeta (el de la dificultad, el del campeón u oro).
@@ -226,49 +225,37 @@ func _fondo_mapa() -> Texture2D:
 ## Dificultad: medallón con estrellas del color del nivel, nombre, descripción y la
 ## recompensa de experiencia del pase (más dificultad, más XP).
 func _dibujar_dificultad(r: Rect2) -> void:
+	# v0.7.3: en píxel. Franja del color del nivel, medallón con estrellas píxel,
+	# nombre con contorno de tinta y la XP en una placa.
 	var claves := ["FACIL", "NORMAL", "DIFICIL"]
+	var caras := ["verde", "oro", "rojo"]
 	var color: Color = COLORES_NIVEL[nivel]
-	var interior := r.grow(-7)
-	# Cabecera con degradado del color del nivel.
-	var cab := Rect2(interior.position, Vector2(interior.size.x, 150))
-	for k in 10:
-		var e := StyleBoxFlat.new()
-		e.bg_color = Color(color, 0.05 + 0.025 * (10 - k))
-		e.corner_radius_top_left = 0
-		e.corner_radius_top_right = 0
-		e.draw(get_canvas_item(), Rect2(cab.position, Vector2(cab.size.x, cab.size.y * (1.0 - k * 0.08))))
-	var c := Vector2(interior.get_center().x, cab.position.y + 78)
-	var giro := _t * (0.4 + nivel * 0.3)
-	# Rayos alrededor del medallón.
-	for k in 12:
-		var a := giro + TAU * k / 12.0
-		draw_line(c + Vector2(cos(a), sin(a)) * 50.0, c + Vector2(cos(a), sin(a)) * 66.0, Color(color, 0.35), 4.0, true)
-	draw_circle(c, 50, color.darkened(0.55))
-	draw_circle(c, 46, color.darkened(0.1))
-	draw_circle(c + Vector2(0, -6), 38, color)
-	for k in nivel + 1:
-		# Con tres estrellas, la del medio un poco más alta (corona).
-		var alta := 6.0 if nivel == 2 and k == 1 else 0.0
-		var p := c + Vector2((k - nivel / 2.0) * 28.0, 2.0 - alta)
-		_estrella(p + Vector2(0, 2), 15.0, Color(0, 0, 0, 0.35))
-		_estrella(p, 15.0, Color.WHITE)
-	Estilo.texto(self, fuente, Vector2(interior.position.x, cab.end.y + 40), Textos.t(claves[nivel]).to_upper(), 36,
-			color.lightened(0.25), interior.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	var y := cab.end.y + 76
-	for l in _partir(Textos.t(claves[nivel] + "_DESC"), 20, interior.size.x - 36):
-		Estilo.texto(self, fuente, Vector2(interior.position.x, y), l, 20, Estilo.TEXTO_SUAVE,
+	var interior := r.grow(-12)
+	var cab := Rect2(interior.position, Vector2(interior.size.x, 144)).grow(-3)
+	draw_rect(cab, color.darkened(0.15))
+	draw_rect(Rect2(cab.position, Vector2(cab.size.x, 6)), color.lightened(0.3))
+	draw_rect(Rect2(Vector2(cab.position.x, cab.end.y - 6), Vector2(cab.size.x, 6)), color.darkened(0.45))
+	# Medallón que bota a escalones de 3 px si la tarjeta está elegida.
+	var bote := 3.0 * float(int(_t * 3.0) % 2) if seleccionada else 0.0
+	var c := Vector2(interior.get_center().x, cab.get_center().y - bote).round()
+	PixelUI.redondo(self, c, 105, caras[nivel])
+	# Estrellas sin pisarse: una, dos lado a lado o tres en triángulo.
+	var sitios: Array = [[Vector2.ZERO], [Vector2(-21, 0), Vector2(21, 0)],
+			[Vector2(-21, 9), Vector2(21, 9), Vector2(0, -15)]][nivel]
+	for q: Vector2 in sitios:
+		PixelUI.icono(self, "estrella", c + q, 1)
+	PixelUI.texto(self, fuente, Vector2(interior.position.x, cab.end.y + 44), Textos.t(claves[nivel]).to_upper(), 34,
+			color.lightened(0.15), interior.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var y := cab.end.y + 80
+	for l in _partir(Textos.t(claves[nivel] + "_DESC"), 19, interior.size.x - 30):
+		Estilo.texto(self, fuente, Vector2(interior.position.x, y), l, 19, Estilo.TEXTO_SUAVE,
 				interior.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		y += 26
 	# Recompensa de experiencia del pase.
 	var xp := Textos.t("XP_POR", [PaseBatalla.XP_VICTORIA[nivel]])
-	var chip := Rect2(Vector2(interior.position.x + 26, interior.end.y - 54), Vector2(interior.size.x - 52, 40))
-	var e2 := StyleBoxFlat.new()
-	e2.bg_color = Color(color, 0.22)
-	e2.border_color = Color(color, 0.8)
-	e2.set_border_width_all(2)
-	e2.set_corner_radius_all(0)
-	e2.draw(get_canvas_item(), chip)
-	Estilo.texto(self, fuente, Vector2(chip.position.x, chip.end.y - 12), xp, 20, Estilo.TEXTO,
+	var chip := Rect2(Vector2(interior.position.x + 14, interior.end.y - 58), Vector2(interior.size.x - 28, 48))
+	PixelUI.placa(self, chip, caras[nivel])
+	PixelUI.texto(self, fuente, Vector2(chip.position.x, chip.end.y - 18), xp, 19, Color.WHITE,
 			chip.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 

@@ -135,49 +135,46 @@ static func en_colocacion() -> bool:
 	return partidas < PARTIDAS_COLOCACION
 
 
-## Emblema de la liga: escudo del color de la liga con tantas puntas como división.
+## Emblema de la liga en píxel (tools/generar_ui_pixel.py): escudo del metal de la
+## liga, con alas a partir de Plata. Encima, estrellas de la división (1 en III, 2 en
+## II, 3 en I) o una corona en Maestro. `r` es el radio aproximado en px.
+const METALES := ["bronce", "plata", "oro", "platino", "diamante", "maestro"]
+const ESTRELLA := ["..#..", ".###.", "#####", ".#.#."]
+const CORONA := ["#.#.#", "#####", "#####"]
+
+
 static func dibujar_emblema(ci: CanvasItem, c: Vector2, r: float, p: int) -> void:
-	var col := color(p)
 	var i := liga(p)
-	var div := division(p)
-	# Alas / rayos detrás según la liga (más cuanto más alta).
-	for k in i:
-		var a := PI + PI * (k + 0.5) / maxf(1.0, i)
-		var punta := c + Vector2(cos(a), sin(a)) * r * 1.45
-		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - 0.22), sin(a - 0.22)) * r * 0.8,
-				punta, c + Vector2(cos(a + 0.22), sin(a + 0.22)) * r * 0.8]), col.darkened(0.25))
-	var escudo := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.85, -r * 0.6),
-			c + Vector2(r * 0.75, r * 0.35), c + Vector2(0, r), c + Vector2(-r * 0.75, r * 0.35),
-			c + Vector2(-r * 0.85, -r * 0.6)])
-	var borde := PackedVector2Array()
-	for q in escudo:
-		borde.append(c + (q - c) * 1.14)
-	ci.draw_colored_polygon(borde, Color("#0B1020"))
-	ci.draw_colored_polygon(escudo, col.darkened(0.35))
-	var interior := PackedVector2Array()
-	for q in escudo:
-		interior.append(c + (q - c) * 0.78)
-	ci.draw_colored_polygon(interior, col)
-	ci.draw_colored_polygon(PackedVector2Array([interior[0], interior[1], c + Vector2(0, -r * 0.1),
-			interior[5]]), col.lightened(0.3))
-	# Divisiones: estrellas (1 en III, 2 en II, 3 en I); Maestro, una corona.
+	var tex := PixelUI.textura("emblema_" + METALES[i])
+	if tex == null:
+		return
+	# Escala entera para no deformar los píxeles (1x mide ~100 px de ancho).
+	var escala := maxf(1.0, roundf(r * 2.6 / tex.get_width()))
+	var tam := tex.get_size() * escala
+	ci.draw_texture_rect(tex, Rect2((c - tam / 2.0).round(), tam), false)
+	var celda := PixelUI.P * escala
+	var centro := c + Vector2(0, -celda * 0.5)
 	if i == LIGAS.size() - 1:
-		var b := c + Vector2(0, r * 0.05)
-		ci.draw_colored_polygon(PackedVector2Array([b + Vector2(-r * 0.4, r * 0.2), b + Vector2(-r * 0.4, -r * 0.25),
-				b + Vector2(-r * 0.2, 0), b + Vector2(0, -r * 0.35), b + Vector2(r * 0.2, 0),
-				b + Vector2(r * 0.4, -r * 0.25), b + Vector2(r * 0.4, r * 0.2)]), Color.WHITE)
+		_matriz(ci, CORONA, centro, celda, Color("#FFE08A"))
 	else:
-		for k in div + 1:
-			var q := c + Vector2((k - div / 2.0) * r * 0.42, r * 0.02)
-			_estrella(ci, q, r * 0.2)
+		var n := division(p) + 1
+		for k in n:
+			_matriz(ci, ESTRELLA, centro + Vector2((k - (n - 1) / 2.0) * celda * 5.0, 0), celda, Color("#FFE08A"))
 
 
-static func _estrella(ci: CanvasItem, c: Vector2, radio: float) -> void:
-	var puntos_e := PackedVector2Array()
-	for k in 10:
-		var a := -PI / 2.0 + k * PI / 5.0
-		puntos_e.append(c + Vector2(cos(a), sin(a)) * (radio if k % 2 == 0 else radio * 0.45))
-	ci.draw_colored_polygon(puntos_e, Color.WHITE)
+## Dibuja una matriz de "#" centrada en `c`, con contorno de tinta.
+static func _matriz(ci: CanvasItem, filas: Array, c: Vector2, celda: float, color: Color) -> void:
+	var origen := (c - Vector2(filas[0].length(), filas.size()) * celda / 2.0).round()
+	for pasada in 2:
+		for y in filas.size():
+			for x in str(filas[y]).length():
+				if str(filas[y])[x] != "#":
+					continue
+				var q := origen + Vector2(x, y) * celda
+				if pasada == 0:
+					ci.draw_rect(Rect2(q - Vector2(celda, celda) * 0.34, Vector2(celda, celda) * 1.68), PixelUI.TINTA)
+				else:
+					ci.draw_rect(Rect2(q, Vector2(celda, celda)), color)
 
 
 ## Solo para pruebas.

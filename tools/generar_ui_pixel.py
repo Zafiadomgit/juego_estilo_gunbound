@@ -693,6 +693,64 @@ def icono_lluvia() -> Image.Image:
 	return contorno(im)
 
 
+# --- Emblemas de liga (v0.7.3) ------------------------------------------------------
+# Metal de cada liga: oscuro, medio, claro, brillo.
+METALES = {
+	"bronce": [(94, 50, 26), (160, 92, 48), (204, 134, 80), (240, 190, 140)],
+	"plata": [(84, 92, 108), (150, 160, 178), (204, 212, 226), (248, 250, 255)],
+	"oro": [(122, 80, 20), (200, 146, 40), (242, 193, 78), (255, 236, 160)],
+	"platino": [(24, 98, 96), (52, 162, 154), (110, 216, 204), (200, 248, 240)],
+	"diamante": [(40, 60, 140), (80, 120, 220), (136, 172, 255), (220, 232, 255)],
+	"maestro": [(78, 34, 120), (138, 76, 196), (190, 140, 255), (236, 214, 255)],
+}
+
+
+def emblema(metal: str, nivel: int) -> Image.Image:
+	"""Escudo de 26x28 con borde de metal, campo de lacre y alas (más cuanto más alta
+	la liga). Las estrellas de la división se pintan en el juego encima."""
+	o, m, c, b = [tuple(list(x) + [255]) for x in METALES[metal]]
+	w, h = 34, 30
+	im = nueva(w, h)
+	cx = w // 2
+	# Alas: plumas escalonadas a cada lado (nivel 0 sin alas).
+	for k in range(min(nivel, 4)):
+		largo = 4 + k * 2
+		y = 6 + k * 3
+		for lado in (-1, 1):
+			for i in range(largo):
+				x = cx + lado * (9 + i)
+				if 0 <= x < w:
+					im.putpixel((x, y + i // 3), m if i < largo - 1 else o)
+					im.putpixel((x, y + i // 3 + 1), o)
+	# Silueta del escudo: ancho por fila (semi-ancho), punta abajo.
+	semi = []
+	for y in range(24):
+		if y < 2:
+			semi.append(8 + y)
+		elif y < 13:
+			semi.append(10)
+		else:
+			semi.append(max(1, 10 - (y - 12)))
+	y0 = 3
+	for y, sw in enumerate(semi):
+		for x in range(cx - sw, cx + sw):
+			im.putpixel((x, y0 + y), m)
+	# Campo interior (lacre), dos píxeles dentro del borde de metal.
+	for y, sw in enumerate(semi):
+		if 2 <= y < len(semi) - 2 and sw > 2:
+			for x in range(cx - sw + 2, cx + sw - 2):
+				im.putpixel((x, y0 + y), LACRE if x >= cx else LACRE_O)
+	# Brillo del borde (arriba e izquierda) y sombra (derecha).
+	for x in range(cx - semi[0], cx + semi[0]):
+		im.putpixel((x, y0), b if x < cx else c)
+	for y, sw in enumerate(semi):
+		im.putpixel((cx - sw, y0 + y), c)
+		im.putpixel((cx + sw - 1, y0 + y), o)
+	# Remache arriba al centro.
+	rect(im, cx - 1, y0 + 1, 2, 1, b)
+	return contorno(im)
+
+
 def main() -> None:
 	os.makedirs(SALIDA, exist_ok=True)
 	guardar(marco_madera(), "marco")
@@ -703,6 +761,8 @@ def main() -> None:
 	guardar(barra_gruesa(), "barra_gruesa")
 	guardar(cinta(), "cinta")
 	guardar(dial(), "dial")
+	for i, metal in enumerate(["bronce", "plata", "oro", "platino", "diamante", "maestro"]):
+		guardar(emblema(metal, i), "emblema_" + metal)
 	for cara in CARAS:
 		guardar(placa(cara), "placa_" + cara)
 		guardar(placa(cara, True), "placa_%s_pulsada" % cara)

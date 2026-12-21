@@ -859,14 +859,12 @@ class TarjetaLiga extends Control:
 		var col := Clasificatoria.color(p)
 		var r := Rect2(Vector2(0, 3.0 if _abajo else 0.0), size)
 		Estilo.panel(self, r, 22, col, 0.92, 4.0)
-		var c := Vector2(74, r.get_center().y)
-		for k in 8:
-			var a := _t * 0.4 + TAU * k / 8.0
-			draw_line(c + Vector2(cos(a), sin(a)) * 40.0, c + Vector2(cos(a), sin(a)) * 56.0, Color(col, 0.25), 5.0)
+		# El emblema sube y baja a saltos de 3 px (nada de giros suaves).
+		var c := Vector2(74, r.get_center().y - (3.0 if int(_t * 1.5) % 2 == 0 else 0.0))
 		Clasificatoria.dibujar_emblema(self, c, 38.0, p)
 		var x := 140.0
 		Estilo.texto(self, fuente, Vector2(x, r.position.y + 36), Textos.t("CLASIFICATORIA").to_upper(), 20, Estilo.FILO)
-		Estilo.texto(self, fuente, Vector2(x, r.position.y + 70), Clasificatoria.nombre(p), 30, col.lightened(0.2))
+		Estilo.texto(self, fuente, Vector2(x, r.position.y + 70), Clasificatoria.nombre(p), 30, col.darkened(0.45))
 		var linea := Textos.t("COLOCACION", [Clasificatoria.partidas, Clasificatoria.PARTIDAS_COLOCACION]) \
 				if Clasificatoria.en_colocacion() else Textos.t("PL_N", [p]) + " · " + \
 				Textos.t("VICTORIAS_N", [Clasificatoria.victorias, Clasificatoria.partidas])
