@@ -33,6 +33,10 @@ var _negrita: Font
 var _terreno_render: TerrenoRender
 var _personajes: Array[PersonajeRender] = []
 var _efectos: Efectos
+## Remate de la ulti sobre el rival alcanzado (p. ej. el remolino de Cirro).
+var _remate: RemateUlti
+## Campeón cuya ulti está en vuelo este turno ("" si el disparo no es una ulti).
+var _ulti_de: String = ""
 var _camara: Camara
 var _hud: Hud
 var _sonido: Sonido
@@ -194,6 +198,8 @@ func _construir_escena() -> void:
 	_efectos.partida = partida
 	_efectos.fuente = _negrita
 	add_child(_efectos)
+	_remate = RemateUlti.new()
+	add_child(_remate)
 	_camara = Camara.new()
 	_camara.configurar(partida.terreno.ancho, partida.terreno.alto)
 	add_child(_camara)
@@ -415,6 +421,7 @@ func _manejar_eventos(eventos: Array) -> void:
 			"turno":
 				_especial = false
 				_ulti = false
+				_ulti_de = ""
 				_hud.especial_activo = false
 				_hud.ulti_activa = false
 				_camara.volver_a_seguir()
@@ -430,6 +437,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				var es_ulti: bool = bool(e.get("ulti", false))
 				var modo: int = Partida.MODO_ULTI if es_ulti else (Partida.MODO_ESPECIAL if e["especial"] else Partida.MODO_NORMAL)
 				var datos := Partida.datos_modo(j, modo)
+				_ulti_de = str(j.personaje.get("id", "")) if es_ulti else ""
 				# Retroceso del arma y fogonazo en su boca (efecto aparte de la pose).
 				var figura: PersonajeRender = _personajes[j.id]
 				figura.disparo()
@@ -518,6 +526,9 @@ func _manejar_eventos(eventos: Array) -> void:
 						_disparo_acerto = true
 						_contar(partida.activo, "aciertos", 1)
 				_personajes[j.id].golpe()
+				# Si le ha dado una ulti, su final se queda un rato encima del rival.
+				if _ulti_de != "" and j.id != partida.activo and e["causa"] == "explosion":
+					_remate.lanzar(_personajes[j.id], _ulti_de)
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -50),
 						"-%d" % int(e["cantidad"]), Paleta.CORAL)
 				_sonido.sfx("dano", -4.0)

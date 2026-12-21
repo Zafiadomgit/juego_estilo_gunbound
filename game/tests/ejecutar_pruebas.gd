@@ -57,6 +57,7 @@ func _init() -> void:
 	_probar("Vector de referencia (para la versión en TypeScript)", _prueba_vector)
 	_probar("Aspectos: cada campeón tiene skins con todas sus texturas", _prueba_aspectos)
 	_probar("Arte pintado: fondos, rocas, decorado, iconos y HUD cargan", _prueba_arte_pintado)
+	_probar("Remate de ulti: cada campeón deja su final sobre el rival", _prueba_remate_ulti)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -944,3 +945,20 @@ func _prueba_arte_pintado() -> String:
 		if ArteHud.icono(nombre) == null:
 			return "falta el icono " + nombre
 	return ""
+
+
+# v0.6.1: el final de cada ulti se queda sobre el rival alcanzado, y repetirlo
+# sobre el mismo rival no apila dos remates.
+func _prueba_remate_ulti() -> String:
+	var remate := RemateUlti.new()
+	var figura := PersonajeRender.new()
+	for id in Datos.PERSONAJES:
+		if remate._textura(id) == null:
+			remate.free()
+			figura.free()
+			return "%s no tiene textura de remate" % id
+		remate.lanzar(figura, id)
+	var n := remate.activos()
+	remate.free()
+	figura.free()
+	return "" if n == 1 else "hay %d remates sobre el mismo rival" % n
