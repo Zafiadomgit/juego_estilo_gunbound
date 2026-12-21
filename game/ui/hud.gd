@@ -32,6 +32,8 @@ var nombres: Array[String] = []
 ## Es el turno de la IA: los controles se ven pero no responden.
 var bloqueado: bool = false
 var ia_pensando: bool = false
+## Partida online: sin revancha directa y el aviso dice "turno del rival".
+var online: bool = false
 
 var _tarjetas: Array[TarjetaJugador] = []
 var _temporizador: Temporizador
@@ -177,7 +179,7 @@ func _construir() -> void:
 	pausa.tam_texto = 30
 	pausa.presionado.connect(func() -> void: _mostrar_pausa(true))
 	# Aviso del turno de la IA.
-	_aviso_ia = _etiqueta(Textos.t("PENSANDO"), 26, Color.WHITE)
+	_aviso_ia = _etiqueta(Textos.t("TURNO_RIVAL") if online else Textos.t("PENSANDO"), 26, Color.WHITE)
 	_aviso_ia.size = Vector2(600, 40)
 	_aviso_ia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aviso_ia.add_theme_constant_override("outline_size", 10)
@@ -211,6 +213,7 @@ func _construir_panel_fin() -> void:
 	fila.add_theme_constant_override("separation", 20)
 	var revancha := _boton_texto(Textos.t("REVANCHA"), Paleta.CORAL, Color.WHITE)
 	revancha.pressed.connect(func() -> void: revancha_pedida.emit())
+	revancha.visible = not online
 	fila.add_child(revancha)
 	var menu := _boton_texto(Textos.t("MENU"), Paleta.NUBE, Paleta.TINTA)
 	menu.pressed.connect(func() -> void: menu_pedido.emit())
@@ -394,7 +397,12 @@ func _boton_texto(texto: String, fondo: Color, color_texto: Color) -> Button:
 	return b
 
 
-static func _estilo_caja(color: Color, radio: int) -> StyleBoxFlat:
+## Caja de la interfaz: marco pintado de latón y madera si está el arte (v0.6.0),
+## o crema redondeada con contorno de tinta si no. Las cajas muy pequeñas (radio
+## menor de 20) siguen siendo planas: el marco no cabe.
+static func _estilo_caja(color: Color, radio: int) -> StyleBox:
+	if radio >= 20 and ArteHud.disponible():
+		return ArteHud.estilo(color).duplicate()
 	var e := StyleBoxFlat.new()
 	e.bg_color = color
 	e.set_corner_radius_all(radio)
@@ -552,6 +560,12 @@ class BotonHud extends Control:
 
 	## Color de la ulti (violeta eléctrico, distinto del coral del especial).
 	const COLOR_ULTI := Color("8a5cf0")
+	## Botones de texto que se dibujan con un icono pintado: [icono, volteo].
+	const ICONOS_TEXTO := {"◀": ["izquierda", Vector2(1, 1)], "▶": ["izquierda", Vector2(-1, 1)],
+			"▲": ["arriba", Vector2(1, 1)], "▼": ["arriba", Vector2(1, -1)], "Ⅱ": ["pausa", Vector2(1, 1)]}
+	## Icono pintado del especial de cada campeón.
+	const ICONOS_ESPECIAL := {"brasa": "lluvia", "cirro": "rafaga", "raiz": "muro", "lumen": "destello",
+			"coral": "racimo"}
 
 	var hud: Hud
 	var texto: String = ""
@@ -601,7 +615,11 @@ class BotonHud extends Control:
 			base = base.lerp(Paleta.MUSGO_GRIS, 0.6)
 		var hundido := 4.0 if _pulsado else 0.0
 		var r := Rect2(Vector2(0, hundido), size - Vector2(0, 4))
-		if redondo:
+		if redondo and ArteHud.disponible():
+			var c := size / 2.0
+			draw_circle(c + Vector2(0, 5), size.x / 2.0, Color(Paleta.TINTA, 0.25))
+			ArteHud.boton_redondo(self, c + Vector2(0, hundido), size.x / 2.0, base)
+		elif redondo:
 			var c := size / 2.0
 			draw_circle(c + Vector2(0, 5), size.x / 2.0, Color(Paleta.TINTA, 0.3))
 			draw_circle(c + Vector2(0, hundido), size.x / 2.0, Paleta.TINTA)
@@ -624,6 +642,13 @@ class BotonHud extends Control:
 			var cad := str(cantidad)
 			var w := f2.get_string_size(cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			draw_string(f2, c + Vector2(-w / 2.0, 7), cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		if texto in ICONOS_TEXTO and ArteHud.disponible():
+			var datos: Array = ICONOS_TEXTO[texto]
+			var tex := ArteHud.icono(datos[0])
+			if tex:
+				ArteHud.dibujar_icono(self, tex, size / 2.0 + Vector2(0, hundido - 2), minf(size.x, size.y) * 0.56,
+						Color(1, 1, 1, 0.5) if deshabilitado else Color.WHITE, datos[1])
+				return
 		if texto != "":
 			var f := hud.fuente_negrita
 			var tam := f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto)
@@ -643,22 +668,30 @@ class BotonHud extends Control:
 		if activo:
 			base = Paleta.ORO_ATARDECER
 		draw_circle(c + Vector2(0, 5 - hundido), r, Color(Paleta.TINTA, 0.3))
-		draw_circle(c, r, Paleta.TINTA)
-		draw_circle(c, r - 4.0, base)
-		draw_circle(c + Vector2(-r * 0.24, -r * 0.28), r * 0.36, Color(Color.WHITE, 0.16))
+		if ArteHud.disponible():
+			ArteHud.boton_redondo(self, c, r, base)
+		else:
+			draw_circle(c, r, Paleta.TINTA)
+			draw_circle(c, r - 4.0, base)
+			draw_circle(c + Vector2(-r * 0.24, -r * 0.28), r * 0.36, Color(Color.WHITE, 0.16))
 		# Anillo de carga (de arriba en sentido horario).
 		draw_arc(c, r - 9.0, 0, TAU, 40, Color(Paleta.TINTA, 0.45), 7.0, true)
 		if carga > 0.0:
 			draw_arc(c, r - 9.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(carga, 0.0, 1.0), 40,
 					Paleta.CREMA_SOL if llena else Paleta.ORO_ATARDECER, 5.0, true)
 		# Rayo central y texto.
+		var icono_ulti := ArteHud.icono("ulti") if ArteHud.disponible() else null
+		if icono_ulti:
+			ArteHud.dibujar_icono(self, icono_ulti, c + Vector2(0, -6), r * 0.95,
+					Color.WHITE if llena else Color(0.8, 0.8, 0.85, 0.8))
 		var rayo := PackedVector2Array([c + Vector2(4, -26), c + Vector2(-10, -2), c + Vector2(0, -2),
 				c + Vector2(-5, 16), c + Vector2(11, -8), c + Vector2(1, -8)])
 		var sombra := PackedVector2Array()
 		for q in rayo:
 			sombra.append(q + Vector2(0, 2))
-		draw_colored_polygon(sombra, Paleta.TINTA)
-		draw_colored_polygon(rayo, Color.WHITE if llena else Paleta.NUBE)
+		if icono_ulti == null:
+			draw_colored_polygon(sombra, Paleta.TINTA)
+			draw_colored_polygon(rayo, Color.WHITE if llena else Paleta.NUBE)
 		var f := hud.fuente_negrita
 		var cad := "ULTI" if llena else "%d%%" % int(carga * 100.0)
 		var w := f.get_string_size(cad, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
@@ -670,7 +703,13 @@ class BotonHud extends Control:
 	## Icono del especial de cada personaje: lluvia (Brasa), ráfaga (Cirro), muro (Raíz).
 	func _dibujar_icono_especial(c: Vector2) -> void:
 		var claro := Paleta.ORO_ATARDECER if not activo else Paleta.CREMA_SOL
-		match id_personaje:
+		var pintado := ArteHud.icono(str(ICONOS_ESPECIAL.get(id_personaje, "lluvia"))) if ArteHud.disponible() else null
+		if pintado:
+			ArteHud.dibujar_icono(self, pintado, c + Vector2(0, -10), size.x * 0.52,
+					Color(1, 1, 1, 0.55) if deshabilitado else Color.WHITE)
+		match "" if pintado else id_personaje:
+			"":
+				pass
 			"cirro":
 				draw_arc(c + Vector2(0, -8), 20.0, PI * 0.1, PI * 1.6, 20, Paleta.TINTA, 9.0, true)
 				draw_arc(c + Vector2(0, -8), 20.0, PI * 0.1, PI * 1.6, 20, Color.WHITE, 5.0, true)
@@ -713,6 +752,10 @@ class BotonHud extends Control:
 
 	## Iconos de los ítems, dibujados a mano. `e` es la escala (1 = botón de 78 px).
 	static func dibujar_icono_item(ci: CanvasItem, item: String, c: Vector2, e: float) -> void:
+		var pintado := ArteHud.icono(item) if ArteHud.disponible() else null
+		if pintado:
+			ArteHud.dibujar_icono(ci, pintado, c, 50.0 * e)
+			return
 		match item:
 			"curacion":
 				# Cruz con brillo.

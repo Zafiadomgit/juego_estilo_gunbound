@@ -49,7 +49,7 @@ func _draw() -> void:
 		draw_circle(c, 50, Paleta.TINTA)
 		draw_circle(c, 46, color.lerp(Paleta.CIELO_CLARO, 0.55))
 		var salto := -absf(sin(_t * 5.0)) * 6.0 if gana else 0.0
-		draw_set_transform(c + Vector2(-2, 34 + salto), 0.0, Vector2(1.25, 1.25))
+		DibujoPersonajes.transformar(self, c + Vector2(-2, 34 + salto), 0.0, Vector2(1.25, 1.25))
 		DibujoPersonajes.dibujar(self, str(e["id"]), _t, 40.0, 0.0)
 		draw_set_transform(Vector2.ZERO)
 		if gana:

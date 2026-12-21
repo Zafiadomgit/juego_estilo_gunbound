@@ -111,7 +111,7 @@ class Ilustracion extends Control:
 					_tecla(c + Vector2(-150 + k * 90, 0), "◀" if k == 0 else "▶")
 				_tecla(c + Vector2(80, -36), "▲")
 				_tecla(c + Vector2(80, 36), "▼")
-				draw_set_transform(c + Vector2(220, 50), 0.0, Vector2(1.4, 1.4))
+				DibujoPersonajes.transformar(self, c + Vector2(220, 50), 0.0, Vector2(1.4, 1.4))
 				DibujoPersonajes.dibujar(self, "brasa", _t, 45.0 + sin(_t * 2.0) * 25.0, 0.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			1:
@@ -154,7 +154,7 @@ class Ilustracion extends Control:
 				draw_colored_polygon(isla, Paleta.ROCA)
 				draw_line(c + Vector2(-260, -10), c + Vector2(-40, -20), Paleta.MUSGO, 10.0)
 				var y := fposmod(_t * 90.0, 160.0) - 60.0
-				draw_set_transform(c + Vector2(60, y), sin(_t * 4.0) * 0.4, Vector2(1.2, 1.2))
+				DibujoPersonajes.transformar(self, c + Vector2(60, y), sin(_t * 4.0) * 0.4, Vector2(1.2, 1.2))
 				DibujoPersonajes.dibujar(self, "cirro", _t, 45.0, 0.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

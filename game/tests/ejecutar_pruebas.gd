@@ -43,15 +43,21 @@ func _init() -> void:
 	_probar("Destello de Lumen lo teletransporta", _prueba_salto)
 	_probar("Racimo de Coral se abre en 5 esporas", _prueba_racimo)
 	_probar("Los cinco personajes tienen dibujo y datos completos", _prueba_personajes)
+	_probar("Destello: Lumen no aparece pegado al rival", _prueba_salto_distancia)
+	_probar("Racimo a quemarropa no se abre: estalla entero", _prueba_racimo_cerca)
 	_probar("Ulti: se carga con daño, se usa una vez y vacía la barra", _prueba_ulti)
 	_probar("El vuelo va más lento con la misma trayectoria", _prueba_vuelo_lento)
 	_probar("IA difícil acierta sin viento", _prueba_ia_acierta)
 	_probar("Repetición: mismas entradas, mismo estado", _prueba_repeticion)
+	_probar("Online: dos móviles con red lenta acaban en el mismo estado", _prueba_lockstep)
 	_probar("Partidas completas con bots al azar terminan", _prueba_partidas_completas)
 	_probar("Partidas IA contra IA terminan (3 niveles)", _prueba_ia_contra_ia)
 	if generar:
 		_generar_vector()
 	_probar("Vector de referencia (para la versión en TypeScript)", _prueba_vector)
+	_probar("Aspectos: cada campeón tiene skins con todas sus texturas", _prueba_aspectos)
+	_probar("Arte pintado: fondos, rocas, decorado, iconos y HUD cargan", _prueba_arte_pintado)
+	_probar("Remate de ulti: cada campeón deja su final sobre el rival", _prueba_remate_ulti)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -312,6 +318,83 @@ func _prueba_especial() -> String:
 	p.paso({"disparar": 50, "especial": true})
 	if p.proyectiles.size() != 1:
 		return "con enfriamiento debería salir 1 proyectil y salen %d" % p.proyectiles.size()
+	return ""
+
+
+## Dos "móviles" con su propia Partida y su Lockstep, conectados por un canal falso
+## que entrega cada mensaje con un retraso al azar (0-20 ticks). Cada uno solo pone
+## entradas (de un bot) en su turno. Al final los dos estados deben ser idénticos.
+func _prueba_lockstep() -> String:
+	var semilla := 4242
+	var moviles: Array = []
+	for local in 2:
+		moviles.append({
+			"p": Datos.partida(semilla, "canon_ceniza", ["lumen", "coral"]),
+			"l": Lockstep.new(local),
+			"bot": Prng.new(77 + local),
+		})
+	var red := Prng.new(99)
+	var en_vuelo: Array = []  # [tick_entrega, destino, evento, datos]
+	var reloj := 0
+	var esperas := 0
+	while reloj < 60 * 60 * 40:
+		reloj += 1
+		# Entrega de mensajes.
+		var quedan: Array = []
+		for m in en_vuelo:
+			if int(m[0]) <= reloj:
+				var l: Lockstep = moviles[int(m[1])]["l"]
+				if m[2] == "entradas":
+					l.recibir_paquete(JSON.parse_string(JSON.stringify(m[3])))
+				else:
+					l.recibir_control(JSON.parse_string(JSON.stringify(m[3])))
+			else:
+				quedan.append(m)
+		en_vuelo = quedan
+		var terminados := 0
+		for k in 2:
+			var m: Dictionary = moviles[k]
+			var p: Partida = m["p"]
+			var l: Lockstep = m["l"]
+			if p.fase == Partida.Fase.FIN:
+				terminados += 1
+				continue
+			if not l.puede_avanzar(p):
+				esperas += 1
+				continue
+			var era_local := l.turno_local(p)
+			var e := {}
+			if era_local:
+				var bot: Prng = m["bot"]
+				if bot.rango(0, 89) == 0:
+					e = {"disparar": bot.rango(35, 95), "angulo": bot.rango(20, 70),
+							"especial": bot.rango(0, 3) == 0, "ulti": true}
+				elif bot.rango(0, 9) == 0:
+					e = {"mover": bot.rango(-1, 1)}
+			elif p.fase == Partida.Fase.APUNTAR:
+				e = l.entrada_rival(p)
+			var eventos := p.paso(e)
+			if era_local:
+				var paquete := l.registrar_local(p.tick, e, l.turno_local(p))
+				if not paquete.is_empty():
+					en_vuelo.append([reloj + red.rango(0, 20), 1 - k, "entradas", paquete])
+			for ev in eventos:
+				if ev["tipo"] == "turno":
+					en_vuelo.append([reloj + red.rango(0, 20), 1 - k, "control",
+							l.control_local(int(ev["turno"]), p.hash_estado())])
+		if terminados == 2:
+			break
+	var a: Partida = moviles[0]["p"]
+	var b: Partida = moviles[1]["p"]
+	if a.fase != Partida.Fase.FIN or b.fase != Partida.Fase.FIN:
+		return "la partida no terminó (turnos %d/%d, tick %d/%d, fase %d/%d, activo %d/%d, conf %d/%d)" % [a.turno, b.turno,
+				a.tick, b.tick, a.fase, b.fase, a.activo, b.activo, moviles[0]["l"].confirmado_rival, moviles[1]["l"].confirmado_rival]
+	if a.hash_estado() != b.hash_estado() or a.tick != b.tick:
+		return "estados distintos: tick %d/%d" % [a.tick, b.tick]
+	if moviles[0]["l"].desincronizado or moviles[1]["l"].desincronizado:
+		return "el control de hash marcó desincronización"
+	if esperas == 0:
+		return "nunca hubo que esperar a la red (la prueba no prueba nada)"
 	return ""
 
 
@@ -601,6 +684,54 @@ func _prueba_salto() -> String:
 	return ""
 
 
+func _prueba_salto_distancia() -> String:
+	var p := _partida_plana(800, ["lumen", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	var j := p.jugadores[0]
+	var rival := p.jugadores[1]
+	j.x = 600 * Fijo.ESCALA
+	j.mirando = 1
+	rival.x = 1000 * Fijo.ESCALA
+	# Busca un tiro de Destello que caiga junto al rival y lo dispara.
+	var mejor := [9999, 45, 50]
+	for a in range(20, 75, 5):
+		for pot in range(20, 100, 2):
+			var r := p.probar_tiro(j, a, pot, Partida.MODO_ESPECIAL)
+			var d: int = absi(int(r["x"]) - 1000)
+			if d < int(mejor[0]):
+				mejor = [d, a, pot]
+	p.paso({"angulo": int(mejor[1])})
+	p.paso({"disparar": int(mejor[2]), "especial": true})
+	_hasta_apuntar(p)
+	var minima: int = int(p.reglas["destello_distancia_minima"])
+	var distancia: int = absi(j.x - rival.x) / Fijo.ESCALA
+	if distancia < minima - 1:
+		return "Lumen quedó a %d px del rival (mínimo %d)" % [distancia, minima]
+	if j.x > rival.x:
+		return "Lumen apareció al otro lado del rival"
+	return ""
+
+
+func _prueba_racimo_cerca() -> String:
+	var p := _partida_plana(800, ["coral", "brasa"])
+	p.activo = 0
+	p.viento = 0
+	p.jugadores[0].x = 600 * Fijo.ESCALA
+	p.jugadores[0].mirando = 1
+	p.jugadores[1].x = 700 * Fijo.ESCALA
+	p.paso({"angulo": 25})
+	p.paso({"disparar": 25, "especial": true})
+	var eventos := _hasta_apuntar(p)
+	var explosiones := 0
+	for e in eventos:
+		if e["tipo"] == "explosion":
+			explosiones += 1
+	if _hay_evento(eventos, "racimo") or explosiones != 1:
+		return "a quemarropa se abrió (%d explosiones)" % explosiones
+	return ""
+
+
 func _prueba_racimo() -> String:
 	var p := _partida_plana(800, ["coral", "brasa"])
 	p.activo = 0
@@ -622,10 +753,46 @@ func _prueba_racimo() -> String:
 	return ""
 
 
+func _prueba_aspectos() -> String:
+	for id in Datos.PERSONAJES:
+		var lista := Aspectos.ids(id)
+		if lista.size() < 3 or lista[0] != Aspectos.ORIGINAL:
+			return "%s: aspectos %s (hacen falta el original y al menos dos más)" % [id, lista]
+		for a: Dictionary in Aspectos.lista(id):
+			var nombre: Dictionary = a.get("nombre", {})
+			if str(nombre.get("es", "")) == "" or str(nombre.get("en", "")) == "":
+				return "%s/%s: falta el nombre en algún idioma" % [id, a["id"]]
+		for capa: Dictionary in RigCampeon._datos[id]["capas"]:
+			var original := load(str(capa["textura"])) as Texture2D
+			for aspecto in lista:
+				var ruta := Aspectos.textura(str(capa["textura"]), aspecto)
+				if not ResourceLoader.exists(ruta):
+					return "%s: falta %s" % [id, ruta]
+				if (load(ruta) as Texture2D).get_size() != original.get_size():
+					return "%s: %s no mide lo mismo que la capa original" % [id, ruta]
+		# Un aspecto desconocido (p. ej. de otra versión online) vuelve al original.
+		if Aspectos.validar(id, "no_existe") != Aspectos.ORIGINAL:
+			return "un aspecto desconocido no vuelve al original"
+	return ""
+
+
 func _prueba_personajes() -> String:
 	for id in Datos.PERSONAJES:
 		if not id in DibujoPersonajes.CON_DIBUJO:
 			return "%s no tiene dibujo" % id
+		# Versión pintada por capas: tiene que existir, con un arma que tenga boca y
+		# texturas que carguen.
+		if not RigCampeon.tiene(id):
+			return "%s no tiene rig pintado" % id
+		var rig: Dictionary = RigCampeon._datos[id]
+		var con_boca := false
+		for capa: Dictionary in rig["capas"]:
+			if not ResourceLoader.exists(str(capa["textura"])):
+				return "%s: falta la textura %s" % [id, capa["textura"]]
+			if str(capa["tipo"]) == "arma" and capa.has("boca") and capa.has("pivote"):
+				con_boca = true
+		if not con_boca:
+			return "%s: el rig no tiene arma con boca" % id
 		var d := Datos.personaje(id)
 		for clave in ["vida", "combustible", "radio_cuerpo", "altura_centro", "disparo", "especial", "ulti", "descripcion"]:
 			if not d.has(clave):
@@ -753,3 +920,45 @@ func _prueba_vector() -> String:
 	if hashes[hashes.size() - 1] != int(vector["hash_final"]):
 		return "el hash final cambió: ¿se tocaron las reglas o la simulación?"
 	return ""
+
+
+# v0.6.0: todo el arte pintado que usa el juego tiene que existir y cargar.
+func _prueba_arte_pintado() -> String:
+	for carpeta: String in Fondo.CARPETAS.values():
+		for archivo in ["fondo.jpg", "roca.png"]:
+			var ruta := "res://assets/mapas/%s/%s" % [carpeta, archivo]
+			if not ResourceLoader.exists(ruta):
+				return "falta " + ruta
+	var datos: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/arte_mapas.json"))
+	if not datos is Dictionary:
+		return "arte_mapas.json no se lee"
+	for id_mapa: String in datos["decorado"]:
+		var piezas: Array = datos["decorado"][id_mapa]
+		if piezas.size() < 8:
+			return "%s tiene pocas piezas de decorado" % id_mapa
+		for pieza: Dictionary in piezas:
+			if not ResourceLoader.exists(str(pieza["textura"])):
+				return "falta " + str(pieza["textura"])
+	if not ArteHud.disponible():
+		return "falta el kit del HUD"
+	for nombre in ["curacion", "doble", "escudo", "ulti", "pausa", "izquierda", "arriba", "lluvia", "rafaga", "muro", "destello", "racimo"]:
+		if ArteHud.icono(nombre) == null:
+			return "falta el icono " + nombre
+	return ""
+
+
+# v0.6.1: el final de cada ulti se queda sobre el rival alcanzado, y repetirlo
+# sobre el mismo rival no apila dos remates.
+func _prueba_remate_ulti() -> String:
+	var remate := RemateUlti.new()
+	var figura := PersonajeRender.new()
+	for id in Datos.PERSONAJES:
+		if remate._textura(id) == null:
+			remate.free()
+			figura.free()
+			return "%s no tiene textura de remate" % id
+		remate.lanzar(figura, id)
+	var n := remate.activos()
+	remate.free()
+	figura.free()
+	return "" if n == 1 else "hay %d remates sobre el mismo rival" % n

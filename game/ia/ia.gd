@@ -44,6 +44,9 @@ var _mejores: Array = []  # [puntuación, ángulo, potencia], de mejor a peor.
 var _afinado: bool = false
 ## Modo del disparo que va a usar (Partida.MODO_NORMAL, _ESPECIAL o _ULTI).
 var _modo: int = Partida.MODO_NORMAL
+## Subpaso de las pruebas de este turno: fino (el del disparo real) para los
+## proyectiles que rebotan, porque un error de 1-2 px cambia el rebote entero.
+var _paso_prueba: int = PASO_PRUEBA
 var _item: String = ""
 var _angulo_objetivo: int = 45
 var _potencia_objetivo: int = 50
@@ -134,8 +137,11 @@ func pensando() -> bool:
 ## Elige el modo (ulti, especial o normal) y arma la rejilla gruesa de tiros.
 func _preparar_busqueda(p: Partida, j: JugadorSim) -> void:
 	var tipo_especial: String = str(j.personaje["especial"].get("tipo", "bala"))
-	# El muro de Raíz es defensivo: la IA de este hito no lo usa.
-	var puede_especial: bool = j.enfriamiento_especial == 0 and tipo_especial != "muro"
+	# El muro de Raíz es defensivo: la IA no lo usa. El Destello de Lumen tampoco se
+	# usa para atacar: llevaría a Lumen junto al rival, donde los ataques múltiples
+	# (semillas, perlas, brasas) le entran enteros. Queda para el jugador humano.
+	var puede_especial: bool = j.enfriamiento_especial == 0 and tipo_especial != "muro" \
+			and tipo_especial != "salto"
 	var usar_ulti: bool = false
 	var usar_especial: bool = false
 	# Las tiradas se hacen siempre (en el mismo orden) para no cambiar la secuencia
@@ -157,6 +163,8 @@ func _preparar_busqueda(p: Partida, j: JugadorSim) -> void:
 		_modo = Partida.MODO_ULTI
 	elif usar_especial and puede_especial:
 		_modo = Partida.MODO_ESPECIAL
+	var tipo_tiro: String = str(Partida.datos_modo(j, _modo).get("tipo", "bala"))
+	_paso_prueba = 1500 if tipo_tiro == "rebote" else PASO_PRUEBA
 	var paso_angulo: int = 10 if nivel == Nivel.FACIL else 5
 	var paso_potencia: int = 10 if nivel == Nivel.FACIL else 7
 	_candidatos.clear()
@@ -183,7 +191,7 @@ func _pensar(p: Partida, j: JugadorSim, rival: JugadorSim) -> void:
 			break
 		var c: Array = _candidatos[_indice]
 		_indice += 1
-		var r := p.probar_tiro(j, int(c[0]), int(c[1]), _modo, PASO_PRUEBA)
+		var r := p.probar_tiro(j, int(c[0]), int(c[1]), _modo, _paso_prueba)
 		_anotar(_puntuar(p, j, rival, r), int(c[0]), int(c[1]))
 	if _indice >= _candidatos.size() and not _afinado:
 		_afinado = true

@@ -8,8 +8,9 @@ extends Node2D
 ## semilla de la partida, así que el mismo mapa y la misma semilla dan el mismo
 ## decorado. Si el suelo bajo un elemento se destruye, se cae y desaparece.
 ##
-## Todo se dibuja con la misma luz que el resto: sol arriba a la derecha, sombra
-## plana del lado izquierdo y contorno de tinta.
+## Todo se dibuja con la misma luz que el resto (sol arriba a la derecha) y en el
+## estilo pintado del juego: sombra de contacto en el suelo, masas de color con su
+## lado de sombra y de luz, y un contorno oscuro suave (no una línea de tinta dura).
 
 var terreno: Terreno
 var _elementos: Array[Dictionary] = []
@@ -20,6 +21,12 @@ var _comprobar: float = 0.0
 ## se mecen más rápido cuanto más fuerte es; el cambio es suave, no de golpe.
 var viento: float = 0.0
 var _viento_suave: float = 0.0
+## Piezas pintadas del bioma (v0.6.0, `data/arte_mapas.json`): {textura, tipo, tam}.
+## Si no hay, se usa el decorado dibujado por código de más abajo.
+var _piezas: Array = []
+var _texturas: Array[Texture2D] = []
+## Escala de las piezas pintadas: px del mapa por px de la textura.
+const ESCALA_PINTADA := 0.3
 
 
 func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Array) -> void:
@@ -28,10 +35,11 @@ func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Ar
 	var rng := RandomNumberGenerator.new()
 	rng.seed = semilla * 31 + 7
 	var ambiente: String = str(mapa.get("ambiente", "polen"))
+	_cargar_piezas(str(mapa.get("id", "")))
 	var tipos: Array = {
-		"polen": ["arbol", "arbol", "mata", "mata", "flores", "roca"],
-		"ceniza": ["columna", "seco", "seco", "roca", "humo"],
-		"cristal": ["cristal", "cristal", "seta", "seta", "roca"],
+		"polen": ["arbol", "arbol", "mata", "mata", "flores", "roca", "ruina", "estandarte"],
+		"ceniza": ["columna", "seco", "seco", "roca", "humo", "brasero"],
+		"cristal": ["cristal", "cristal", "seta", "seta", "roca", "farol"],
 	}.get(ambiente, ["roca"])
 	var x := rng.randi_range(20, 80)
 	while x < terreno.ancho - 20:
@@ -40,12 +48,19 @@ func configurar(p_terreno: Terreno, mapa: Dictionary, semilla: int, evitar_x: Ar
 		for ex in evitar_x:
 			if absi(x - int(ex)) < 70:
 				lejos = false
+		var pieza := rng.randi() % _piezas.size() if not _piezas.is_empty() else -1
+		var escala := rng.randf_range(0.8, 1.3)
+		# Medio ancho de lo que se va a poner, para mirar que el suelo sea llano.
+		var medio := 8
+		if pieza >= 0:
+			escala = rng.randf_range(0.85, 1.1)
+			medio = clampi(int(float(_piezas[pieza]["tam"][0]) * ESCALA_PINTADA * escala * 0.35), 8, 30)
 		# Solo en suelo casi llano (para que no floten de lado).
-		if y > 0 and lejos and absi(terreno.primer_solido_bajo(x - 8, 0) - y) < 6 \
-				and absi(terreno.primer_solido_bajo(x + 8, 0) - y) < 6:
+		if y > 0 and lejos and absi(terreno.primer_solido_bajo(x - medio, 0) - y) < 6 \
+				and absi(terreno.primer_solido_bajo(x + medio, 0) - y) < 6:
 			_elementos.append({"x": x, "y": y, "tipo": tipos[rng.randi() % tipos.size()],
-					"escala": rng.randf_range(0.8, 1.3), "giro": 1.0 if rng.randf() < 0.5 else -1.0,
-					"fase": rng.randf() * TAU, "semilla": rng.randi()})
+					"escala": escala, "giro": 1.0 if rng.randf() < 0.5 else -1.0,
+					"fase": rng.randf() * TAU, "semilla": rng.randi(), "pieza": pieza})
 		x += rng.randi_range(45, 150)
 
 
@@ -77,27 +92,105 @@ func _draw() -> void:
 		_dibujar(e, 1.0 - e["vida"] / 1.2)
 
 
+func _cargar_piezas(id_mapa: String) -> void:
+	_piezas = []
+	_texturas.clear()
+	if not Fondo.usar_pintado:
+		return
+	var json: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/arte_mapas.json"))
+	if json is Dictionary:
+		_piezas = ((json as Dictionary).get("decorado", {}) as Dictionary).get(id_mapa, [])
+	for p: Dictionary in _piezas:
+		_texturas.append(load(str(p["textura"])))
+
+
+## Pieza pintada: textura con los pies en el suelo, su sombra de contacto y, según el
+## tipo, vaivén con el viento, llama, humo, luz o brillo.
+func _dibujar_pintada(e: Dictionary, alfa: float) -> void:
+	var p: Dictionary = _piezas[int(e["pieza"])]
+	var tex := _texturas[int(e["pieza"])]
+	var s: float = float(e["escala"]) * ESCALA_PINTADA
+	var tam := tex.get_size()
+	var base := Vector2(e["x"], e["y"] + 3)
+	var tipo := str(p["tipo"])
+	var fuerza := absf(_viento_suave)
+	draw_set_transform(base, 0.0, Vector2.ONE)
+	_elipse(Vector2(0, -1), Vector2(tam.x * s * 0.42, 3.5), Color(Paleta.TINTA, 0.25 * alfa))
+	# Vaivén: inclina la parte de arriba (cizalla), los pies quedan quietos.
+	var inclinar := 0.0
+	if tipo == "planta":
+		inclinar = (sin(_t * (1.3 + fuerza * 0.18) + e["fase"]) * (0.03 + fuerza * 0.006)
+				+ _viento_suave * 0.012)
+	var alto := 0.0
+	if tipo == "flota":
+		alto = -6.0 + sin(_t * 1.4 + e["fase"]) * 3.0
+	# Se voltea al azar salvo las piezas con la luz pintada de un lado (casi todas):
+	# solo las plantas simétricas.
+	var voltear: float = e["giro"] if tipo == "planta" else 1.0
+	draw_set_transform_matrix(Transform2D(Vector2(s * voltear, 0), Vector2(-inclinar * s, s), base + Vector2(0, alto)))
+	var color := Color(1, 1, 1, alfa)
+	if tipo == "brillo":
+		var b := 1.0 + 0.12 * sin(_t * 2.0 + e["fase"])
+		color = Color(b, b, b, alfa)
+	draw_texture(tex, Vector2(-tam.x / 2.0, -tam.y), color)
+	draw_set_transform(base, 0.0, Vector2.ONE)
+	var arriba := Vector2(0, -tam.y * s)
+	match tipo:
+		"fuego":
+			var llama := 0.8 + 0.2 * sin(_t * 9.0 + e["fase"]) + 0.1 * sin(_t * 23.0)
+			draw_circle(arriba * 0.75, 16.0 * llama, Color(Paleta.MAGMA, 0.16 * alfa))
+			draw_circle(arriba * 0.75, 8.0 * llama, Color(Color("#FFD45C"), 0.18 * alfa))
+		"luz":
+			var luz := 0.6 + 0.4 * sin(_t * 1.6 + e["fase"])
+			var farol := Vector2(tam.x * s * 0.22, -tam.y * s * 0.62)
+			draw_circle(farol, 18.0, Color(Color("#FFE27A"), 0.12 * luz * alfa))
+			draw_circle(farol, 9.0, Color(Color("#FFE27A"), 0.2 * luz * alfa))
+		"humo":
+			for i in 3:
+				var k := fmod(_t * 0.35 + i * 0.33 + e["fase"], 1.0)
+				draw_circle(arriba + Vector2(sin(k * 6.0 + i) * 4.0 + _viento_suave * k * 4.0, -k * 40.0),
+						4.0 + k * 9.0, Color(0.55, 0.5, 0.5, 0.3 * (1.0 - k) * alfa))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _dibujar(e: Dictionary, alfa: float) -> void:
+	if int(e.get("pieza", -1)) >= 0 and int(e["pieza"]) < _piezas.size():
+		_dibujar_pintada(e, alfa)
+		return
 	var base := Vector2(e["x"], e["y"] + 2)
 	var s: float = e["escala"]
-	var tinta := Color(Paleta.TINTA, alfa)
+	var tinta := Color(Paleta.TINTA, alfa * 0.45)
+	# Sombra de contacto (sin voltear ni escalar en vertical).
+	draw_set_transform(base, 0.0, Vector2(s, s))
+	_elipse(Vector2(-2, 0), Vector2(15.0, 3.0), Color(Paleta.TINTA, 0.22 * alfa))
 	var fuerza := absf(_viento_suave)
 	var vaiven := sin(_t * (1.3 + fuerza * 0.18) + e["fase"]) * (1.5 + fuerza * 0.3) \
 			+ _viento_suave * 0.7 * float(e["giro"])
-	draw_set_transform(base, 0.0, Vector2(s * e["giro"], s))
+	# Las piezas con cara iluminada no se voltean, para que la luz venga siempre de
+	# la derecha como en el terreno y el fondo.
+	var voltear: float = e["giro"] if str(e["tipo"]) in ["mata", "flores", "seco", "humo", "columna"] else 1.0
+	draw_set_transform(base, 0.0, Vector2(s * voltear, s))
 	match str(e["tipo"]):
 		"arbol":
-			# Tronco con contorno y copa en tres masas, con su lado de sombra.
+			# Tronco con su lado iluminado y copa pintada por masas: sombra, medio tono,
+			# luz y unos toques de oro del sol arriba a la derecha.
 			_poligono([Vector2(-4, 0), Vector2(-3, -26), Vector2(3, -26), Vector2(5, 0)],
-					Color("#7A5A3E", alfa), tinta)
+					Color("#6B4A33", alfa), tinta)
+			_poligono([Vector2(1, 0), Vector2(1, -26), Vector2(3, -26), Vector2(5, 0)],
+					Color("#8E6A48", alfa), Color(0, 0, 0, 0))
 			var copa := Vector2(vaiven, -40)
-			for parte in [[Vector2(-12, 4), 14.0], [Vector2(11, 3), 13.0], [Vector2(0, -8), 17.0]]:
-				draw_circle(copa + parte[0], parte[1] + 2.0, tinta)
-			for parte in [[Vector2(-12, 4), 14.0], [Vector2(11, 3), 13.0], [Vector2(0, -8), 17.0]]:
-				draw_circle(copa + parte[0], parte[1], Color("#4E8A3A", alfa))
-			for parte in [[Vector2(-10, 1), 10.0], [Vector2(13, 0), 9.0], [Vector2(3, -11), 12.0]]:
-				draw_circle(copa + parte[0] + Vector2(2, -2), parte[1], Color("#6FA94A", alfa))
-			draw_circle(copa + Vector2(8, -16), 4.0, Color("#A8CE68", alfa))
+			var masas := [[Vector2(-13, 5), 13.0], [Vector2(12, 4), 12.0], [Vector2(0, -9), 16.0],
+					[Vector2(-8, -16), 10.0], [Vector2(9, -14), 11.0], [Vector2(-2, 6), 12.0]]
+			for parte in masas:
+				draw_circle(copa + parte[0], parte[1] + 1.5, tinta)
+			for parte in masas:
+				draw_circle(copa + parte[0], parte[1], Color("#3F7434", alfa))
+			for parte in masas:
+				draw_circle(copa + parte[0] + Vector2(2.5, -2.5), parte[1] * 0.72, Color("#5E9B40", alfa))
+			for parte in masas:
+				draw_circle(copa + parte[0] + Vector2(4.5, -4.5), parte[1] * 0.38, Color("#8CC05A", alfa))
+			for p in [Vector2(12, -20), Vector2(17, -6), Vector2(4, -24)]:
+				draw_circle(copa + p, 2.2, Color("#F2D88B", alfa * 0.85))
 		"mata":
 			for i in 5:
 				var a := -PI / 2.0 + (i - 2) * 0.35
@@ -158,7 +251,53 @@ func _dibujar(e: Dictionary, alfa: float) -> void:
 			var luz := 0.5 + 0.5 * sin(_t * 1.7 + e["fase"])
 			draw_circle(Vector2(-4, -15), 1.8, Color(Color("#7FE8FF"), alfa * (0.5 + luz * 0.5)))
 			draw_circle(Vector2(4, -17), 1.5, Color(Color("#7FE8FF"), alfa * (0.5 + luz * 0.5)))
+		"ruina":
+			# Columna rota de piedra clara con musgo.
+			var piedra := Color("#C9BFA8", alfa)
+			_poligono([Vector2(-7, 0), Vector2(-7, -30), Vector2(-2, -34), Vector2(3, -29), Vector2(7, -31), Vector2(7, 0)],
+					piedra, tinta)
+			_poligono([Vector2(2, 0), Vector2(3, -29), Vector2(7, -31), Vector2(7, 0)],
+					Color("#E3DAC4", alfa), Color(0, 0, 0, 0))
+			for k in 3:
+				draw_line(Vector2(-7, -8 - k * 9), Vector2(7, -8 - k * 9), Color("#9A8F7A", alfa * 0.7), 1.0)
+			draw_circle(Vector2(-5, -2), 4.0, Color("#5E9B40", alfa))
+			draw_circle(Vector2(-6, -33), 3.0, Color("#6FA94A", alfa))
+			# Base caída a un lado.
+			_poligono([Vector2(9, 0), Vector2(11, -6), Vector2(19, -5), Vector2(19, 0)], piedra, tinta)
+		"estandarte":
+			# Asta de madera con un estandarte coral que ondea con el viento.
+			draw_line(Vector2(0, 0), Vector2(0, -42), Color("#6B4A33", alfa), 3.0)
+			draw_circle(Vector2(0, -43), 2.5, Color("#C9A35A", alfa))
+			var ondea := sin(_t * 3.0 + e["fase"]) * 2.0 + _viento_suave * 0.6 * float(e["giro"])
+			_poligono([Vector2(1, -40), Vector2(16 + ondea, -38), Vector2(14 + ondea * 1.3, -30),
+					Vector2(17 + ondea * 1.5, -22), Vector2(1, -24)], Color("#E8705A", alfa), tinta)
+			_poligono([Vector2(1, -40), Vector2(16 + ondea, -38), Vector2(14 + ondea * 1.3, -34), Vector2(1, -35)],
+					Color("#F29B82", alfa), Color(0, 0, 0, 0))
+		"brasero":
+			# Cuenco de hierro sobre tres patas, con llama que se mueve.
+			draw_line(Vector2(-6, 0), Vector2(-4, -8), Color("#2E2626", alfa), 2.0)
+			draw_line(Vector2(6, 0), Vector2(4, -8), Color("#2E2626", alfa), 2.0)
+			_poligono([Vector2(-9, -8), Vector2(9, -8), Vector2(6, -14), Vector2(-6, -14)], Color("#3A3030", alfa), tinta)
+			var llama := 1.0 + 0.15 * sin(_t * 9.0 + e["fase"])
+			draw_circle(Vector2(0, -18), 9.0 * llama, Color(Paleta.MAGMA, 0.25 * alfa))
+			_poligono([Vector2(-5, -14), Vector2(0, -14 - 14 * llama), Vector2(5, -14)], Color(Paleta.MAGMA, alfa), Color(0, 0, 0, 0))
+			_poligono([Vector2(-2.5, -14), Vector2(0, -14 - 8 * llama), Vector2(2.5, -14)], Color("#FFD45C", alfa), Color(0, 0, 0, 0))
+		"farol":
+			# Farol de latón sobre un poste, con luz que late.
+			draw_line(Vector2(0, 0), Vector2(0, -30), Color("#4A4F6E", alfa), 2.5)
+			var luz_f := 0.6 + 0.4 * sin(_t * 1.6 + e["fase"])
+			draw_circle(Vector2(0, -34), 12.0, Color(Color("#FFE27A"), 0.18 * luz_f * alfa))
+			_poligono([Vector2(-4, -30), Vector2(4, -30), Vector2(5, -38), Vector2(-5, -38)], Color("#C9A35A", alfa), tinta)
+			draw_rect(Rect2(Vector2(-3, -37), Vector2(6, 6)), Color(Color("#FFE27A"), alfa * (0.7 + 0.3 * luz_f)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _elipse(c: Vector2, radios: Vector2, color: Color) -> void:
+	var puntos := PackedVector2Array()
+	for i in 16:
+		var a := TAU * i / 16.0
+		puntos.append(c + Vector2(cos(a) * radios.x, sin(a) * radios.y))
+	draw_colored_polygon(puntos, color)
 
 
 ## Polígono relleno con contorno de tinta (si el color del contorno no es transparente).

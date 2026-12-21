@@ -45,6 +45,7 @@
   "musica": "res://assets/audio/music/ceniza.ogg",
   "ambiente": "ceniza",
   "paleta": {
+    "flor": "#FF7A1A",
     "musgo": "#8C8580",
     "musgo_claro": "#B5ADA4",
     "roca": "#4A3F3D",
@@ -52,9 +53,9 @@
     "sombra": "#231F20",
     "veta": "#FF7A1A",
     "veta_fuerza": 100,
-    "cielo_arriba": "#6E4A5A",
-    "cielo_abajo": "#F0A86E",
-    "sol": "#FFD9A0",
+    "cielo_arriba": "#5A3D63",
+    "cielo_abajo": "#E8826A",
+    "sol": "#FF9A6A",
     "islas_lejanas": "#7A4E57",
     "nube": "#C9A99A"
   }

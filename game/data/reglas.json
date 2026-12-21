@@ -1,5 +1,5 @@
 {
-  "_comentario": "Reglas generales de la partida (enteros). Velocidades y aceleraciones en milipíxeles por tick. Ítems: cantidad inicial por jugador, % de curación y daño que absorbe el escudo. v0.3.1: el vuelo va a la mitad de velocidad con la misma trayectoria (velocidad ÷2, gravedad y viento ÷4, ticks ×2); la caída de los personajes usa gravedad_cuerpos. Ulti: la barra llega a ulti_carga_max sumando un fijo por turno propio y el daño hecho/recibido (en milésimas).",
+  "_comentario": "Reglas generales de la partida (enteros). Velocidades y aceleraciones en milipíxeles por tick. Ítems: cantidad inicial por jugador, % de curación y daño que absorbe el escudo. v0.3.1: el vuelo va a la mitad de velocidad con la misma trayectoria (velocidad ÷2, gravedad y viento ÷4, ticks ×2); la caída de los personajes usa gravedad_cuerpos. Ulti: la barra llega a ulti_carga_max sumando un fijo por turno propio y el daño hecho/recibido (en milésimas). Destello de Lumen: aparece como mínimo a destello_distancia_minima px de cada rival. El racimo solo se abre tras racimo_ticks_minimos de vuelo.",
   "ticks_por_segundo": 60,
   "segundos_por_turno": 20,
   "gravedad": 62,
@@ -23,5 +23,7 @@
   "ulti_carga_max": 1000,
   "ulti_por_turno": 100,
   "ulti_por_dano_hecho_mil": 1000,
-  "ulti_por_dano_recibido_mil": 700
+  "ulti_por_dano_recibido_mil": 700,
+  "destello_distancia_minima": 260,
+  "racimo_ticks_minimos": 50
 }

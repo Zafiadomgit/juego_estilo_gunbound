@@ -1,0 +1,14 @@
+Character concept sheet for an original mobile turn-based artillery game, used as the official design reference for one champion. Two reference images are attached. The landscape scene with floating islands sets the art style. The character sheet of a lava golem with a cannon is an already approved sheet for a different champion of the same game: match its rendering exactly (hand-painted stylized 2D game illustration, chunky readable shapes, soft visible brushwork, warm sunlight from the upper right with a cool shadow side, selective dark outlines on the silhouette only), its plain cream background, its layout and its scale, but do NOT copy the golem, its lava, its basalt or its cannon. This is a completely different creature.
+
+Background: plain warm cream paper (#F3E4CB), evenly lit, no scenery, no frame.
+
+Subject: CORAL, a hermit crab artilleryman, the artillery champion. A sturdy coral-red (#E8705A) hermit crab with darker red speckles, living inside a giant spiral seashell; the shell's opening points up at the sky and IS the mortar barrel, so the silhouette is a big spiral shell aimed upward with a crab under it. The shell is cream and pearly nacre inside, banded with two worn gold rings and dotted with turquoise barnacles. One huge claw and one small claw, the big claw holding a heavy white pearl. Stalk eyes with a grumpy, proud expression, short sturdy walking legs. Personality: grumpy, vain, polishes its pearl before every shot. Firing pose: crab squatting low, shell-mortar recoiling, a heavy pearl launched straight up with a puff of sea-spray mist.
+
+Layout, all the same character at consistent proportions and colors:
+1. Large hero pose in three-quarter view, filling the left half.
+2. Two small turnaround views in the upper middle: a straight front view and a true side profile view.
+3. Firing pose in the upper right showing the weapon in action.
+4. Small close-up of the weapon in the lower middle-right.
+5. A row of six flat color swatches along the bottom right.
+
+Constraints: no text, no letters, no numbers, no labels, no watermark. No glossy plastic 3D render look, no airbrushed AI sheen, no noisy over-detailing, no perfect circles or symmetrical clip-art shapes, not cute chibi, not a generic mascot face. It must read clearly as a silhouette at small size.

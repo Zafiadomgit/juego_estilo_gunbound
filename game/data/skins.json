@@ -1,0 +1,49 @@
+{
+  "_nota": "Aspectos (skins) de los campeones. Solo cambian el color: no tocan la simulación. Las texturas se hornean con tools/hornear_skins.py a partir de las capas originales. 'reglas': cada píxel cuyo tono (grados) cae en 'de' y tiene al menos 'sat_min' de saturación se lleva al tono 'a' (conservando la mitad de su variación), con la saturación y el brillo multiplicados por 'sat' y 'val'. 'val_min' (opcional) limita a los tonos con brillo suficiente. Las capas de 'respetar' (estandartes y telas coral) no se tocan. 'obtener' es para el futuro (tienda o logro); en el prototipo todo está desbloqueado.",
+  "campeones": {
+    "brasa": [
+      {"id": "original", "nombre": {"es": "Original", "en": "Original"}},
+      {"id": "glacial", "nombre": {"es": "Glacial", "en": "Glacial"}, "obtener": "tienda",
+       "respetar": ["estandarte"],
+       "reglas": [{"de": [345, 60], "a": 192, "sat_min": 0.3, "val_min": 0.62, "sat": 0.95, "val": 1.05}]},
+      {"id": "obsidiana", "nombre": {"es": "Obsidiana", "en": "Obsidian"}, "obtener": "logro",
+       "respetar": ["estandarte"],
+       "reglas": [{"de": [345, 60], "a": 278, "sat_min": 0.3, "val_min": 0.62, "sat": 0.9, "val": 1.0}]}
+    ],
+    "cirro": [
+      {"id": "original", "nombre": {"es": "Original", "en": "Original"}},
+      {"id": "otono", "nombre": {"es": "Otoño", "en": "Autumn"}, "obtener": "tienda",
+       "respetar": ["panuelo"],
+       "reglas": [{"de": [170, 250], "a": 28, "sat_min": 0.12, "sat": 1.4, "val": 1.0}]},
+      {"id": "tormenta", "nombre": {"es": "Tormenta", "en": "Storm"}, "obtener": "logro",
+       "respetar": ["panuelo"],
+       "reglas": [{"de": [170, 250], "a": 255, "sat_min": 0.12, "sat": 1.1, "val": 0.72}]}
+    ],
+    "raiz": [
+      {"id": "original", "nombre": {"es": "Original", "en": "Original"}},
+      {"id": "otono", "nombre": {"es": "Otoño", "en": "Autumn"}, "obtener": "tienda",
+       "respetar": ["estandarte"],
+       "reglas": [{"de": [45, 140], "a": 24, "sat_min": 0.2, "sat": 1.15, "val": 1.0}]},
+      {"id": "marea", "nombre": {"es": "Marea", "en": "Tide"}, "obtener": "logro",
+       "respetar": ["estandarte"],
+       "reglas": [{"de": [45, 140], "a": 178, "sat_min": 0.2, "sat": 1.0, "val": 1.0}]}
+    ],
+    "lumen": [
+      {"id": "original", "nombre": {"es": "Original", "en": "Original"}},
+      {"id": "orquidea", "nombre": {"es": "Orquídea", "en": "Orchid"}, "obtener": "tienda",
+       "respetar": ["lazos"],
+       "reglas": [{"de": [120, 210], "a": 300, "sat_min": 0.15, "sat": 1.0, "val": 1.0}]},
+      {"id": "plata", "nombre": {"es": "Plata", "en": "Silver"}, "obtener": "logro",
+       "respetar": ["lazos"],
+       "reglas": [{"de": [15, 70], "a": 210, "sat_min": 0.25, "sat": 0.18, "val": 1.08},
+                  {"de": [120, 210], "a": 200, "sat_min": 0.15, "sat": 0.6, "val": 1.0}]}
+    ],
+    "coral": [
+      {"id": "original", "nombre": {"es": "Original", "en": "Original"}},
+      {"id": "abisal", "nombre": {"es": "Abisal", "en": "Abyssal"}, "obtener": "tienda",
+       "reglas": [{"de": [342, 18], "a": 212, "sat_min": 0.5, "sat": 0.9, "val": 0.95}]},
+      {"id": "dorado", "nombre": {"es": "Dorado", "en": "Golden"}, "obtener": "logro",
+       "reglas": [{"de": [342, 18], "a": 44, "sat_min": 0.5, "sat": 1.0, "val": 1.12}]}
+    ]
+  }
+}

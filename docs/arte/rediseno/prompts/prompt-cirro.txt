@@ -1,0 +1,14 @@
+Character concept sheet for an original mobile turn-based artillery game, used as the official design reference for one champion. Two reference images are attached. The landscape scene with floating islands sets the art style. The character sheet of a lava golem with a cannon is an already approved sheet for a different champion of the same game: match its rendering exactly (hand-painted stylized 2D game illustration, chunky readable shapes, soft visible brushwork, warm sunlight from the upper right with a cool shadow side, selective dark outlines on the silhouette only), its plain cream background, its layout and its scale, but do NOT copy the golem, its lava, its basalt or its cannon. This is a completely different creature.
+
+Background: plain warm cream paper (#F3E4CB), evenly lit, no scenery, no frame.
+
+Subject: CIRRO, a sky courier glider, the agile champion. A small, wiry flying squirrel of the sky with bone-white and pale sky-blue (#5EA3B9) fur, big alert eyes behind brass aviator goggles pushed up on the forehead, and a long coral-red scarf (#E8705A) that always streams sideways in the wind. Strapped to its back is a light wooden harness holding one tall triangular canvas sail, off-white with a faded blue stripe and two visible stitched patches, so the overall silhouette is a tall narrow vertical triangle. The gliding membrane between its arms and legs is visible in the firing pose. Weapon: a long, thin brass dart launcher like a spyglass, with small wind-vane fins near the muzzle, held in both paws; its darts are slim with white feather fletching. Personality: quick, nervous, cheeky, always sniffing the wind; light on its feet, tip-toe stance. Firing pose: legs braced, sail bellied by the wind, dart leaving the launcher with a pale swirl of wind.
+
+Layout, all the same character at consistent proportions and colors:
+1. Large hero pose in three-quarter view, filling the left half.
+2. Two small turnaround views in the upper middle: a straight front view and a true side profile view.
+3. Firing pose in the upper right showing the weapon in action.
+4. Small close-up of the weapon in the lower middle-right.
+5. A row of six flat color swatches along the bottom right.
+
+Constraints: no text, no letters, no numbers, no labels, no watermark. No glossy plastic 3D render look, no airbrushed AI sheen, no noisy over-detailing, no perfect circles or symmetrical clip-art shapes, not cute chibi, not a generic mascot face. It must read clearly as a silhouette at small size.

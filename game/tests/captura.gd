@@ -105,6 +105,25 @@ func _initialize() -> void:
 			est[1].merge({"disparos": 10, "aciertos": 4, "dano": 860, "mayor": 410}, true)
 			_juego()._hud.mostrar_fin(Textos.t("GANA", [_juego()._hud.nombres[0]]), est, 0, 19)],
 		[1860, _capturar.bind("15-resumen")],
+		# Online: la pantalla del menú y una partida con el turno del rival (sin red:
+		# la sala no está conectada, solo se ve la interfaz).
+		[1870, func() -> void:
+			_juego().salir_al_menu.emit()],
+		[1880, func() -> void: _main.call("_ir_a", Callable(_main, "_pantalla_online"))],
+		[1900, func() -> void:
+			var estado: Label = _main.get("_estado_online")
+			estado.text = Textos.t("ONLINE_ESPERANDO", ["K7R2M"])],
+		[1910, _capturar.bind("18-online")],
+		[1912, func() -> void:
+			var sala := SalaOnline.new()
+			_main.add_child(sala)
+			_main.set("_sala", sala)
+			_main.call("_jugar_online", {"semilla": 555, "mapa": "canon_ceniza",
+					"personajes": ["lumen", "coral"], "local": 0})],
+		[1940, func() -> void:
+			var p: Partida = _juego().partida
+			p.activo = 1],
+		[1990, _capturar.bind("19-online-turno-rival")],
 	]
 
 
@@ -149,7 +168,7 @@ func _process(_delta: float) -> bool:
 	for paso in _pasos:
 		if paso[0] == _frame:
 			(paso[1] as Callable).call()
-	return _frame > 1880
+	return _frame > 2000
 
 
 func _capturar(nombre: String) -> void:

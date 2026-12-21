@@ -1,0 +1,14 @@
+Character concept sheet for an original mobile turn-based artillery game, used as the official design reference for one champion. Two reference images are attached. The landscape scene with floating islands sets the art style. The character sheet of a lava golem with a cannon is an already approved sheet for a different champion of the same game: match its rendering exactly (hand-painted stylized 2D game illustration, chunky readable shapes, soft visible brushwork, warm sunlight from the upper right with a cool shadow side, selective dark outlines on the silhouette only), its plain cream background, its layout and its scale, but do NOT copy the golem, its lava, its basalt or its cannon. This is a completely different creature.
+
+Background: plain warm cream paper (#F3E4CB), evenly lit, no scenery, no frame.
+
+Subject: LUMEN, a brass lantern firefly, the trickster champion. A small mechanical firefly whose round abdomen is an old brass lantern with leaded glass panes glowing warm yellow (#FFD45C) from a flame inside, the light visible through the glass. Tall, long upright wings made of turquoise leaded stained glass, like dragonfly wings, giving a round body plus vertical wings silhouette. Thin jointed brass legs, a small dented brass head with two big round lens eyes and two antennae that end in tiny burning wicks. Weapon: a small flared brass blunderbuss-candle mounted under the body that spits bouncing sparks. One coral-red ribbon (#E8705A) tied around the lantern handle on top. Accents of violet in the spark glow. Personality: playful, curious, mischievous, hovering slightly off the ground. Firing pose: wings flared, lantern flaring bright, a glowing spark bouncing away with a small trail.
+
+Layout, all the same character at consistent proportions and colors:
+1. Large hero pose in three-quarter view, filling the left half.
+2. Two small turnaround views in the upper middle: a straight front view and a true side profile view.
+3. Firing pose in the upper right showing the weapon in action.
+4. Small close-up of the weapon in the lower middle-right.
+5. A row of six flat color swatches along the bottom right.
+
+Constraints: no text, no letters, no numbers, no labels, no watermark. No glossy plastic 3D render look, no airbrushed AI sheen, no noisy over-detailing, no perfect circles or symmetrical clip-art shapes, not cute chibi, not a generic mascot face. It must read clearly as a silhouette at small size.

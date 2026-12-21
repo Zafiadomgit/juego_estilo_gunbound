@@ -6,7 +6,7 @@
     "es": "Planeador ágil y frágil. Su dardo sigue al viento.",
     "en": "Agile, fragile glider. Its dart rides the wind."
   },
-  "vida": 850,
+  "vida": 900,
   "combustible": 160,
   "velocidad_movimiento": 1100,
   "costo_movimiento": 1,

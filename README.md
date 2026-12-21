@@ -2,8 +2,15 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
-- **v0.3.1, intro de Lumen Studio, vuelo más lento y ultis:** [`docs/v0.3.1.md`](docs/v0.3.1.md)
-- Hito 3, 5 campeones, poderes nuevos, menú y resumen de partida:** [`docs/hito3.md`](docs/hito3.md)
+- **v0.6.2, efectos pintados para el final de las ultis:** [`docs/v0.6.2.md`](docs/v0.6.2.md)
+- **v0.6.1, el final de cada ulti se queda sobre el rival alcanzado:** [`docs/v0.6.1.md`](docs/v0.6.1.md)
+- **v0.6.0, mapas, decorado, iconos e interfaz pintados con IA:** [`docs/v0.6.0.md`](docs/v0.6.0.md)
+- **v0.5.0, mapas repintados y aspectos (skins) de los campeones:** [`docs/v0.5.0.md`](docs/v0.5.0.md)
+- **v0.4.2, retoque de los campeones por capas:** [`docs/v0.4.2.md`](docs/v0.4.2.md)
+- **v0.4.1, campeones pintados a mano y montados por capas:** [`docs/v0.4.1.md`](docs/v0.4.1.md)
+- **Hito 4, balance de campeones y modo online (v0.4.0):** [`docs/hito4.md`](docs/hito4.md)
+- v0.3.1, intro de Lumen Studio, vuelo más lento y ultis: [`docs/v0.3.1.md`](docs/v0.3.1.md)
+- Hito 3, 5 campeones, poderes nuevos, menú y resumen de partida: [`docs/hito3.md`](docs/hito3.md)
 - Pase de arte v2 (quitar el aspecto "IA"): [`docs/arte-v2.md`](docs/arte-v2.md)
 - Hito 2, contenido del MVP offline (3 personajes, 3 mapas, ítems, IA, tutorial, ES/EN):** [`docs/hito2.md`](docs/hito2.md)
 - Hito 1, prototipo jugable (cómo probarlo en el PC, el emulador y el móvil): [`docs/hito1.md`](docs/hito1.md)

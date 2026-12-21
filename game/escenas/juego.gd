@@ -20,6 +20,10 @@ var semilla: int = 0
 var config: Dictionary = {}
 var _ia: IA = null
 var _pausado: bool = false
+## Partida online: la sala (red) y la sincronización por entradas. Null si es local.
+var _sala: SalaOnline = null
+var _lock: Lockstep = null
+var _fin_online: bool = false
 ## Entradas no vacías de la partida: [tick, entrada]. Con la semilla basta para
 ## reproducirla (y en el hito 3, para validarla en el servidor).
 var registro: Array = []
@@ -29,6 +33,10 @@ var _negrita: Font
 var _terreno_render: TerrenoRender
 var _personajes: Array[PersonajeRender] = []
 var _efectos: Efectos
+## Remate de la ulti sobre el rival alcanzado (p. ej. el remolino de Cirro).
+var _remate: RemateUlti
+## Campeón cuya ulti está en vuelo este turno ("" si el disparo no es una ulti).
+var _ulti_de: String = ""
 var _camara: Camara
 var _hud: Hud
 var _sonido: Sonido
@@ -87,6 +95,44 @@ func _turno_ia() -> bool:
 	return _ia != null and partida.activo == _ia.id_jugador
 
 
+## Le toca al rival online (sus entradas llegan por la red).
+func _turno_remoto() -> bool:
+	return _lock != null and partida.activo != _lock.local
+
+
+## Arranca una partida online ya acordada por la sala (misma semilla y personajes en
+## los dos móviles). `cfg` = {semilla, mapa, personajes, local}.
+func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Font) -> void:
+	_sala = sala
+	_lock = Lockstep.new(int(cfg["local"]))
+	_fin_online = false
+	sala.mensaje_partida.connect(_mensaje_online)
+	sala.rival_se_fue.connect(_rival_desconectado)
+	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1,
+			"aspectos": cfg.get("aspectos", [])},
+			fuente, negrita)
+
+
+func _mensaje_online(evento: String, datos: Dictionary) -> void:
+	match evento:
+		"entradas":
+			_lock.recibir_paquete(datos)
+		"control":
+			_lock.recibir_control(datos)
+
+
+func _rival_desconectado() -> void:
+	if _fin_online or partida == null:
+		return
+	_fin_online = true
+	_hud.mostrar_fin(Textos.t("RIVAL_SE_FUE"), _estadisticas, _lock.local, partida.turno)
+
+
+func _exit_tree() -> void:
+	if _sala and is_instance_valid(_sala):
+		_sala.cancelar()
+
+
 func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) -> void:
 	semilla = p_semilla
 	config = p_config
@@ -110,6 +156,19 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	_manejar_eventos([{"tipo": "turno", "jugador": partida.activo, "turno": 1, "viento": partida.viento}])
 
 
+## Aspecto (skin) de cada jugador. Online llega en la configuración de la sala; en
+## local, el jugador 1 lleva el suyo, la IA uno al azar y en partidas de dos en el
+## mismo móvil el segundo también el elegido. Es solo dibujo: no entra en la partida.
+func _aspecto_de(j: JugadorSim) -> String:
+	var pj := str(j.personaje.get("id", "brasa"))
+	var lista: Array = config.get("aspectos", [])
+	if j.id < lista.size():
+		return Aspectos.validar(pj, str(lista[j.id]))
+	if _ia != null and j.id == _ia.id_jugador:
+		return Aspectos.para_ia(pj, semilla)
+	return Config.aspecto(pj)
+
+
 func _construir_escena() -> void:
 	for c in get_children():
 		c.queue_free()
@@ -121,7 +180,7 @@ func _construir_escena() -> void:
 	_fondo.configurar(partida.mapa)
 	capa_fondo.add_child(_fondo)
 	_terreno_render = TerrenoRender.new()
-	_terreno_render.configurar(partida.terreno, partida.mapa.get("paleta", {}))
+	_terreno_render.configurar(partida.terreno, partida.mapa)
 	add_child(_terreno_render)
 	_decorado = Decorado.new()
 	var apariciones: Array = []
@@ -132,12 +191,15 @@ func _construir_escena() -> void:
 	for j in partida.jugadores:
 		var r := PersonajeRender.new()
 		r.jugador = j
+		r.aspecto = _aspecto_de(j)
 		add_child(r)
 		_personajes.append(r)
 	_efectos = Efectos.new()
 	_efectos.partida = partida
 	_efectos.fuente = _negrita
 	add_child(_efectos)
+	_remate = RemateUlti.new()
+	add_child(_remate)
 	_camara = Camara.new()
 	_camara.configurar(partida.terreno.ancho, partida.terreno.alto)
 	add_child(_camara)
@@ -151,10 +213,15 @@ func _construir_escena() -> void:
 	capa_hud.add_child(_hud)
 	_hud.nombres = [Textos.t("JUGADOR_N", [1]),
 			Textos.t("IA_NOMBRE") if _ia else Textos.t("JUGADOR_N", [2])]
+	if _lock:
+		_hud.online = true
+		_hud.nombres[_lock.local] = Textos.t("TU")
+		_hud.nombres[1 - _lock.local] = Textos.t("RIVAL")
 	_hud.configurar(partida, _fuente, _negrita)
 	_hud.item_pedido.connect(func(item: String) -> void: _item_pendiente = item)
 	_hud.pausa_cambiada.connect(func(p: bool) -> void:
-		_pausado = p
+		# Online la partida no se detiene (el rival sigue jugando).
+		_pausado = p and _lock == null
 		_reiniciar_controles())
 	_hud.mover_cambiado.connect(func(d: int) -> void: _dir_mover = d)
 	_hud.angulo_cambiado.connect(func(d: int) -> void:
@@ -190,6 +257,9 @@ func _terminar_carga() -> void:
 func _physics_process(_delta: float) -> void:
 	if partida == null or _pausado:
 		return
+	if _lock:
+		_paso_online()
+		return
 	var entrada: Dictionary
 	if _turno_ia():
 		entrada = _ia.entrada(partida) if partida.fase == Partida.Fase.APUNTAR else {}
@@ -200,6 +270,42 @@ func _physics_process(_delta: float) -> void:
 		registro.append([partida.tick + 1, entrada])
 	var eventos := partida.paso(entrada)
 	_manejar_eventos(eventos)
+
+
+## Un tick online: si apunta el rival, solo se avanza con sus entradas confirmadas;
+## si apunta el jugador local, se avanza y se mandan sus entradas.
+func _paso_online() -> void:
+	if partida.fase == Partida.Fase.FIN or _fin_online:
+		return
+	# Si la red va por detrás, se recupera haciendo hasta 4 ticks seguidos.
+	for vuelta in 4:
+		if not _lock.puede_avanzar(partida):
+			return
+		var era_local := _lock.turno_local(partida)
+		var entrada: Dictionary = {}
+		if era_local:
+			_leer_teclado()
+			entrada = _armar_entrada()
+		elif partida.fase == Partida.Fase.APUNTAR:
+			entrada = _lock.entrada_rival(partida)
+		if not entrada.is_empty():
+			registro.append([partida.tick + 1, entrada])
+		var eventos := partida.paso(entrada)
+		if era_local:
+			var paquete := _lock.registrar_local(partida.tick, entrada, _lock.turno_local(partida))
+			if not paquete.is_empty():
+				_sala.enviar("entradas", paquete)
+		for e in eventos:
+			if e["tipo"] == "turno":
+				_sala.enviar("control", _lock.control_local(int(e["turno"]), partida.hash_estado()))
+		_manejar_eventos(eventos)
+		if _lock.desincronizado and not _fin_online:
+			_fin_online = true
+			_hud.mostrar_fin(Textos.t("DESINCRONIZADO"), _estadisticas, -1, partida.turno)
+			return
+		# Solo se recupera atraso cuando apunta el rival (los ticks locales van a 60/s).
+		if era_local or partida.fase != Partida.Fase.APUNTAR or _lock.confirmado_rival < partida.tick + 2:
+			return
 
 
 func _armar_entrada() -> Dictionary:
@@ -282,6 +388,10 @@ func _process(_delta: float) -> void:
 		_hud.potencia_cargando = _ia.potencia_cargando
 		_hud.bloqueado = true
 		_hud.ia_pensando = _ia.pensando()
+	elif _turno_remoto():
+		_hud.potencia_cargando = -1
+		_hud.bloqueado = true
+		_hud.ia_pensando = true
 	else:
 		_hud.potencia_cargando = _potencia if _cargando else -1
 		_hud.bloqueado = false
@@ -311,6 +421,7 @@ func _manejar_eventos(eventos: Array) -> void:
 			"turno":
 				_especial = false
 				_ulti = false
+				_ulti_de = ""
 				_hud.especial_activo = false
 				_hud.ulti_activa = false
 				_camara.volver_a_seguir()
@@ -326,6 +437,13 @@ func _manejar_eventos(eventos: Array) -> void:
 				var es_ulti: bool = bool(e.get("ulti", false))
 				var modo: int = Partida.MODO_ULTI if es_ulti else (Partida.MODO_ESPECIAL if e["especial"] else Partida.MODO_NORMAL)
 				var datos := Partida.datos_modo(j, modo)
+				_ulti_de = str(j.personaje.get("id", "")) if es_ulti else ""
+				# Retroceso del arma y fogonazo en su boca (efecto aparte de la pose).
+				var figura: PersonajeRender = _personajes[j.id]
+				figura.disparo()
+				var rad := deg_to_rad(float(j.angulo))
+				_efectos.fogonazo(figura.boca_mundo, Vector2(cos(rad) * j.mirando, -sin(rad)),
+						DibujoPersonajes.color_principal(str(j.personaje.get("id", "brasa"))))
 				if es_ulti:
 					# La ulti se anuncia: nombre en grande, destello y temblor.
 					_hud.mostrar_banner("¡%s!" % Textos.nombre_ataque(datos).to_upper())
@@ -408,6 +526,9 @@ func _manejar_eventos(eventos: Array) -> void:
 						_disparo_acerto = true
 						_contar(partida.activo, "aciertos", 1)
 				_personajes[j.id].golpe()
+				# Si le ha dado una ulti, su final se queda un rato encima del rival.
+				if _ulti_de != "" and j.id != partida.activo and e["causa"] == "explosion":
+					_remate.lanzar(_personajes[j.id], _ulti_de)
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -50),
 						"-%d" % int(e["cantidad"]), Paleta.CORAL)
 				_sonido.sfx("dano", -4.0)
