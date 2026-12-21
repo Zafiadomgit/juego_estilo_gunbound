@@ -32,6 +32,15 @@ func _initialize() -> void:
 		f.jugador = j
 		mundo.add_child(f)
 		_figuras.append(f)
+		# Copia quieta al lado, para comparar el tamaño de pie con el de la hoja de andar.
+		var jq := JugadorSim.new()
+		jq.personaje = j.personaje
+		jq.x = j.x + 200 * Fijo.ESCALA
+		jq.y = j.y
+		jq.angulo = 40
+		var q := PersonajeRender.new()
+		q.jugador = jq
+		mundo.add_child(q)
 
 
 func _process(_delta: float) -> bool:

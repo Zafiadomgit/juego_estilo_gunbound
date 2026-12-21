@@ -7,17 +7,18 @@ rejilla de 3 columnas x 2 filas sobre verde puro (#00FF00), mirando a la derecha
 Salida: game/assets/campeones/<campeón>/caminar.png, una tira horizontal de 6 celdas
 iguales con los pies del campeón abajo en el centro de cada celda.
 
-Para que no tiemble al animar, cada fotograma se alinea así:
-  - en vertical, por el punto más bajo (los pies apoyados);
-  - en horizontal, por el centro de la mitad de arriba (cañón y tronco), que apenas se
-    mueve al andar, en vez de por la caja entera (que cambia con las piernas).
-Además se igualan las alturas (la IA no las clava) a la mediana.
+Para que no tiemble al animar (la IA repinta cada fotograma un poco movido o más
+grande), cada fotograma se REGISTRA contra el primero: se busca la escala y el
+desplazamiento que mejor superponen la mitad de arriba (cañón y tronco, que al andar
+no deberían moverse). Así el cuerpo queda clavado y sólo cambian las piernas; el
+balanceo arriba/abajo lo pone el juego por código, igual en todos los campeones.
 
 Uso: python3 tools/procesar_caminar.py brasa
 """
 import os
-import statistics
 import sys
+
+import numpy as np
 
 from PIL import Image
 
@@ -46,6 +47,38 @@ def caja(img):
     return img.getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox()
 
 
+def _alfa(img, ancho, alto):
+    """Canal alfa de img pegada en un lienzo ancho x alto (arriba a la izquierda)."""
+    lienzo = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
+    lienzo.alpha_composite(img)
+    return np.asarray(lienzo.getchannel("A"), dtype=np.float32) / 255.0
+
+
+def registrar(ref, img, corte):
+    """Escala f y posición (dx, dy) de la esquina de img, en el marco de ref, que mejor
+    superponen la parte de arriba (filas < corte de ref). Media resolución por rapidez."""
+    r, P = 0.5, 24  # P: desplazamiento máximo (px a media resolución)
+    ref_p = ref.resize((int(ref.width * r), int(ref.height * r)))
+    A = _alfa(ref_p, ref_p.width, ref_p.height)[: int(corte * r)]
+    mejor = (1e9, 1.0, 0.0, 0.0)
+    for f in np.arange(0.92, 1.081, 0.02):
+        im = img.resize((max(1, int(img.width * f * r)), max(1, int(img.height * f * r))))
+        lienzo = np.zeros((A.shape[0] + 2 * P, A.shape[1] + 2 * P), np.float32)
+        B = _alfa(im, im.width, im.height)
+        for dy in range(-P, P + 1, 2):
+            for dx in range(-P, P + 1, 2):
+                lienzo[:] = 0
+                # Pega B con su esquina en (P+dx, P+dy) del lienzo y compara con A en (P, P).
+                y0, x0 = P + dy, P + dx
+                hh = min(B.shape[0], lienzo.shape[0] - y0)
+                ww = min(B.shape[1], lienzo.shape[1] - x0)
+                lienzo[y0:y0 + hh, x0:x0 + ww] = B[:hh, :ww]
+                err = float(np.abs(A - lienzo[P:P + A.shape[0], P:P + A.shape[1]]).mean())
+                if err < mejor[0]:
+                    mejor = (err, float(f), dx / r, dy / r)
+    return mejor[1:]
+
+
 def main():
     pj = sys.argv[1] if len(sys.argv) > 1 else "brasa"
     hoja = sin_verde(Image.open(os.path.join(RAIZ, f"docs/arte/v0.7.0/originales/{pj}-caminar.png")))
@@ -55,21 +88,31 @@ def main():
         for col in range(COLS):
             celda = hoja.crop((col * w, fila * h, (col + 1) * w, (fila + 1) * h))
             cuadros.append(celda.crop(caja(celda)))
-    alto = statistics.median(c.height for c in cuadros)
-    escala = (ALTO_CELDA - 2 * MARGEN) / alto
-    datos = []
-    for c in cuadros:
-        # Misma escala para todos, salvo que la IA haya cambiado mucho el tamaño.
-        f = escala * (alto / c.height if abs(c.height - alto) / alto > 0.04 else 1.0)
-        c = c.resize((round(c.width * f), round(c.height * f)), Image.LANCZOS)
-        arriba = c.crop((0, 0, c.width, c.height // 2))
-        x0, _, x1, _ = caja(arriba)
-        datos.append((c, (x0 + x1) / 2))
-    ancho = max(max(cx, c.width - cx) for c, cx in datos) * 2 + 2 * MARGEN
-    ancho = int(ancho + 1)
-    tira = Image.new("RGBA", (ancho * len(datos), ALTO_CELDA), (0, 0, 0, 0))
-    for i, (c, cx) in enumerate(datos):
-        tira.alpha_composite(c, (int(i * ancho + ancho / 2 - cx), ALTO_CELDA - MARGEN - c.height))
+    ref = cuadros[0]
+    corte = int(ref.height * 0.55)
+    # Posición (x, y) de la esquina de cada fotograma en el marco del primero, y su escala.
+    colocados = [(ref, 0.0, 0.0)]
+    for c in cuadros[1:]:
+        f, dx, dy = registrar(ref, c, corte)
+        c2 = c.resize((round(c.width * f), round(c.height * f)), Image.LANCZOS)
+        colocados.append((c2, dx, dy))
+        print("  registro f=%.2f dx=%.0f dy=%.0f" % (f, dx, dy))
+    # Caja común de todos los fotogramas en el marco de la referencia.
+    x0 = min(x for _, x, _ in colocados)
+    y0 = min(y for _, _, y in colocados)
+    x1 = max(x + c.width for c, x, _ in colocados)
+    y1 = max(y + c.height for c, _, y in colocados)
+    escala = (ALTO_CELDA - 2 * MARGEN) / (y1 - y0)
+    # Centro horizontal: el de la parte de arriba de la referencia (como el rig de pie).
+    a0, _, a1, _ = caja(ref.crop((0, 0, ref.width, corte)))
+    cx = (a0 + a1) / 2
+    ancho = int(max(cx - x0, x1 - cx) * 2 * escala + 2 * MARGEN + 1)
+    tira = Image.new("RGBA", (ancho * len(colocados), ALTO_CELDA), (0, 0, 0, 0))
+    for i, (c, x, y) in enumerate(colocados):
+        c = c.resize((max(1, round(c.width * escala)), max(1, round(c.height * escala))), Image.LANCZOS)
+        px = int(i * ancho + ancho / 2 + (x - cx) * escala)
+        py = int(ALTO_CELDA - MARGEN - (y1 - y) * escala)
+        tira.alpha_composite(c, (px, py))
     destino = os.path.join(RAIZ, f"game/assets/campeones/{pj}/caminar.png")
     tira.save(destino)
     print(destino, tira.size, "celda", ancho, "x", ALTO_CELDA)

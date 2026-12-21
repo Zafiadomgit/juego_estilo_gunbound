@@ -150,29 +150,33 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 	var color := Color(brillo, brillo * (1.0 - destello * 0.2), brillo * (1.0 - destello * 0.25))
 	var boca := Vector2(0, -40)
 	# Caminando y con su aspecto original: fotogramas pintados de la hoja de caminar
-	# (v0.7.0) en lugar de las capas. Las capas se siguen recorriendo para saber dónde
-	# queda la boca del arma (la guía de tiro), pero no se dibujan.
-	var hoja := _hoja_caminar(id) if andar > 0.5 and (aspecto == "" or aspecto == Aspectos.ORIGINAL) else null
-	if hoja:
-		_dibujar_hoja(ci, base, hoja, id, paso, desplazar, giro, color)
+	# en lugar de las capas. Al arrancar y al pararse se funden las dos (las capas por
+	# debajo, la hoja encima) para que no haya un salto de pose. Las capas se siguen
+	# recorriendo siempre para saber dónde queda la boca del arma (la guía de tiro).
+	var hoja := _hoja_caminar(id) if aspecto == "" or aspecto == Aspectos.ORIGINAL else null
+	var a_hoja := smoothstep(0.05, 0.9, andar) if hoja else 0.0
+	var a_capas := 1.0 if a_hoja < 0.5 else (1.0 - a_hoja) * 2.0
+	var color_capas := color
+	color_capas.a *= a_capas
 	for capa: Dictionary in c["capas"]:
 		var tex := _textura(Aspectos.textura(str(capa["textura"]), aspecto))
 		var pos := Vector2(float(capa["pos"][0]), float(capa["pos"][1]))
 		var local := _movimiento(capa, t, angulo, retroceso)
-		if hoja:
-			if str(capa["tipo"]) == "arma" and capa.has("boca"):
-				boca = cuerpo * local * Vector2(float(capa["boca"][0]), float(capa["boca"][1]))
+		if str(capa["tipo"]) == "arma" and capa.has("boca"):
+			boca = cuerpo * local * Vector2(float(capa["boca"][0]), float(capa["boca"][1]))
+		if a_capas < 0.01:
 			continue
 		ci.draw_set_transform_matrix(base * cuerpo * local)
 		var banda := _banda_piernas(id, capa)
 		if banda > 0.0 and andar > 0.01:
-			_dibujar_con_piernas(ci, tex, pos, color, banda, paso, andar)
+			_dibujar_con_piernas(ci, tex, pos, color_capas, banda, paso, andar)
 		else:
-			ci.draw_texture(tex, pos, color)
-		if str(capa["tipo"]) == "arma" and capa.has("boca"):
-			var b := Vector2(float(capa["boca"][0]), float(capa["boca"][1]))
-			boca = cuerpo * local * b
-	if c.has("luz") and hoja == null:
+			ci.draw_texture(tex, pos, color_capas)
+	if a_hoja > 0.01:
+		var color_hoja := color
+		color_hoja.a *= minf(1.0, a_hoja * 2.0)
+		_dibujar_hoja(ci, base, hoja, id, paso, desplazar, giro, color_hoja)
+	if c.has("luz") and a_capas > 0.99:
 		# Luz del farol: late despacio y se aviva al disparar.
 		var l: Array = c["luz"]
 		var r := float(l[2]) * (1.0 + 0.08 * sin(t * 3.3) + retroceso * 0.4)
@@ -204,14 +208,27 @@ static func _hoja_caminar(id: String) -> Texture2D:
 ## una zancada, así los pies no patinan) y escalado a la altura del campeón por capas.
 static func _dibujar_hoja(ci: CanvasItem, base: Transform2D, hoja: Texture2D, id: String,
 		paso: float, desplazar: Vector2, giro: float, color: Color) -> void:
-	var cuadro := int(fposmod(paso, TAU) / TAU * FOTOGRAMAS) % FOTOGRAMAS
+	var fase := fposmod(paso, TAU) / TAU * FOTOGRAMAS
+	var cuadro := int(fase) % FOTOGRAMAS
+	var siguiente := (cuadro + 1) % FOTOGRAMAS
 	var celda := Vector2(hoja.get_width() / float(FOTOGRAMAS), hoja.get_height())
 	var escala := alto(id) * float(AJUSTE_HOJA.get(id, 1.0)) / (celda.y - 2.0 * MARGEN_HOJA)
-	# La hoja ya trae su propio bote: del cuerpo solo se usa la inclinación (suave).
-	ci.draw_set_transform_matrix(base * Transform2D(giro * 0.4, Vector2(escala, escala), 0.0,
-			Vector2(desplazar.x, 0.0)))
-	ci.draw_texture_rect_region(hoja, Rect2(-celda.x * 0.5, -celda.y + MARGEN_HOJA, celda.x, celda.y),
-			Rect2(cuadro * celda.x, 0.0, celda.x, celda.y), color)
+	# Las hojas vienen con el cuerpo clavado (tools/procesar_caminar.py); el bote se pone
+	# aquí: el cuerpo sube en los fotogramas 3 y 6 (pie en el aire) y baja en los apoyos.
+	var bote := (cos(2.0 * (fposmod(paso, TAU) - 2.5 / FOTOGRAMAS * TAU)) * 0.5 + 0.5)
+	var sube := bote * celda.y * 0.035
+	var aplasta := 1.0 + (0.5 - bote) * 0.04
+	ci.draw_set_transform_matrix(base * Transform2D(giro * 0.4, Vector2(escala / aplasta, escala * aplasta),
+			0.0, Vector2(desplazar.x, -sube * escala)))
+	var rect := Rect2(-celda.x * 0.5, -celda.y + MARGEN_HOJA, celda.x, celda.y)
+	ci.draw_texture_rect_region(hoja, rect, Rect2(cuadro * celda.x, 0.0, celda.x, celda.y), color)
+	# Fundido corto al siguiente fotograma: la IA repinta cada uno un poco distinto y el
+	# salto seco "hierve"; mezclando el final de cada fotograma se ve continuo.
+	var mezcla := smoothstep(0.6, 1.0, fase - floorf(fase))
+	if mezcla > 0.01:
+		var c2 := color
+		c2.a *= mezcla
+		ci.draw_texture_rect_region(hoja, rect, Rect2(siguiente * celda.x, 0.0, celda.x, celda.y), c2)
 
 
 ## Qué fracción (desde abajo) de la capa son piernas que se mueven al andar; 0 = nada.
