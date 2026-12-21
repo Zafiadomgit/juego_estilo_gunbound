@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://broitfend4f22"
-path="res://.godot/imported/rafaga.png-ff8c3a2b8f2a59628d8bbe1be3e752e0.ctex"
+uid="uid://doe3pdwaokg0r"
+path="res://.godot/imported/raices.png-a2ab068b3548d2bb59ed2871b8a263f9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/efectos/ulti/rafaga.png"
-dest_files=["res://.godot/imported/rafaga.png-ff8c3a2b8f2a59628d8bbe1be3e752e0.ctex"]
+source_file="res://assets/efectos/ulti/raices.png"
+dest_files=["res://.godot/imported/raices.png-a2ab068b3548d2bb59ed2871b8a263f9.ctex"]
 
 [params]
 

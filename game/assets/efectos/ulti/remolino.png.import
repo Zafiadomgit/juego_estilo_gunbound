@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bnln5qmtxkr63"
-path="res://.godot/imported/racimo.png-f9f955071321da79119dad0f7413d940.ctex"
+uid="uid://djejxvl5npnxt"
+path="res://.godot/imported/remolino.png-877df58b1c6c6a2e8dc2d505da652d14.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/efectos/ulti/racimo.png"
-dest_files=["res://.godot/imported/racimo.png-f9f955071321da79119dad0f7413d940.ctex"]
+source_file="res://assets/efectos/ulti/remolino.png"
+dest_files=["res://.godot/imported/remolino.png-877df58b1c6c6a2e8dc2d505da652d14.ctex"]
 
 [params]
 

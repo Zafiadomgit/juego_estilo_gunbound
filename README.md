@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.6.2, efectos pintados para el final de las ultis:** [`docs/v0.6.2.md`](docs/v0.6.2.md)
 - **v0.6.1, el final de cada ulti se queda sobre el rival alcanzado:** [`docs/v0.6.1.md`](docs/v0.6.1.md)
 - **v0.6.0, mapas, decorado, iconos e interfaz pintados con IA:** [`docs/v0.6.0.md`](docs/v0.6.0.md)
 - **v0.5.0, mapas repintados y aspectos (skins) de los campeones:** [`docs/v0.5.0.md`](docs/v0.5.0.md)

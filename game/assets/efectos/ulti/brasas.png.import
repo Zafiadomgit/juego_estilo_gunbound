@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7ydv4nnv1uox"
-path="res://.godot/imported/lluvia.png-0865bdc754cf1e51323ead8a1d325a11.ctex"
+uid="uid://llhtpp8fiv06"
+path="res://.godot/imported/brasas.png-fa67eb36fb85b71687ee8fe974cfd544.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/efectos/ulti/lluvia.png"
-dest_files=["res://.godot/imported/lluvia.png-0865bdc754cf1e51323ead8a1d325a11.ctex"]
+source_file="res://assets/efectos/ulti/brasas.png"
+dest_files=["res://.godot/imported/brasas.png-fa67eb36fb85b71687ee8fe974cfd544.ctex"]
 
 [params]
 

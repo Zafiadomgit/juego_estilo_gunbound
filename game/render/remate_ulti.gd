@@ -3,21 +3,21 @@ extends Node2D
 ## Remate de las ultis: al volver al combate, el final de la ulti se queda unos
 ## segundos sobre el rival alcanzado, para que la cinemática y la partida enlacen.
 ##
-##   Cirro  (rafaga)   un remolino de tres vueltas que envuelve al rival y sube
-##   Brasa  (lluvia)   el meteoro cae encima y luego le quedan brasas
-##   Lumen  (destello) una estrella late sobre su cabeza, con otras en órbita
-##   Coral  (racimo)   la flor de perlas se abre sobre él
-##   Raíz   (muro)     las raíces le crecen alrededor desde el suelo
+##   Cirro  el tornado envuelve al rival, gira y al final se lo lleva hacia arriba
+##   Brasa  el meteoro cae encima y luego le quedan brasas y humo
+##   Lumen  una estrella late sobre su cabeza
+##   Coral  tres perlas le giran alrededor
+##   Raíz   las raíces le crecen alrededor desde el suelo
 ##
-## Solo es dibujo: no toca la simulación. Las texturas son los iconos pintados de
-## v0.6.0 en grande (assets/efectos/ulti); si faltan, no se dibuja nada.
+## Solo es dibujo: no toca la simulación. Las texturas son la hoja de efectos
+## pintada de v0.6.2 (assets/efectos/ulti); si faltan, no se dibuja nada.
 
 const DURACION := 3.2
 const ENTRADA := 0.25
 const SALIDA := 0.7
 ## Qué textura usa el remate de cada campeón.
-const TEXTURA := {"cirro": "rafaga", "brasa": "lluvia", "lumen": "destello",
-		"coral": "racimo", "raiz": "muro"}
+const TEXTURA := {"cirro": "remolino", "brasa": "meteoro", "lumen": "estrella",
+		"coral": "perlas", "raiz": "raices"}
 
 var _texturas: Dictionary = {}
 ## Remates en curso: {"figura": PersonajeRender, "campeon": String, "t": float}.
@@ -44,7 +44,10 @@ func activos() -> int:
 func _textura(campeon: String) -> Texture2D:
 	if not TEXTURA.has(campeon):
 		return null
-	var nombre: String = TEXTURA[campeon]
+	return _cargar(TEXTURA[campeon])
+
+
+func _cargar(nombre: String) -> Texture2D:
 	if not _texturas.has(nombre):
 		var ruta := "res://assets/efectos/ulti/%s.png" % nombre
 		_texturas[nombre] = load(ruta) if ResourceLoader.exists(ruta) else null
@@ -84,75 +87,73 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Dibuja `tex` centrada en `centro`, de `lado` píxeles, girada y aplastada.
-func _pieza(tex: Texture2D, centro: Vector2, lado: float, giro: float, aplastar: Vector2,
-		color: Color) -> void:
-	draw_set_transform(centro, giro, aplastar)
-	var tam := tex.get_size() * (lado / maxf(tex.get_width(), tex.get_height()))
-	draw_texture_rect(tex, Rect2(-tam * 0.5, tam), false, color)
+## Dibuja `tex` de `alto` píxeles de alto (el ancho sale de su proporción), con
+## `ancla` (0..1 dentro de la textura) en `punto`, girada y aplastada.
+func _pieza(tex: Texture2D, punto: Vector2, alto: float, giro: float, aplastar: Vector2,
+		color: Color, ancla := Vector2(0.5, 0.5)) -> void:
+	draw_set_transform(punto, giro, aplastar)
+	var tam := tex.get_size() * (alto / tex.get_height())
+	draw_texture_rect(tex, Rect2(-tam * ancla, tam), false, color)
 
 
-## Cirro: tres vueltas de viento apiladas como un embudo que gira sobre el rival;
-## al final el remolino se lo lleva hacia arriba y se deshace.
+## Cirro: el tornado pintado envuelve al rival con los pies en el suelo. Para que
+## parezca que gira, se funde con su reflejo y se ensancha y estrecha; al final
+## se despega del suelo y sube.
 func _remolino(tex: Texture2D, pies: Vector2, alto: float, t: float, a: float) -> void:
-	var subida := maxf(0.0, t - (DURACION - SALIDA)) * 90.0
-	var capas := [[0.12, 0.6, 1.0], [0.5, 0.85, -1.0], [0.95, 1.15, 1.0]]
-	for i in capas.size():
-		var c: Array = capas[i]
-		var vaiven := sin(t * 5.0 + i * 1.7) * 6.0
-		var centro := pies + Vector2(vaiven, -alto * float(c[0]) - subida * (0.4 + i * 0.3))
-		var lado := alto * 1.3 * float(c[1])
-		# Giro rápido, y cada capa en sentido contrario a la de al lado.
-		var giro := t * 9.0 * float(c[2]) + i
-		_pieza(tex, centro, lado, giro, Vector2(1.0, 0.5), Color(1, 1, 1, a * (0.75 + 0.08 * i)))
-	# Hojas sueltas: la misma pincelada en pequeño, dando vueltas alrededor.
-	for k in 3:
-		var ang := t * 6.0 + k * TAU / 3.0
-		var p := pies + Vector2(cos(ang) * alto * 0.75, -alto * 0.55 + sin(ang) * alto * 0.2 - subida * 0.6)
-		_pieza(tex, p, alto * 0.25, -t * 12.0, Vector2.ONE, Color(1, 1, 1, a * 0.6))
+	var subida := maxf(0.0, t - (DURACION - SALIDA)) * 140.0
+	var base := pies + Vector2(sin(t * 4.0) * 5.0, 14.0 - subida)
+	var giro := sin(t * 3.0) * 0.06
+	var vuelta := sin(t * 10.0)
+	var h := alto * 1.9
+	var ancho := 1.0 + 0.06 * sin(t * 7.0)
+	_pieza(tex, base, h, giro, Vector2(ancho, 1.0), Color(1, 1, 1, a * (0.55 + 0.35 * vuelta * vuelta)), Vector2(0.5, 1.0))
+	_pieza(tex, base, h, -giro, Vector2(-ancho, 1.0), Color(1, 1, 1, a * 0.45 * (1.0 - vuelta * vuelta)), Vector2(0.5, 1.0))
 
 
-## Brasa: el meteoro cae sobre el rival y luego le quedan brasas que suben.
+## Brasa: el meteoro cae sobre el rival y luego le quedan brasas y humo que suben.
 func _meteoro(tex: Texture2D, pies: Vector2, alto: float, t: float, a: float) -> void:
-	var caida := clampf(t / 0.35, 0.0, 1.0)
+	var caida := clampf(t / 0.4, 0.0, 1.0)
 	if caida < 1.0:
-		var p := pies + Vector2(alto * 1.2 * (1.0 - caida), -alto * 0.5 - alto * 2.5 * (1.0 - caida))
-		_pieza(tex, p, alto * 1.0, 0.0, Vector2.ONE, Color(1, 1, 1, a))
-	for k in 5:
-		# Cada brasa sube en bucle, con su propio desfase y lado.
-		var f := fmod(t * 0.7 + k * 0.21, 1.0)
-		var p := pies + Vector2((k - 2) * alto * 0.2 + sin(t * 3.0 + k) * 4.0, -alto * 0.15 - f * alto * 1.2)
-		_pieza(tex, p, alto * (0.55 - f * 0.25), t * 2.0 + k, Vector2.ONE,
-				Color(1, 1, 1, a * (1.0 - f) * caida))
+		# Entra en diagonal desde arriba a la derecha, como en la hoja (la cola arriba).
+		var p := pies + Vector2(alto * 1.6, -alto * 3.2) * (1.0 - caida) + Vector2(0, -alto * 0.4)
+		_pieza(tex, p, alto * 1.3, 0.0, Vector2.ONE, Color(1, 1, 1, a))
+	var brasas := _cargar("brasas")
+	if brasas == null:
+		return
+	var k := clampf((t - 0.3) / 0.3, 0.0, 1.0)
+	for i in 2:
+		# Dos nubes de brasas que suben en bucle, desfasadas, para que nunca se corte.
+		var f := fmod(t * 0.45 + i * 0.5, 1.0)
+		var p := pies + Vector2((i - 0.5) * alto * 0.35, -alto * (0.3 + f * 0.9))
+		var vida := sin(f * PI)
+		_pieza(brasas, p, alto * (0.9 + f * 0.3), 0.0, Vector2(1 - 2 * i, 1), Color(1, 1, 1, a * k * vida))
 
 
-## Lumen: la estrella late sobre la cabeza y cuatro más pequeñas le giran alrededor.
+## Lumen: la estrella late sobre la cabeza y gira despacio.
 func _estrella(tex: Texture2D, pies: Vector2, alto: float, t: float, a: float) -> void:
-	var cabeza := pies + Vector2(0, -alto * 1.3)
-	var late := 1.0 + sin(t * 8.0) * 0.12
-	_pieza(tex, cabeza, alto * 0.95 * late, t * 0.8, Vector2.ONE, Color(1, 1, 1, a))
-	for k in 4:
-		var ang := t * 2.5 + k * TAU / 4.0
-		var p := cabeza + Vector2(cos(ang) * alto * 0.6, sin(ang) * alto * 0.25)
-		_pieza(tex, p, alto * 0.25, -t * 2.0, Vector2.ONE, Color(1, 1, 1, a * 0.8))
+	var cabeza := pies + Vector2(0, -alto * 1.35)
+	var nace := clampf(t / 0.3, 0.0, 1.0)
+	var late := 1.0 + sin(t * 8.0) * 0.1
+	_pieza(tex, cabeza, alto * 1.15 * late * nace, sin(t * 1.5) * 0.12, Vector2.ONE, Color(1, 1, 1, a))
 
 
-## Coral: la flor de perlas brota sobre él con un rebote y se mece.
+## Coral: las tres perlas le giran alrededor, flotando a la altura del pecho.
 func _flor(tex: Texture2D, pies: Vector2, alto: float, t: float, a: float) -> void:
 	var k := clampf(t / 0.45, 0.0, 1.0)
-	# Rebote al abrirse: se pasa un poco y vuelve.
-	var escala := 1.0 + sin(k * PI) * 0.25 if k < 1.0 else 1.0
-	escala *= k
-	var p := pies + Vector2(0, -alto * 1.45 + sin(t * 3.0) * 3.0)
-	_pieza(tex, p, alto * 0.8 * escala, sin(t * 2.5) * 0.15, Vector2.ONE, Color(1, 1, 1, a))
+	# Rebote al aparecer: se pasa un poco y vuelve.
+	var escala := k * (1.0 + sin(k * PI) * 0.25)
+	var p := pies + Vector2(cos(t * 2.2) * alto * 0.35, -alto * 1.25 + sin(t * 3.0) * 4.0)
+	# Al girar alrededor, por detrás se hacen algo más pequeñas.
+	var fondo := 0.85 + 0.15 * sin(t * 2.2)
+	_pieza(tex, p, alto * 1.05 * escala * fondo, sin(t * 1.4) * 0.2, Vector2.ONE, Color(1, 1, 1, a))
 
 
 ## Raíz: las raíces crecen desde el suelo alrededor del rival y lo atrapan.
 func _raices(tex: Texture2D, pies: Vector2, alto: float, t: float, a: float) -> void:
 	var crece := clampf(t / 0.5, 0.0, 1.0)
-	var tam := tex.get_size() * (alto * 0.95 / maxf(tex.get_width(), tex.get_height()))
+	var tam := tex.get_size() * (alto * 1.15 / tex.get_height())
 	# Se descubre de abajo arriba: solo se dibuja la parte que ya ha salido del suelo.
 	var visible := tam.y * crece
 	var fuente := Rect2(0, tex.get_height() * (1.0 - crece), tex.get_width(), tex.get_height() * crece)
-	draw_set_transform(pies + Vector2(0, 6), sin(t * 2.0) * 0.03, Vector2.ONE)
-	draw_texture_rect_region(tex, Rect2(-tam.x * 0.5, -visible, tam.x, visible), fuente, Color(1, 1, 1, a * 0.9))
+	draw_set_transform(pies + Vector2(0, 8), sin(t * 2.0) * 0.03, Vector2.ONE)
+	draw_texture_rect_region(tex, Rect2(-tam.x * 0.5, -visible, tam.x, visible), fuente, Color(1, 1, 1, a * 0.92))

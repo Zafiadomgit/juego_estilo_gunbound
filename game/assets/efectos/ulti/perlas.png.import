@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bub5hqouompbl"
-path="res://.godot/imported/muro.png-0907b2b3109c69088b788b0834547913.ctex"
+uid="uid://by3siqsbludxv"
+path="res://.godot/imported/perlas.png-b57a5910e7101c1950fdaa0feba0a6c1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/efectos/ulti/muro.png"
-dest_files=["res://.godot/imported/muro.png-0907b2b3109c69088b788b0834547913.ctex"]
+source_file="res://assets/efectos/ulti/perlas.png"
+dest_files=["res://.godot/imported/perlas.png-b57a5910e7101c1950fdaa0feba0a6c1.ctex"]
 
 [params]
 

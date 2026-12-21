@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c42eh2linnks3"
-path="res://.godot/imported/destello.png-2bf4d0e4cea9f3636743a68b821c220d.ctex"
+uid="uid://dflr247yqsj5g"
+path="res://.godot/imported/meteoro.png-7c802ad09448b84d3d3d4f9a422b4ce3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/efectos/ulti/destello.png"
-dest_files=["res://.godot/imported/destello.png-2bf4d0e4cea9f3636743a68b821c220d.ctex"]
+source_file="res://assets/efectos/ulti/meteoro.png"
+dest_files=["res://.godot/imported/meteoro.png-7c802ad09448b84d3d3d4f9a422b4ce3.ctex"]
 
 [params]
 

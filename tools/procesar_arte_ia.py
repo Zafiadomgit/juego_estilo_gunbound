@@ -9,8 +9,8 @@ ElevenLabs, ver ASSETS.md) y escribe en game/assets/:
   decorado/<bioma>/NN.png     piezas sueltas del decorado, recortadas y a la mitad
   ui/iconos/<nombre>.png      iconos del HUD (128 px de lado como máximo)
   ui/hud/<nombre>.png         marcos del HUD (panel 9-slice, botones redondos, barra...)
-  efectos/ulti/<nombre>.png   iconos de las ultis en grande (256 px), para el remate
-                              que queda sobre el rival alcanzado
+  efectos/ulti/<nombre>.png   efectos pintados del remate de las ultis (v0.6.2), que
+                              quedan sobre el rival alcanzado (384 px como máximo)
 
 Las hojas de decorado e iconos vienen en rejilla (4x3 y 4x4), así que cada celda
 es una pieza. El kit del HUD no: ahí se buscan las manchas opacas.
@@ -41,8 +41,8 @@ DECORADO = {
                 ("setas", "brillo"), ("farol", "luz"), ("roca_cristal", "brillo"), ("rocas", "fija"),
                 ("arbol_cristal", "planta"), ("helecho", "planta"), ("arco", "fija"), ("flor", "flota")],
 }
-# Iconos que también se usan en grande para el remate de las ultis.
-EFECTOS_ULTI = {"rafaga", "lluvia", "destello", "racimo", "muro"}
+# Hoja de efectos de las ultis (v0.6.2, rejilla 3x2), por orden.
+EFECTOS_ULTI = ["remolino", "meteoro", "brasas", "estrella", "perlas", "raices"]
 ICONOS = ["curacion", "doble", "escudo", "lluvia", "rafaga", "muro", "destello", "racimo",
           "ulti", "disparo", "pausa", "izquierda", "arriba", "disparar", "viento", "reloj"]
 # Kit del HUD: manchas opacas ordenadas por filas (arriba a abajo, izquierda a derecha).
@@ -180,9 +180,10 @@ def main():
     hoja = Image.open(os.path.join(ORIG, "iconos.webp")).convert("RGBA")
     for nombre, pieza in zip(ICONOS, piezas_en_rejilla(hoja, 4, 4)):
         limitar(pieza, 128).save(os.path.join(ASSETS, "ui", "iconos", nombre + ".png"), optimize=True)
-        if nombre in EFECTOS_ULTI:
-            os.makedirs(os.path.join(ASSETS, "efectos", "ulti"), exist_ok=True)
-            limitar(pieza, 256).save(os.path.join(ASSETS, "efectos", "ulti", nombre + ".png"), optimize=True)
+    efectos = Image.open(os.path.join(RAIZ, "docs", "arte", "v0.6.2", "originales", "efectos-ulti.webp")).convert("RGBA")
+    os.makedirs(os.path.join(ASSETS, "efectos", "ulti"), exist_ok=True)
+    for nombre, pieza in zip(EFECTOS_ULTI, piezas_en_rejilla(efectos, 3, 2)):
+        limitar(pieza, 384).save(os.path.join(ASSETS, "efectos", "ulti", nombre + ".png"), optimize=True)
     kit = Image.open(os.path.join(ORIG, "hud-kit.webp")).convert("RGBA")
     cajas = manchas(kit)
     assert len(cajas) == len(HUD), f"el kit del HUD tiene {len(cajas)} piezas, se esperaban {len(HUD)}"
