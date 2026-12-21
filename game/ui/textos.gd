@@ -105,6 +105,11 @@ const TABLA := {
 	"SI": ["Sí", "On"],
 	"NO": ["No", "Off"],
 	"VER_TUTORIAL": ["Ver el tutorial otra vez", "Show the tutorial again"],
+	"CINEMATICAS": ["Cinemáticas", "Cutscenes"],
+	"CINE_SIEMPRE": ["siempre", "always"],
+	"CINE_PRIMERA": ["la 1ª vez", "first time"],
+	"CINE_NUNCA": ["nunca", "never"],
+	"TOCA_SALTAR": ["Toca para saltar", "Tap to skip"],
 	# Tutorial (una página por clave)
 	"TUTO_1_T": ["Mueve y apunta", "Move and aim"],
 	"TUTO_1": ["◀ ▶ mueven a tu personaje (gastan combustible, la barra amarilla).\n▲ ▼ cambian el ángulo del cañón.",

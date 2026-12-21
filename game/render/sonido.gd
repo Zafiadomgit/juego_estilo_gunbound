@@ -40,8 +40,12 @@ func _ready() -> void:
 	add_child(_musica)
 
 
+## Mientras se ve una cinemática los efectos del combate no suenan (suena el vídeo).
+var silenciado: bool = false
+
+
 func sfx(nombre: String, volumen_db: float = 0.0, tono: float = 1.0) -> void:
-	if not SFX.has(nombre):
+	if silenciado or not SFX.has(nombre):
 		return
 	if not _cache.has(nombre):
 		_cache[nombre] = load(SFX[nombre])

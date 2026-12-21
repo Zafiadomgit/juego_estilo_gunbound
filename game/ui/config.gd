@@ -11,6 +11,10 @@ static var tutorial_visto: bool = false
 static var dificultad: int = 1
 ## Aspecto (skin) elegido para cada campeón: {id_campeón: id_aspecto}.
 static var aspectos: Dictionary = {}
+## Cinemáticas de las ultis: Cinematica.Modo (0 siempre, 1 solo la primera vez, 2 nunca).
+static var cinematicas: int = 0
+## Campeones cuya cinemática ya se vio alguna vez.
+static var cinematicas_vistas: Array = []
 
 
 static func cargar() -> void:
@@ -21,6 +25,8 @@ static func cargar() -> void:
 		efectos = bool(c.get_value("sonido", "efectos", true))
 		tutorial_visto = bool(c.get_value("general", "tutorial_visto", false))
 		dificultad = int(c.get_value("general", "dificultad", 1))
+		cinematicas = int(c.get_value("general", "cinematicas", 0))
+		cinematicas_vistas = Array(c.get_value("general", "cinematicas_vistas", []))
 		aspectos = {}
 		if c.has_section("aspectos"):
 			for pj in c.get_section_keys("aspectos"):
@@ -36,6 +42,8 @@ static func guardar() -> void:
 	c.set_value("general", "idioma", idioma)
 	c.set_value("general", "tutorial_visto", tutorial_visto)
 	c.set_value("general", "dificultad", dificultad)
+	c.set_value("general", "cinematicas", cinematicas)
+	c.set_value("general", "cinematicas_vistas", cinematicas_vistas)
 	c.set_value("sonido", "musica", musica)
 	c.set_value("sonido", "efectos", efectos)
 	for pj in aspectos:

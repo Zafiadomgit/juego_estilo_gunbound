@@ -37,6 +37,13 @@ var _efectos: Efectos
 var _remate: RemateUlti
 ## Campeón cuya ulti está en vuelo este turno ("" si el disparo no es una ulti).
 var _ulti_de: String = ""
+## Cinemática de la ulti en pantalla (null si no hay). Mientras se ve, la partida
+## sigue por detrás hasta el impacto y se para antes de pasar el turno.
+var _cinematica: Cinematica = null
+## Remates que esperan a que acabe la cinemática: [figura, campeón].
+var _remates_pendientes: Array = []
+## Tras la cinemática, el turno no pasa hasta este momento (ms) para que el remate se vea.
+var _retener_hasta: int = 0
 var _camara: Camara
 var _hud: Hud
 var _sonido: Sonido
@@ -255,7 +262,7 @@ func _terminar_carga() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if partida == null or _pausado:
+	if partida == null or _pausado or _esperando_cinematica():
 		return
 	if _lock:
 		_paso_online()
@@ -279,7 +286,7 @@ func _paso_online() -> void:
 		return
 	# Si la red va por detrás, se recupera haciendo hasta 4 ticks seguidos.
 	for vuelta in 4:
-		if not _lock.puede_avanzar(partida):
+		if not _lock.puede_avanzar(partida) or _esperando_cinematica():
 			return
 		var era_local := _lock.turno_local(partida)
 		var entrada: Dictionary = {}
@@ -409,6 +416,46 @@ func _process(_delta: float) -> void:
 			pass
 
 
+## Con la cinemática en pantalla la partida avanza por detrás (el proyectil vuela e
+## impacta), pero no pasa el turno hasta que se cierre: así al volver se ve el
+## resultado, y el siguiente jugador no pierde tiempo de su turno. Online es como
+## un poco de retraso de red: el lockstep se pone al día después.
+func _esperando_cinematica() -> bool:
+	if partida == null:
+		return false
+	var reteniendo := _cinematica != null or Time.get_ticks_msec() < _retener_hasta
+	return reteniendo and partida.fase == Partida.Fase.ASENTANDO and partida.ticks_pausa <= 1
+
+
+func _poner_cinematica(campeon: String) -> void:
+	_cinematica = Cinematica.new()
+	_cinematica.fuente = _negrita
+	_remates_pendientes.clear()
+	_sonido.silenciado = true
+	_cinematica.terminada.connect(_al_terminar_cinematica)
+	add_child(_cinematica)
+	_cinematica.reproducir(campeon)
+
+
+## Al cerrarse el vídeo: la cámara va al rival alcanzado y su remate empieza ya,
+## como continuación del último plano.
+func _al_terminar_cinematica() -> void:
+	_cinematica = null
+	_sonido.silenciado = false
+	for r in _remates_pendientes:
+		_lanzar_remate(r[0], r[1])
+	if not _remates_pendientes.is_empty():
+		_camara.objetivo = (_remates_pendientes[0][0] as Node2D).position + Vector2(0, -40)
+		_camara.volver_a_seguir()
+	_remates_pendientes.clear()
+
+
+## Pone el remate y retiene el paso de turno un rato para que se vea.
+func _lanzar_remate(figura: PersonajeRender, campeon: String) -> void:
+	_remate.lanzar(figura, campeon)
+	_retener_hasta = Time.get_ticks_msec() + int(RemateUlti.DURACION * 600.0)
+
+
 func _contar(jugador: int, clave: String, cantidad: int) -> void:
 	if jugador < 0 or jugador >= _estadisticas.size():
 		return
@@ -444,6 +491,8 @@ func _manejar_eventos(eventos: Array) -> void:
 				var rad := deg_to_rad(float(j.angulo))
 				_efectos.fogonazo(figura.boca_mundo, Vector2(cos(rad) * j.mirando, -sin(rad)),
 						DibujoPersonajes.color_principal(str(j.personaje.get("id", "brasa"))))
+				if es_ulti and Cinematica.toca(_ulti_de):
+					_poner_cinematica(_ulti_de)
 				if es_ulti:
 					# La ulti se anuncia: nombre en grande, destello y temblor.
 					_hud.mostrar_banner("¡%s!" % Textos.nombre_ataque(datos).to_upper())
@@ -528,7 +577,10 @@ func _manejar_eventos(eventos: Array) -> void:
 				_personajes[j.id].golpe()
 				# Si le ha dado una ulti, su final se queda un rato encima del rival.
 				if _ulti_de != "" and j.id != partida.activo and e["causa"] == "explosion":
-					_remate.lanzar(_personajes[j.id], _ulti_de)
+					if _cinematica:
+						_remates_pendientes.append([_personajes[j.id], _ulti_de])
+					else:
+						_lanzar_remate(_personajes[j.id], _ulti_de)
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -50),
 						"-%d" % int(e["cantidad"]), Paleta.CORAL)
 				_sonido.sfx("dano", -4.0)

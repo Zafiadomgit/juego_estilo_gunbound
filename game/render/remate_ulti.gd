@@ -15,6 +15,8 @@ extends Node2D
 const DURACION := 3.2
 const ENTRADA := 0.25
 const SALIDA := 0.7
+## El tornado de la cinemática de Cirro termina violeta: el remate lleva ese tono.
+const VIOLETA_HURACAN := Color(0.84, 0.66, 1.0)
 ## Qué textura usa el remate de cada campeón.
 const TEXTURA := {"cirro": "remolino", "brasa": "meteoro", "lumen": "estrella",
 		"coral": "perlas", "raiz": "raices"}
@@ -106,8 +108,8 @@ func _remolino(tex: Texture2D, pies: Vector2, alto: float, t: float, a: float) -
 	var vuelta := sin(t * 10.0)
 	var h := alto * 1.9
 	var ancho := 1.0 + 0.06 * sin(t * 7.0)
-	_pieza(tex, base, h, giro, Vector2(ancho, 1.0), Color(1, 1, 1, a * (0.55 + 0.35 * vuelta * vuelta)), Vector2(0.5, 1.0))
-	_pieza(tex, base, h, -giro, Vector2(-ancho, 1.0), Color(1, 1, 1, a * 0.45 * (1.0 - vuelta * vuelta)), Vector2(0.5, 1.0))
+	_pieza(tex, base, h, giro, Vector2(ancho, 1.0), Color(VIOLETA_HURACAN, a * (0.55 + 0.35 * vuelta * vuelta)), Vector2(0.5, 1.0))
+	_pieza(tex, base, h, -giro, Vector2(-ancho, 1.0), Color(VIOLETA_HURACAN, a * 0.45 * (1.0 - vuelta * vuelta)), Vector2(0.5, 1.0))
 
 
 ## Brasa: el meteoro cae sobre el rival y luego le quedan brasas y humo que suben.

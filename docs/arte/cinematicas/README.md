@@ -12,7 +12,7 @@
 
 - Formato: MP4 H.264 con audio, 854×480 (16:9), 5 s.
 - Origen: ElevenLabs (Image & Video), plan **Starter** (licencia comercial), modelo Seedance 2.5 Flash, flow `gmVsMzHQ2sH3JXsC3BnF`. Referencias: la pose `2-apuntar.png` de cada campeón (`docs/arte/rediseno/poses/`) y el fondo de su bioma (`docs/arte/v0.6.0/originales/fondo-*.jpg`).
-- Hay que añadirlos a `ASSETS.md` al integrarlos en el juego.
+- Integrados en el juego en v0.6.3 (`game/assets/cinematicas/*.ogv`) y registrados en `ASSETS.md`.
 
 ## Otros archivos
 

@@ -58,6 +58,7 @@ func _init() -> void:
 	_probar("Aspectos: cada campeón tiene skins con todas sus texturas", _prueba_aspectos)
 	_probar("Arte pintado: fondos, rocas, decorado, iconos y HUD cargan", _prueba_arte_pintado)
 	_probar("Remate de ulti: cada campeón deja su final sobre el rival", _prueba_remate_ulti)
+	_probar("Cinemáticas: vídeos y ajuste siempre / 1ª vez / nunca", _prueba_cinematicas)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -962,3 +963,27 @@ func _prueba_remate_ulti() -> String:
 	remate.free()
 	figura.free()
 	return "" if n == 1 else "hay %d remates sobre el mismo rival" % n
+
+
+# v0.6.3: cada ulti con vídeo pone su cinemática según el ajuste; Raíz aún no
+# tiene vídeo (llega en enero) y usa solo el remate.
+func _prueba_cinematicas() -> String:
+	var antes_modo := Config.cinematicas
+	var antes_vistas := Config.cinematicas_vistas.duplicate()
+	var error := ""
+	Config.cinematicas = Cinematica.Modo.SIEMPRE
+	Config.cinematicas_vistas = ["brasa"]
+	for id in ["brasa", "cirro", "lumen", "coral"]:
+		if not Cinematica.toca(id):
+			error = "%s no tiene cinemática" % id
+	if Cinematica.toca("raiz"):
+		error = "Raíz no debería tener cinemática todavía"
+	Config.cinematicas = Cinematica.Modo.PRIMERA_VEZ
+	if Cinematica.toca("brasa") or not Cinematica.toca("cirro"):
+		error = "el modo 'la 1ª vez' no funciona"
+	Config.cinematicas = Cinematica.Modo.NUNCA
+	if Cinematica.toca("cirro"):
+		error = "el modo 'nunca' no funciona"
+	Config.cinematicas = antes_modo
+	Config.cinematicas_vistas = antes_vistas
+	return error

@@ -309,6 +309,12 @@ func _pantalla_ajustes() -> void:
 				Config.aplicar_sonido()
 				Config.guardar()
 				_pantalla_ajustes(), Vector2(460, 76))))
+	var modos_cine := ["CINE_SIEMPRE", "CINE_PRIMERA", "CINE_NUNCA"]
+	caja.add_child(_centrado(_boton("%s: %s" % [Textos.t("CINEMATICAS"), Textos.t(modos_cine[Config.cinematicas])],
+			Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
+				Config.cinematicas = (Config.cinematicas + 1) % 3
+				Config.guardar()
+				_pantalla_ajustes(), Vector2(460, 76))))
 	caja.add_child(_centrado(_boton(Textos.t("VER_TUTORIAL"), Paleta.NUBE, Paleta.TINTA, func() -> void:
 		var t := Tutorial.new()
 		t.fuente = _negrita
