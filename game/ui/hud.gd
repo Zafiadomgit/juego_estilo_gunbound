@@ -302,6 +302,12 @@ func mostrar_xp(res: Dictionary) -> void:
 	var cad := Textos.t("XP_GANADA", [int(res.get("xp", 0))])
 	if int(res.get("nivel_despues", 0)) > int(res.get("nivel_antes", 0)):
 		cad += "  ·  " + Textos.t("SUBE_NIVEL", [int(res["nivel_despues"])])
+	var liga: Dictionary = res.get("liga", {})
+	if not liga.is_empty():
+		var d := int(liga["cambio"])
+		cad += "\n" + Textos.t("PL_CAMBIO", ["+" if d >= 0 else "", d, str(liga["liga_despues"]), int(liga["despues"])])
+		if str(liga["liga_antes"]) != str(liga["liga_despues"]):
+			cad += "  ·  " + (Textos.t("SUBES_A") if d > 0 else Textos.t("BAJAS_A")) + " " + str(liga["liga_despues"])
 	_texto_xp.text = cad
 	_texto_xp.visible = true
 	if _panel_fin.visible:

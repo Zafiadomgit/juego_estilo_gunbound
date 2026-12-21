@@ -6,11 +6,13 @@ extends Node
 ##
 ## Canales (con el prefijo `PREFIJO` para no chocar con otros juegos del proyecto):
 ##   skyfire:emparejamiento   presencia de quien busca rival
+##   skyfire:clasificatoria   igual, para partidas clasificatorias (con sus puntos)
 ##   skyfire:sala:<CÓDIGO>    los dos jugadores de una sala
 ##
 ## Saludo en la sala:
-##   invitado → "hola"   {personaje, aspecto, version}
-##   anfitrión → "inicio" {semilla, mapa, personajes, aspectos, version}
+##   invitado → "hola"   {personaje, aspecto, version, puntos}
+##   anfitrión → "inicio" {semilla, mapa, personajes, aspectos, version, puntos}
+## (puntos: los de liga, para que cada uno calcule su cambio en la clasificatoria)
 ## (el aspecto es la skin: solo cosmético, no entra en la simulación ni en el hash)   (o "llena" / "version")
 ## Durante la partida:
 ##   "entradas" {hasta, entradas}   (Lockstep)
@@ -31,7 +33,7 @@ const VERSION := 1
 const ALFABETO := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const LARGO_CODIGO := 5
 
-enum Modo { NADA, CREAR, UNIRSE, RAPIDA }
+enum Modo { NADA, CREAR, UNIRSE, RAPIDA, CLASIFICATORIA }
 
 var rt: RealtimeSupabase
 var mi_id: String = ""
@@ -49,6 +51,9 @@ var _inicio: Dictionary = {}
 ## anfitrión aún no había entrado a la sala).
 var _reintento: float = 0.0
 var _sala_unida: bool = false
+## La sala viene del emparejamiento clasificatorio (cuenta para la liga).
+var es_clasificatoria: bool = false
+var _puntos_rival: int = Clasificatoria.INICIAL
 
 
 ## Se prepara al crearse (no en _ready) para poder usarla nada más instanciarla.
@@ -90,8 +95,21 @@ func unirse_a(p_codigo: String) -> void:
 
 func partida_rapida() -> void:
 	modo = Modo.RAPIDA
+	es_clasificatoria = false
 	_invite_enviado = false
 	_conectar()
+
+
+## Busca rival para una partida clasificatoria (empareja por puntos de liga).
+func clasificatoria() -> void:
+	modo = Modo.CLASIFICATORIA
+	es_clasificatoria = true
+	_invite_enviado = false
+	_conectar()
+
+
+func _canal_emparejamiento() -> String:
+	return PREFIJO + ("clasificatoria" if es_clasificatoria else "emparejamiento")
 
 
 func cancelar() -> void:
@@ -127,13 +145,14 @@ func _al_conectar() -> void:
 	match modo:
 		Modo.CREAR, Modo.UNIRSE:
 			rt.unirse(_canal_sala(), mi_id)
-		Modo.RAPIDA:
-			rt.unirse(PREFIJO + "emparejamiento", mi_id)
+		Modo.RAPIDA, Modo.CLASIFICATORIA:
+			rt.unirse(_canal_emparejamiento(), mi_id)
 
 
 func _al_unirse(canal: String) -> void:
-	if canal == PREFIJO + "emparejamiento":
-		rt.seguir(canal, {"id": mi_id, "version": VERSION})
+	if canal == _canal_emparejamiento():
+		Clasificatoria.cargar()
+		rt.seguir(canal, {"id": mi_id, "version": VERSION, "puntos": Clasificatoria.puntos})
 		estado.emit(Textos.t("ONLINE_BUSCANDO"))
 		return
 	if canal != _canal_sala():
@@ -147,11 +166,12 @@ func _al_unirse(canal: String) -> void:
 	else:
 		estado.emit(Textos.t("ONLINE_SALUDANDO"))
 		rt.enviar(canal, "hola", {"id": mi_id, "personaje": personaje,
-				"aspecto": Config.aspecto(personaje), "version": VERSION})
+				"aspecto": Config.aspecto(personaje), "version": VERSION,
+				"puntos": Clasificatoria.puntos})
 
 
 func _al_cambiar_presencia(canal: String, presentes: Dictionary) -> void:
-	if canal == PREFIJO + "emparejamiento":
+	if canal == _canal_emparejamiento():
 		_emparejar(presentes)
 	elif canal == _canal_sala() and en_partida and _rival != "" and not presentes.has(_rival):
 		rival_se_fue.emit()
@@ -169,21 +189,44 @@ func _emparejar(presentes: Dictionary) -> void:
 		if str(clave) != mi_id and compatible:
 			otros.append(str(clave))
 	otros.sort()
-	if otros.is_empty() or mi_id > otros[0]:
+	var pareja := ""
+	if es_clasificatoria:
+		pareja = _pareja_por_puntos(presentes, otros)
+	elif not otros.is_empty():
+		pareja = otros[0]
+	if pareja == "" or mi_id > pareja:
 		return
-	# Soy el menor: invito al que me sigue y creo su sala.
+	# Soy el menor de la pareja: invito al otro y creo su sala.
 	_invite_enviado = true
 	var nuevo := _codigo_nuevo()
-	rt.enviar(PREFIJO + "emparejamiento", "invitacion", {"para": otros[0], "codigo": nuevo})
-	rt.dejar(PREFIJO + "emparejamiento")
+	rt.enviar(_canal_emparejamiento(), "invitacion", {"para": pareja, "codigo": nuevo})
+	rt.dejar(_canal_emparejamiento())
 	modo = Modo.CREAR
 	codigo = nuevo
 	_sala_unida = false
 	rt.unirse(_canal_sala(), mi_id)
 
 
+## Clasificatoria: todos los que buscan (yo incluido) se ordenan por puntos y se
+## emparejan de dos en dos (1.º con 2.º, 3.º con 4.º…). Todos ven la misma lista, así
+## que todos deciden las mismas parejas sin servidor. Devuelve mi pareja ("" si no hay).
+func _pareja_por_puntos(presentes: Dictionary, otros: Array[String]) -> String:
+	var lista: Array = [[Clasificatoria.puntos, mi_id]]
+	for id in otros:
+		var metas: Array = presentes[id]
+		lista.append([int(metas[0].get("puntos", Clasificatoria.INICIAL)), id])
+	lista.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] < b[0] if a[0] != b[0] else str(a[1]) < str(b[1]))
+	for i in range(0, lista.size() - 1, 2):
+		if lista[i][1] == mi_id:
+			return str(lista[i + 1][1])
+		if lista[i + 1][1] == mi_id:
+			return str(lista[i][1])
+	return ""
+
+
 func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
-	if canal == PREFIJO + "emparejamiento":
+	if canal == _canal_emparejamiento():
 		if evento == "invitacion" and str(datos.get("para", "")) == mi_id and not _invite_enviado:
 			_invite_enviado = true
 			rt.dejar(canal)
@@ -208,6 +251,7 @@ func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
 				rt.enviar(canal, "version", {"para": str(datos.get("id", ""))})
 				return
 			_rival = str(datos.get("id", ""))
+			_puntos_rival = int(datos.get("puntos", Clasificatoria.INICIAL))
 			var rival_pj := str(datos.get("personaje", "brasa"))
 			if not rival_pj in Datos.PERSONAJES:
 				rival_pj = "brasa"
@@ -219,6 +263,7 @@ func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
 						Aspectos.validar(rival_pj, str(datos.get("aspecto", Aspectos.ORIGINAL)))],
 				"version": VERSION,
 				"para": _rival,
+				"puntos": Clasificatoria.puntos,
 			}
 			_inicio = config
 			rt.enviar(canal, "inicio", config)
@@ -227,6 +272,7 @@ func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
 			if modo != Modo.UNIRSE or str(datos.get("para", "")) != mi_id or en_partida:
 				return
 			_rival = "anfitrion"
+			_puntos_rival = int(datos.get("puntos", Clasificatoria.INICIAL))
 			# El id de presencia del anfitrión: el otro de la sala.
 			for clave in rt.presencia_de(canal):
 				if str(clave) != mi_id:
@@ -249,7 +295,8 @@ func _process(delta: float) -> void:
 		if _reintento >= 2.0:
 			_reintento = 0.0
 			rt.enviar(_canal_sala(), "hola", {"id": mi_id, "personaje": personaje,
-					"aspecto": Config.aspecto(personaje), "version": VERSION})
+					"aspecto": Config.aspecto(personaje), "version": VERSION,
+				"puntos": Clasificatoria.puntos})
 
 
 func _empezar(datos: Dictionary, local: int) -> void:
@@ -258,7 +305,8 @@ func _empezar(datos: Dictionary, local: int) -> void:
 	for id in datos.get("personajes", ["brasa", "brasa"]):
 		ids.append(str(id))
 	empezar.emit({"semilla": int(datos.get("semilla", 1)), "mapa": str(datos.get("mapa", Datos.MAPAS[0])),
-			"personajes": ids, "local": local, "aspectos": datos.get("aspectos", [])})
+			"personajes": ids, "local": local, "aspectos": datos.get("aspectos", []),
+			"clasificatoria": es_clasificatoria, "puntos_rival": _puntos_rival})
 
 
 func _canal_sala() -> String:

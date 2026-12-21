@@ -26,6 +26,11 @@ var _lock: Lockstep = null
 var _fin_online: bool = false
 ## La experiencia del pase ya se sumó en esta partida (una sola vez).
 var _pase_sumado: bool = false
+## Partida online clasificatoria (v0.7.2): cuenta para la liga. Puntos del rival al
+## empezar y si ya se apuntó el resultado.
+var _clasificatoria: bool = false
+var _puntos_rival: int = 0
+var _liga_sumada: bool = false
 ## Entradas no vacías de la partida: [tick, entrada]. Con la semilla basta para
 ## reproducirla (y en el hito 3, para validarla en el servidor).
 var registro: Array = []
@@ -117,6 +122,9 @@ func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Fo
 	_sala = sala
 	_lock = Lockstep.new(int(cfg["local"]))
 	_fin_online = false
+	_clasificatoria = bool(cfg.get("clasificatoria", false))
+	_puntos_rival = int(cfg.get("puntos_rival", Clasificatoria.INICIAL))
+	_liga_sumada = false
 	sala.mensaje_partida.connect(_mensaje_online)
 	sala.rival_se_fue.connect(_rival_desconectado)
 	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1,
@@ -251,7 +259,11 @@ func _construir_escena() -> void:
 		_sonido.sfx("especial" if activa else "click", -6.0, 0.8))
 	_hud.revancha_pedida.connect(func() -> void:
 		iniciar(Time.get_ticks_usec() & 0x7FFFFFFF, config, _fuente, _negrita))
-	_hud.menu_pedido.connect(func() -> void: salir_al_menu.emit())
+	_hud.menu_pedido.connect(func() -> void:
+		# Abandonar una clasificatoria a medias cuenta como derrota.
+		if _clasificatoria and partida and partida.fase != Partida.Fase.FIN and not _fin_online:
+			_sumar_liga(1 - _lock.local)
+		salir_al_menu.emit())
 	_sonido = Sonido.new()
 	add_child(_sonido)
 
@@ -645,4 +657,15 @@ func _sumar_pase(ganador: int) -> void:
 	var yo := _lock.local if _lock else 0
 	var ia := int(_ia.nivel) if _ia else -1
 	var res := PaseBatalla.sumar_partida(ganador == yo, ia, local)
+	if _clasificatoria:
+		res["liga"] = _sumar_liga(ganador)
 	_hud.mostrar_xp(res)
+
+
+## Apunta el resultado de la clasificatoria (una sola vez) y devuelve el cambio.
+func _sumar_liga(ganador: int) -> Dictionary:
+	if _liga_sumada or not _clasificatoria:
+		return {}
+	_liga_sumada = true
+	var resultado := 0.5 if ganador < 0 else (1.0 if ganador == _lock.local else 0.0)
+	return Clasificatoria.sumar(resultado, _puntos_rival)

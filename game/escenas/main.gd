@@ -542,6 +542,14 @@ func _pantalla_online() -> void:
 	col.add_child(_boton(Textos.t("ONLINE_CAMBIAR"), Paleta.NUBE, Paleta.TINTA, func() -> void:
 		_ir_a(_pantalla_personaje_online), Vector2(300, 60), 24))
 	fila_pj.add_child(col)
+	# Clasificatoria (v0.7.2): liga, puntos y botón de buscar rival por puntos.
+	var liga := TarjetaLiga.new()
+	liga.fuente = _negrita
+	liga.custom_minimum_size = Vector2(430, 150)
+	liga.pressed.connect(func() -> void:
+		_sonido.sfx("click", -6.0)
+		_nueva_sala().clasificatoria())
+	fila_pj.add_child(liga)
 	caja.add_child(fila_pj)
 	var botones := HBoxContainer.new()
 	botones.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -561,17 +569,17 @@ func _pantalla_online() -> void:
 	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	campo.add_theme_font_size_override("font_size", 30)
 	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Paleta.CREMA_SOL
-	estilo.set_corner_radius_all(18)
-	estilo.set_border_width_all(4)
-	estilo.border_color = Paleta.TINTA
+	estilo.bg_color = Color(Estilo.FONDO, 0.92)
+	estilo.set_corner_radius_all(32)
+	estilo.set_border_width_all(3)
+	estilo.border_color = Estilo.FILO
 	campo.add_theme_stylebox_override("normal", estilo)
 	var foco := estilo.duplicate() as StyleBoxFlat
 	foco.border_color = Paleta.AZUL_EQUIPO
 	campo.add_theme_stylebox_override("focus", foco)
-	campo.add_theme_color_override("font_color", Paleta.TINTA)
-	campo.add_theme_color_override("font_placeholder_color", Paleta.ROCA)
-	campo.add_theme_color_override("caret_color", Paleta.TINTA)
+	campo.add_theme_color_override("font_color", Estilo.TEXTO)
+	campo.add_theme_color_override("font_placeholder_color", Estilo.TEXTO_SUAVE)
+	campo.add_theme_color_override("caret_color", Estilo.FILO)
 	campo.text_changed.connect(func(t: String) -> void:
 		var col_campo := campo.caret_column
 		campo.text = t.to_upper()
@@ -820,3 +828,49 @@ class BotonPrincipal extends Control:
 			sombra.append(q + Vector2(0, 3))
 		draw_colored_polygon(sombra, Color(0, 0, 0, 0.35))
 		draw_colored_polygon(flecha, Color.WHITE)
+
+
+## Tarjeta de la clasificatoria: emblema de la liga, puntos, récord y botón de jugar.
+## Toda la tarjeta es el botón.
+class TarjetaLiga extends Control:
+	signal pressed
+	var fuente: Font
+	var _abajo := false
+	var _t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		Clasificatoria.cargar()
+
+	func _process(d: float) -> void:
+		_t += d
+		queue_redraw()
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_abajo = e.pressed
+			if not e.pressed and Rect2(Vector2.ZERO, size).has_point(e.position):
+				pressed.emit()
+			accept_event()
+
+	func _draw() -> void:
+		var p := Clasificatoria.puntos
+		var col := Clasificatoria.color(p)
+		var r := Rect2(Vector2(0, 3.0 if _abajo else 0.0), size)
+		Estilo.panel(self, r, 22, col, 0.92, 4.0)
+		var c := Vector2(74, r.get_center().y)
+		for k in 8:
+			var a := _t * 0.4 + TAU * k / 8.0
+			draw_line(c + Vector2(cos(a), sin(a)) * 40.0, c + Vector2(cos(a), sin(a)) * 56.0, Color(col, 0.25), 5.0)
+		Clasificatoria.dibujar_emblema(self, c, 38.0, p)
+		var x := 140.0
+		Estilo.texto(self, fuente, Vector2(x, r.position.y + 36), Textos.t("CLASIFICATORIA").to_upper(), 20, Estilo.FILO)
+		Estilo.texto(self, fuente, Vector2(x, r.position.y + 70), Clasificatoria.nombre(p), 30, col.lightened(0.2))
+		var linea := Textos.t("COLOCACION", [Clasificatoria.partidas, Clasificatoria.PARTIDAS_COLOCACION]) \
+				if Clasificatoria.en_colocacion() else Textos.t("PL_N", [p]) + " · " + \
+				Textos.t("VICTORIAS_N", [Clasificatoria.victorias, Clasificatoria.partidas])
+		Estilo.texto(self, fuente, Vector2(x, r.position.y + 96), linea, 17, Estilo.TEXTO_SUAVE)
+		var boton := Rect2(Vector2(x, r.position.y + 106), Vector2(size.x - x - 20, 34))
+		Estilo.pastilla(self, boton, Color("#8A5CF0"), _abajo)
+		Estilo.texto(self, fuente, Vector2(boton.position.x, boton.position.y + 25), Textos.t("ONLINE_BUSCAR_LIGA"),
+				19, Color.WHITE, boton.size.x, HORIZONTAL_ALIGNMENT_CENTER, 5)

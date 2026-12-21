@@ -5,7 +5,9 @@ extends SceneTree
 ##      una partida entera con bots, sincronizada por la red. Los estados finales
 ##      deben ser idénticos.
 ##   2. Partida rápida: dos jugadores buscan rival y el emparejamiento los junta.
-##   3. Desconexión: si uno se va, el otro recibe "rival_se_fue".
+##   3. Clasificatoria (v0.7.2): otros dos buscan partida de liga a la vez que los de
+##      la rápida; se emparejan entre ellos (canal aparte) y se pasan los puntos.
+##   4. Desconexión: si uno se va, el otro recibe "rival_se_fue".
 ## Uso (desde game/, con el servidor en marcha):
 ##   python3 ../tools/realtime_falso.py 4011 &
 ##   godot --headless -s res://tests/online_e2e.gd
@@ -16,6 +18,7 @@ var _salas: Array[SalaOnline] = []
 var _moviles: Array = []  # {"sala", "p", "l", "bot"}
 var _fallos: Array[String] = []
 var _rapida: Array = []
+var _liga: Array = []
 var _se_fue: bool = false
 
 
@@ -78,7 +81,16 @@ func _process(_delta: float) -> bool:
 				_empezar_rapida()
 				_fase = 2
 		2:
-			if _rapida.size() == 2:
+			if _rapida.size() == 2 and _liga.size() == 2:
+				var l0: Dictionary = _liga[0]
+				var l1: Dictionary = _liga[1]
+				var ok_liga: bool = l0["semilla"] == l1["semilla"] and bool(l0["clasificatoria"]) \
+						and bool(l1["clasificatoria"]) and int(l0["puntos_rival"]) == Clasificatoria.puntos
+				print("clasificatoria emparejada: %s" % ok_liga)
+				if not ok_liga:
+					_fallos.append("la clasificatoria no cuadra: %s / %s" % [l0, l1])
+				if bool(_rapida[0].get("clasificatoria", false)):
+					_fallos.append("la partida rápida salió como clasificatoria")
 				var c0: Dictionary = _rapida[0]
 				var c1: Dictionary = _rapida[1]
 				var ok: bool = c0["semilla"] == c1["semilla"] and int(c0["local"]) + int(c1["local"]) == 1
@@ -86,7 +98,7 @@ func _process(_delta: float) -> bool:
 				if not ok:
 					_fallos.append("la partida rápida no cuadra: %s / %s" % [c0, c1])
 				# 3. Desconexión: el que no es anfitrión se va.
-				for s in _salas.slice(2):
+				for s in _salas.slice(2, 4):
 					if s.modo == SalaOnline.Modo.UNIRSE:
 						s.cancelar()
 				_fase = 3
@@ -110,6 +122,10 @@ func _empezar_rapida() -> void:
 		s.empezar.connect(func(cfg: Dictionary) -> void: _rapida.append(cfg))
 		s.rival_se_fue.connect(func() -> void: _se_fue = true)
 		s.partida_rapida()
+	for pj in ["lumen", "cirro"]:
+		var s := _sala(pj)
+		s.empezar.connect(func(cfg: Dictionary) -> void: _liga.append(cfg))
+		s.clasificatoria()
 
 
 func _paso(m: Dictionary) -> void:

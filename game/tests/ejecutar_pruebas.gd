@@ -60,6 +60,7 @@ func _init() -> void:
 	_probar("Remate de ulti: cada campeón deja su final sobre el rival", _prueba_remate_ulti)
 	_probar("Cinemáticas: vídeos y ajuste siempre / 1ª vez / nunca", _prueba_cinematicas)
 	_probar("Pase: XP por modo, niveles, tope y reclamar", _prueba_pase)
+	_probar("Clasificatoria: puntos Elo, colocación y ligas", _prueba_clasificatoria)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -1028,3 +1029,27 @@ func _prueba_pase() -> String:
 	PaseBatalla.dorado = copia[2]
 	PaseBatalla.reclamadas = copia[3]
 	return error
+
+
+## Clasificatoria (v0.7.2): ganar a alguien mejor da más que a alguien peor, perder
+## siempre resta, la colocación mueve más y las ligas/divisiones salen bien.
+## No toca el archivo guardado.
+func _prueba_clasificatoria() -> String:
+	var a := Clasificatoria.cambio(1200, 1400, 1.0, 20)
+	var b := Clasificatoria.cambio(1200, 1000, 1.0, 20)
+	if a <= b:
+		return "ganar a uno mejor (%d) debería dar más que a uno peor (%d)" % [a, b]
+	if Clasificatoria.cambio(1200, 1000, 0.0, 20) >= 0:
+		return "perder debería restar"
+	if Clasificatoria.cambio(1000, 1000, 1.0, 0) <= Clasificatoria.cambio(1000, 1000, 1.0, 20):
+		return "la colocación debería mover más los puntos"
+	if Clasificatoria.cambio(1000, 1000, 0.5, 20) != 0:
+		return "un empate entre iguales no debería mover puntos"
+	var casos := {900: "LIGA_BRONCE", 1000: "LIGA_BRONCE", 1100: "LIGA_PLATA", 1300: "LIGA_ORO",
+			1450: "LIGA_PLATINO", 1600: "LIGA_DIAMANTE", 2000: "LIGA_MAESTRO"}
+	for p in casos:
+		if Clasificatoria.LIGAS[Clasificatoria.liga(p)][0] != casos[p]:
+			return "%d puntos deberían ser %s" % [p, casos[p]]
+	if Clasificatoria.division(1250) != 0 or Clasificatoria.division(1399) != 2:
+		return "divisiones de Oro: %d / %d" % [Clasificatoria.division(1250), Clasificatoria.division(1399)]
+	return ""
