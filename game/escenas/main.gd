@@ -137,17 +137,29 @@ func _pantalla_inicio() -> void:
 	portada.fuente = _negrita
 	portada.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(portada)
-	var logo := Logo.new()
-	logo.fuente = _negrita
-	logo.position = Vector2(64, 40)
-	logo.size = Vector2(560, 180)
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_menu.add_child(logo)
+	# Logo pintado (v0.6.7); si faltase la imagen, el de texto con degradado.
+	var tex_logo := ArteHud.textura("res://assets/ui/logo.png")
+	if tex_logo:
+		var logo := TextureRect.new()
+		logo.texture = tex_logo
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.position = Vector2(40, 8)
+		logo.size = Vector2(470, 262)
+		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_menu.add_child(logo)
+	else:
+		var logo_texto := Logo.new()
+		logo_texto.fuente = _negrita
+		logo_texto.position = Vector2(64, 40)
+		logo_texto.size = Vector2(560, 180)
+		logo_texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_menu.add_child(logo_texto)
 	var jugar := _boton_pintado(Textos.t("JUGAR").to_upper(), Textos.t("CONTRA_LA_IA"), Color("#F2643E"),
 			Color.WHITE, Vector2(430, 144), 58, func() -> void:
 				_modo_ia = true
 				_ir_a(_pantalla_dificultad))
-	jugar.position = Vector2(66, 250)
+	jugar.position = Vector2(66, 280)
 	_menu.add_child(jugar)
 	# Late despacio para decir "aquí".
 	jugar.pivot_offset = jugar.size * 0.5
@@ -155,20 +167,22 @@ func _pantalla_inicio() -> void:
 	latido.tween_property(jugar, "scale", Vector2(1.03, 1.03), 0.8).set_trans(Tween.TRANS_SINE)
 	latido.tween_property(jugar, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
 	var local := _boton_pintado(Textos.t("DOS_JUGADORES").to_upper(), "", Paleta.CREMA_SOL, Paleta.TINTA,
-			Vector2(207, 72), 22, func() -> void:
+			Vector2(210, 72), 18, func() -> void:
 				_modo_ia = false
 				_ir_a(_pantalla_personaje.bind(0)))
-	local.position = Vector2(66, 414)
+	local.position = Vector2(66, 444)
+	_poner_icono(local, "dos_jugadores")
 	_menu.add_child(local)
 	var online := _boton_pintado(Textos.t("JUGAR_ONLINE").to_upper(), "", Paleta.CREMA_SOL, Color("#3C6FD8"),
-			Vector2(207, 72), 24, func() -> void: _ir_a(_pantalla_online))
-	online.position = Vector2(289, 414)
+			Vector2(210, 72), 22, func() -> void: _ir_a(_pantalla_online))
+	online.position = Vector2(286, 444)
+	_poner_icono(online, "online")
 	_menu.add_child(online)
 	var campeones := _boton_redondo("escudo", Textos.t("CAMPEONES"), func() -> void: _ir_a(_pantalla_campeones))
-	campeones.position = Vector2(72, 574)
+	campeones.position = Vector2(72, 570)
 	_menu.add_child(campeones)
-	var ajustes := _boton_redondo("", Textos.t("AJUSTES"), func() -> void: _ir_a(_pantalla_ajustes))
-	ajustes.position = Vector2(192, 574)
+	var ajustes := _boton_redondo("ajustes", Textos.t("AJUSTES"), func() -> void: _ir_a(_pantalla_ajustes))
+	ajustes.position = Vector2(192, 570)
 	_menu.add_child(ajustes)
 	var version := Label.new()
 	version.text = "v" + str(ProjectSettings.get_setting("application/config/version", ""))
@@ -227,6 +241,25 @@ func _etiqueta(texto: String, tam: int, color: Color) -> Label:
 	return l
 
 
+## Icono pintado que asoma por el extremo izquierdo de una pastilla; el texto se
+## corre a la derecha para dejarle sitio.
+func _poner_icono(boton: TextureButton, nombre: String) -> void:
+	var tex := ArteHud.icono(nombre)
+	if tex == null:
+		return
+	var icono := TextureRect.new()
+	icono.texture = tex
+	icono.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icono.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icono.position = Vector2(-16, -6)
+	icono.size = Vector2(64, 64)
+	icono.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boton.add_child(icono)
+	var caja := boton.get_child(0) as Control
+	caja.offset_left = 36
+	caja.offset_right = -6
+
+
 ## Botón redondo de utilidad (84 px) con un icono pintado y su nombre debajo. Sin
 ## icono (`""`) dibuja un engranaje (Ajustes: aún no hay icono pintado para eso).
 func _boton_redondo(icono: String, texto: String, accion: Callable) -> Control:
@@ -246,7 +279,7 @@ func _boton_redondo(icono: String, texto: String, accion: Callable) -> Control:
 	var tex := ArteHud.icono(icono) if icono != "" else null
 	dibujo.draw.connect(func() -> void:
 		if tex:
-			dibujo.draw_texture_rect(tex, Rect2(Vector2(19, 19), Vector2(46, 46)), false)
+			dibujo.draw_texture_rect(tex, Rect2(Vector2(17, 17), Vector2(50, 50)), false)
 		else:
 			_engranaje(dibujo, Vector2(42, 42), 19.0))
 	b.add_child(dibujo)
