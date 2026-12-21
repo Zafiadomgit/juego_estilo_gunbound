@@ -5,9 +5,9 @@ config_version=5
 
 config/name="Fendaria: Skyfire"
 config/description="Artillería 2D por turnos (prototipo del hito 1)."
-config/version="0.6.3"
+config/version="0.6.4"
 run/main_scene="res://escenas/main.tscn"
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 ; Sin la pantalla de arranque de Godot: solo un fondo negro (el mismo color que la
 ; intro de Lumen Studio, que se dibuja en cuanto arranca el juego).
