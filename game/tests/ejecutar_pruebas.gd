@@ -59,6 +59,7 @@ func _init() -> void:
 	_probar("Arte pintado: fondos, rocas, decorado, iconos y HUD cargan", _prueba_arte_pintado)
 	_probar("Remate de ulti: cada campeón deja su final sobre el rival", _prueba_remate_ulti)
 	_probar("Cinemáticas: vídeos y ajuste siempre / 1ª vez / nunca", _prueba_cinematicas)
+	_probar("Pase: XP por modo, niveles, tope y reclamar", _prueba_pase)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -986,4 +987,46 @@ func _prueba_cinematicas() -> String:
 		error = "el modo 'nunca' no funciona"
 	Config.cinematicas = antes_modo
 	Config.cinematicas_vistas = antes_vistas
+	return error
+
+
+## Pase de temporada (v0.7.1): experiencia por modo de juego, subida de nivel,
+## tope en el último nivel y estados de las recompensas. No toca el archivo guardado.
+func _prueba_pase() -> String:
+	var copia := [PaseBatalla.xp, PaseBatalla.chispas, PaseBatalla.dorado, PaseBatalla.reclamadas.duplicate()]
+	PaseBatalla.reiniciar()
+	var error := ""
+	if PaseBatalla.nivel_max() != 30:
+		error = "la temporada debería tener 30 niveles (%d)" % PaseBatalla.nivel_max()
+	elif PaseBatalla.xp_partida(false, 2, false) != PaseBatalla.XP_PARTIDA:
+		error = "perder debería dar solo la XP fija"
+	elif PaseBatalla.xp_partida(true, 2, false) <= PaseBatalla.xp_partida(true, 0, false):
+		error = "ganar en difícil debería dar más que en fácil"
+	elif PaseBatalla.xp_partida(true, -1, true) != PaseBatalla.XP_PARTIDA:
+		error = "2 jugadores en el mismo móvil no debería dar extra por ganar"
+	if error == "":
+		PaseBatalla.xp = PaseBatalla.xp_por_nivel() - 10
+		var antes := PaseBatalla.nivel()
+		PaseBatalla.xp += PaseBatalla.xp_partida(true, 1, false)
+		if PaseBatalla.nivel() != antes + 1:
+			error = "no subió de nivel (%d → %d)" % [antes, PaseBatalla.nivel()]
+		elif PaseBatalla.estado(1, "libre") != "lista" or PaseBatalla.estado(1, "dorado") != "dorado":
+			error = "estados del nivel 1: %s / %s" % [PaseBatalla.estado(1, "libre"), PaseBatalla.estado(1, "dorado")]
+		elif PaseBatalla.estado(2, "libre") != "bloqueada":
+			error = "el nivel 2 debería estar bloqueado"
+		else:
+			# Se reclama sin guardar en disco: se hace a mano lo mismo que reclamar().
+			var r := PaseBatalla.recompensa(1, "libre")
+			if str(r.get("tipo", "")) == "":
+				error = "el nivel 1 no tiene recompensa libre"
+			PaseBatalla.reclamadas.append(PaseBatalla.clave(1, "libre"))
+			if PaseBatalla.estado(1, "libre") != "reclamada":
+				error = "la recompensa no quedó reclamada"
+		PaseBatalla.xp = 999999
+		if PaseBatalla.nivel() != PaseBatalla.nivel_max() or PaseBatalla.progreso() != 1.0:
+			error = "el nivel no tiene tope en %d" % PaseBatalla.nivel_max()
+	PaseBatalla.xp = copia[0]
+	PaseBatalla.chispas = copia[1]
+	PaseBatalla.dorado = copia[2]
+	PaseBatalla.reclamadas = copia[3]
 	return error

@@ -67,12 +67,13 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	Hud.dibujar_caja(self, r, 28, Paleta.CREMA_SOL)
-	# Ventana del retrato.
-	var ventana := Rect2(Vector2(20, 20), Vector2(230, size.y - 160))
-	var color := DibujoPersonajes.color_principal(_id) if _id != "" else Paleta.ROCA
-	_caja_redonda(ventana.grow(4), 22, Paleta.TINTA)
-	_caja_redonda(ventana, 18, Paleta.CIELO_CLARO)
+	var color := DibujoPersonajes.color_principal(_id) if _id != "" else Estilo.TEXTO_SUAVE
+	Estilo.panel(self, r, 26, Estilo.FILO, 0.9, 4.0)
+	# Ventana del retrato: fondo del color del campeón, oscuro abajo.
+	var ventana := Rect2(Vector2(20, 20), Vector2(230, size.y - 186))
+	_caja_redonda(ventana.grow(3), 21, Estilo.FILO_OSCURO)
+	_caja_redonda(ventana, 18, color.darkened(0.55))
+	_caja_redonda(Rect2(ventana.position, Vector2(ventana.size.x, ventana.size.y * 0.62)), 18, Color(color.darkened(0.25), 0.7))
 	# Rayos de sol detrás del personaje (color del personaje).
 	var centro := ventana.get_center() + Vector2(0, -10)
 	for k in 8:
@@ -84,13 +85,12 @@ func _draw() -> void:
 			draw_colored_polygon(recorte, Color(color, 0.16))
 	# Montículo de hierba.
 	var suelo := ventana.end.y - 34
-	DibujoPersonajes.elipse(self, Vector2(ventana.get_center().x, suelo + 18), Vector2(100, 30), Paleta.TINTA)
-	DibujoPersonajes.elipse(self, Vector2(ventana.get_center().x, suelo + 18), Vector2(96, 27), Paleta.MUSGO)
-	DibujoPersonajes.elipse(self, Vector2(ventana.get_center().x + 8, suelo + 14), Vector2(70, 14), Paleta.MUSGO.lightened(0.2))
+	DibujoPersonajes.elipse(self, Vector2(ventana.get_center().x, suelo + 18), Vector2(96, 22), Color(0, 0, 0, 0.4))
+	DibujoPersonajes.elipse(self, Vector2(ventana.get_center().x, suelo + 15), Vector2(80, 14), Color(color.lightened(0.3), 0.35))
 	if _id == "":
-		_texto(Vector2(ventana.position.x, ventana.get_center().y + 30), "?", 130, Paleta.CREMA_SOL, ventana.size.x)
-		_texto(Vector2(270, 74), Textos.t("ALEATORIO"), 46, Paleta.TINTA, -1, HORIZONTAL_ALIGNMENT_LEFT)
-		_texto(Vector2(270, 112), Textos.t("ALEATORIO_DESC"), 22, Paleta.ROCA, -1, HORIZONTAL_ALIGNMENT_LEFT)
+		_texto(Vector2(ventana.position.x, ventana.get_center().y + 30), "?", 130, Estilo.TEXTO, ventana.size.x)
+		_texto(Vector2(270, 74), Textos.t("ALEATORIO"), 46, Estilo.TEXTO, -1, HORIZONTAL_ALIGNMENT_LEFT)
+		_texto(Vector2(270, 112), Textos.t("ALEATORIO_DESC"), 22, Estilo.TEXTO_SUAVE, -1, HORIZONTAL_ALIGNMENT_LEFT)
 		return
 	var rebote := 1.0 + sin(_entrada * PI) * 0.12
 	var escala := 3.0 * rebote
@@ -100,7 +100,7 @@ func _draw() -> void:
 	_selector_aspecto(ventana)
 	# Nombre y rol.
 	var x := 272.0
-	_texto(Vector2(x, 66), str(_datos.get("nombre", _id)), 50, Paleta.TINTA, -1, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(Vector2(x, 66), str(_datos.get("nombre", _id)).to_upper(), 46, Estilo.TEXTO, -1, HORIZONTAL_ALIGNMENT_LEFT)
 	var rol := Textos.de_datos(_datos.get("rol", ""))
 	var ancho_rol := fuente.get_string_size(rol, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 26.0
 	var pastilla := Rect2(Vector2(x, 82), Vector2(ancho_rol, 32))
@@ -109,7 +109,7 @@ func _draw() -> void:
 	# Descripción.
 	var y := 146.0
 	for l in _partir(Textos.de_datos(_datos.get("descripcion", "")), 22, size.x - x - 24):
-		_texto(Vector2(x, y), l, 22, Paleta.ROCA, -1, HORIZONTAL_ALIGNMENT_LEFT)
+		_texto(Vector2(x, y), l, 22, Estilo.TEXTO_SUAVE, -1, HORIZONTAL_ALIGNMENT_LEFT)
 		y += 27
 	# Estadísticas.
 	y = maxf(y + 14, 214)
@@ -132,7 +132,7 @@ func _selector_aspecto(ventana: Rect2) -> void:
 		return
 	var actual := Config.aspecto(_id)
 	var caja := Rect2(ventana.position + Vector2(10, 10), Vector2(ventana.size.x - 20, 40))
-	_caja_redonda(caja, 20, Color(Paleta.TINTA, 0.55))
+	_caja_redonda(caja, 20, Color(Estilo.PISTA, 0.7))
 	_texto(caja.position + Vector2(0, 21), Aspectos.nombre(_id, actual), 19, Paleta.CREMA_SOL, caja.size.x)
 	var n := lista.size()
 	for k in n:
@@ -144,20 +144,21 @@ func _selector_aspecto(ventana: Rect2) -> void:
 	for r in [_flecha_izq, _flecha_der]:
 		var c: Vector2 = (r as Rect2).get_center()
 		var dir := -1.0 if r == _flecha_izq else 1.0
-		draw_circle(c, 15, Paleta.CREMA_SOL)
+		draw_circle(c, 15, Estilo.FILO)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(6 * dir, 0), c + Vector2(-4 * dir, -7),
-				c + Vector2(-4 * dir, 7)]), Paleta.TINTA)
+				c + Vector2(-4 * dir, 7)]), Estilo.FONDO)
 
 
 ## Una fila de ataque: disparo normal (●), especial (★) o ulti (⚡, violeta).
 func _ataque(pos: Vector2, datos: Dictionary, modo: int) -> void:
 	var caja := Rect2(pos, Vector2(size.x - 40, 48))
-	var fondos := [Paleta.NUBE, Paleta.CORAL.lerp(Paleta.CREMA_SOL, 0.75),
-			Hud.BotonHud.COLOR_ULTI.lerp(Paleta.CREMA_SOL, 0.72)]
-	var colores := [Paleta.ROCA, Paleta.CORAL, Hud.BotonHud.COLOR_ULTI]
+	var colores := [Color("#7C8AA8"), Paleta.CORAL, Hud.BotonHud.COLOR_ULTI]
+	var fondos := [Color(Estilo.FONDO_ALTO, 0.8), Color(Paleta.CORAL.darkened(0.55), 0.75),
+			Color(Hud.BotonHud.COLOR_ULTI.darkened(0.55), 0.75)]
 	_caja_redonda(caja, 14, fondos[modo])
 	var icono := pos + Vector2(28, 24)
-	draw_circle(icono, 17, Paleta.TINTA)
+	draw_rect(Rect2(caja.position + Vector2(0, 8), Vector2(4, caja.size.y - 16)), colores[modo])
+	draw_circle(icono, 17, Estilo.PISTA)
 	draw_circle(icono, 14, colores[modo])
 	if modo == Partida.MODO_ULTI:
 		# Rayo dibujado (la fuente no trae el símbolo ⚡).
@@ -171,19 +172,14 @@ func _ataque(pos: Vector2, datos: Dictionary, modo: int) -> void:
 		nombre += "  ·  " + Textos.t("RECARGA", [int(datos.get("enfriamiento_turnos", 0))])
 	elif modo == Partida.MODO_ULTI:
 		nombre = Textos.t("ULTI").to_upper() + ": " + nombre
-	_texto(pos + Vector2(56, 20), nombre, 21, Paleta.TINTA, -1, HORIZONTAL_ALIGNMENT_LEFT)
-	_texto(pos + Vector2(56, 41), Textos.de_datos(datos.get("descripcion", "")), 18, Paleta.ROCA,
+	_texto(pos + Vector2(56, 20), nombre, 21, Estilo.TEXTO, -1, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(pos + Vector2(56, 41), Textos.de_datos(datos.get("descripcion", "")), 18, Estilo.TEXTO_SUAVE,
 			caja.size.x - 66, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _estadistica(x: float, y: float, nombre: String, k: float, color: Color) -> void:
-	_texto(Vector2(x, y), nombre, 19, Paleta.ROCA, -1, HORIZONTAL_ALIGNMENT_LEFT)
-	var barra := Rect2(Vector2(x + 118, y - 15), Vector2(size.x - x - 142, 16))
-	_caja_redonda(barra.grow(2.5), 9, Paleta.TINTA)
-	_caja_redonda(barra, 7, Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, 0.3))
-	var lleno := Rect2(barra.position, Vector2(barra.size.x * clampf(k, 0.06, 1.0), barra.size.y))
-	_caja_redonda(lleno, 7, color)
-	draw_rect(Rect2(lleno.position + Vector2(4, 2), Vector2(maxf(lleno.size.x - 8, 0), 4)), Color(Color.WHITE, 0.3))
+	_texto(Vector2(x, y), nombre, 19, Estilo.TEXTO_SUAVE, -1, HORIZONTAL_ALIGNMENT_LEFT)
+	Estilo.barra(self, Rect2(Vector2(x + 118, y - 15), Vector2(size.x - x - 142, 16)), k, color, 0.06)
 
 
 func _caja_redonda(r: Rect2, radio: int, color: Color) -> void:
@@ -195,7 +191,7 @@ func _caja_redonda(r: Rect2, radio: int, color: Color) -> void:
 
 func _texto(pos: Vector2, cadena: String, tam: int, color: Color, ancho: float = -1.0,
 		alineacion: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	draw_string(fuente, pos, cadena, alineacion, ancho, tam, color)
+	Estilo.texto(self, fuente, pos, cadena, tam, color, ancho, alineacion)
 
 
 ## Recorta un triángulo (rayo de sol) al rectángulo de la ventana.

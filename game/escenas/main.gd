@@ -114,6 +114,9 @@ func _notification(que: int) -> void:
 func _limpiar() -> VBoxContainer:
 	for c in _menu.get_children():
 		c.queue_free()
+	# Velo oscuro: los paneles y títulos destacan sobre el cielo pintado (la portada
+	# del inicio va encima y lo tapa).
+	_menu.add_child(Estilo.Velo.new())
 	var caja := VBoxContainer.new()
 	caja.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	caja.offset_top = 26
@@ -189,9 +192,32 @@ func _pantalla_inicio() -> void:
 	var ajustes := _boton_redondo("ajustes", Textos.t("AJUSTES"), func() -> void: _ir_a(_pantalla_ajustes))
 	ajustes.position = Vector2(192, 570)
 	_menu.add_child(ajustes)
+	# Pase de temporada (v0.7.1), con un aviso si hay recompensas por reclamar.
+	var pase := _boton_redondo("destello", Textos.t("PASE"), func() -> void: _ir_a(_pantalla_pase))
+	pase.position = Vector2(312, 570)
+	var pendientes := PaseBatalla.pendientes()
+	if pendientes > 0:
+		var aviso := Label.new()
+		aviso.text = str(pendientes)
+		aviso.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		aviso.add_theme_font_override("font", _negrita)
+		aviso.add_theme_font_size_override("font_size", 18)
+		var bola := StyleBoxFlat.new()
+		bola.bg_color = Paleta.CORAL
+		bola.set_corner_radius_all(15)
+		bola.border_color = Color.WHITE
+		bola.set_border_width_all(2)
+		aviso.add_theme_stylebox_override("normal", bola)
+		aviso.position = Vector2(60, -4)
+		aviso.size = Vector2(30, 30)
+		aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pase.add_child(aviso)
+	_menu.add_child(pase)
 	# Los botones entran escalonados desde la izquierda.
-	for i in [jugar, local, online, campeones, ajustes].size():
-		var b: Control = [jugar, local, online, campeones, ajustes][i]
+	for i in [jugar, local, online, campeones, ajustes, pase].size():
+		var b: Control = [jugar, local, online, campeones, ajustes, pase][i]
 		_entrar_desde_izquierda(b, 0.25 + i * 0.07)
 	var version := Label.new()
 	version.text = "v" + str(ProjectSettings.get_setting("application/config/version", ""))
@@ -352,11 +378,11 @@ static func _engranaje(ci: CanvasItem, c: Vector2, r: float) -> void:
 
 func _pantalla_dificultad() -> void:
 	var caja := _limpiar()
-	caja.add_child(_titulo(Textos.t("DIFICULTAD"), 56, 14))
+	_cabecera(caja, Textos.t("DIFICULTAD"), Textos.t("DIFICULTAD_SUB"))
 	var fila := _fila_tarjetas(caja)
 	var tarjetas: Array[TarjetaSeleccion] = []
 	for nivel in 3:
-		var t := _tarjeta(TarjetaSeleccion.Tipo.DIFICULTAD, str(nivel), Vector2(290, 290))
+		var t := _tarjeta(TarjetaSeleccion.Tipo.DIFICULTAD, str(nivel), Vector2(300, 400))
 		t.seleccionada = nivel == _nivel_ia
 		t.elegida.connect(func() -> void:
 			_nivel_ia = nivel
@@ -397,7 +423,7 @@ func _pantalla_campeones() -> void:
 func _plantel(titulo: String, elegido: String, con_aleatorio: bool, al_elegir: Callable) -> VBoxContainer:
 	var caja := _limpiar()
 	caja.add_theme_constant_override("separation", 16)
-	caja.add_child(_titulo(titulo, 48, 14))
+	_cabecera(caja, titulo, Textos.t("ELIGE_SUB"))
 	var fila := _fila_tarjetas(caja)
 	fila.add_theme_constant_override("separation", 22)
 	var ficha := FichaPersonaje.new()
@@ -431,13 +457,13 @@ func _plantel(titulo: String, elegido: String, con_aleatorio: bool, al_elegir: C
 
 func _pantalla_mapa() -> void:
 	var caja := _limpiar()
-	caja.add_child(_titulo(Textos.t("ELIGE_MAPA"), 56, 14))
+	_cabecera(caja, Textos.t("ELIGE_MAPA"), Textos.t("MAPA_SUB"))
 	var fila := _fila_tarjetas(caja)
 	var tarjetas: Array[TarjetaSeleccion] = []
 	var opciones: Array[String] = Datos.MAPAS.duplicate()
 	opciones.append("")
 	for id in opciones:
-		var tam := Vector2(330, 250) if id != "" else Vector2(180, 250)
+		var tam := Vector2(310, 300) if id != "" else Vector2(150, 300)
 		var t := _tarjeta(TarjetaSeleccion.Tipo.MAPA, id, tam)
 		t.seleccionada = id == _mapa
 		t.elegida.connect(func() -> void:
@@ -452,9 +478,21 @@ func _pantalla_mapa() -> void:
 	caja.add_child(_barra_inferior(_jugar, Textos.t("EMPEZAR")))
 
 
+## Pase de temporada: nivel, experiencia y la pista de recompensas.
+func _pantalla_pase() -> void:
+	var caja := _limpiar()
+	_cabecera(caja, Textos.t("PASE_TITULO"), Textos.t("PASE_SUB"))
+	var pantalla := PantallaPase.new()
+	pantalla.fuente = _negrita
+	pantalla.position = Vector2(0, 128)
+	pantalla.size = Vector2(1280, 580)
+	pantalla.reclamada.connect(func() -> void: _sonido.sfx("click", -2.0, 1.3))
+	_menu.add_child(pantalla)
+
+
 func _pantalla_ajustes() -> void:
 	var caja := _limpiar()
-	caja.add_child(_titulo(Textos.t("AJUSTES"), 60, 14))
+	_cabecera(caja, Textos.t("AJUSTES"))
 	var idioma := "Español" if Config.idioma == "es" else "English"
 	caja.add_child(_centrado(_boton("%s: %s" % [Textos.t("IDIOMA"), idioma], Paleta.CREMA_SOL, Paleta.TINTA,
 			func() -> void:
@@ -491,7 +529,7 @@ func _pantalla_ajustes() -> void:
 func _pantalla_online() -> void:
 	_cancelar_sala()
 	var caja := _limpiar()
-	caja.add_child(_titulo(Textos.t("ONLINE"), 56, 14))
+	_cabecera(caja, Textos.t("ONLINE"))
 	var fila_pj := HBoxContainer.new()
 	fila_pj.alignment = BoxContainer.ALIGNMENT_CENTER
 	fila_pj.add_theme_constant_override("separation", 18)
@@ -552,7 +590,7 @@ func _pantalla_online() -> void:
 func _pantalla_personaje_online() -> void:
 	var caja := _plantel(Textos.t("ELIGE_PERSONAJE"), _pj_online, false, func(id: String) -> void:
 		_pj_online = id)
-	caja.add_child(_barra_inferior(_volver))
+	caja.add_child(_barra_inferior(_volver, Textos.t("LISTO")))
 
 
 ## Crea una sala nueva (cierra la anterior, si la había) y engancha sus señales.
@@ -619,17 +657,30 @@ func _titulo(texto: String, tam: int, contorno: int, color: Color = Paleta.CREMA
 	return l
 
 
+## Botón de texto. Los claros (crema, nube) son de cristal oscuro con filo de oro;
+## los de color (coral, azul…) son pastillas de ese color.
 func _boton(texto: String, fondo: Color, color_texto: Color, accion: Callable,
 		tam: Vector2 = Vector2(260, 72), tam_texto: int = 32) -> Button:
 	var b := Button.new()
 	b.text = texto
 	b.custom_minimum_size = tam
 	b.add_theme_font_size_override("font_size", tam_texto)
+	var claro := fondo.get_luminance() > 0.7
+	var texto_color := Estilo.TEXTO if claro else color_texto
 	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(estado, color_texto)
-	b.add_theme_stylebox_override("normal", Hud._estilo_caja(fondo, 40))
-	b.add_theme_stylebox_override("hover", Hud._estilo_caja(fondo.lightened(0.08), 40))
-	b.add_theme_stylebox_override("pressed", Hud._estilo_caja(fondo.darkened(0.12), 40))
+		b.add_theme_color_override(estado, texto_color)
+	b.add_theme_color_override("font_outline_color", Color("#0B1020"))
+	b.add_theme_constant_override("outline_size", 6)
+	var normal := Estilo.estilo_panel(int(tam.y / 2.0), Estilo.FILO if claro else fondo.darkened(0.45),
+			Estilo.FONDO if claro else fondo, 0.92, 10)
+	var encima := normal.duplicate() as StyleBoxFlat
+	encima.bg_color = normal.bg_color.lightened(0.08)
+	var pulsado := normal.duplicate() as StyleBoxFlat
+	pulsado.bg_color = normal.bg_color.darkened(0.15)
+	pulsado.shadow_offset = Vector2(0, 2)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", encima)
+	b.add_theme_stylebox_override("pressed", pulsado)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(accion)
 	return b
@@ -656,13 +707,116 @@ func _tarjeta(tipo: TarjetaSeleccion.Tipo, id: String, tam: Vector2) -> TarjetaS
 	return t
 
 
-## "Volver" a la izquierda y, si hay `siguiente`, el botón de avanzar a la derecha.
-func _barra_inferior(siguiente: Callable, texto: String = "") -> HBoxContainer:
+## Cabecera de las pantallas de menú: botón redondo de volver, título grande y una
+## línea de ayuda debajo. Va fuera de la caja (posición fija arriba a la izquierda).
+func _cabecera(caja: VBoxContainer, titulo: String, sub: String = "") -> void:
+	caja.offset_top = 118
+	var volver := BotonVolver.new()
+	volver.position = Vector2(30, 22)
+	volver.size = Vector2(78, 78)
+	volver.pressed.connect(_volver)
+	_menu.add_child(volver)
+	var t := _etiqueta(titulo.to_upper(), 50, Estilo.TEXTO)
+	t.add_theme_constant_override("outline_size", 12)
+	t.add_theme_color_override("font_outline_color", Color("#0B1020"))
+	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	t.add_theme_constant_override("shadow_offset_y", 5)
+	t.position = Vector2(128, 14)
+	_menu.add_child(t)
+	if sub != "":
+		var l := _etiqueta(sub, 22, Estilo.FILO)
+		l.position = Vector2(132, 76)
+		_menu.add_child(l)
+	# Línea dorada que remata la cabecera.
+	var linea := ColorRect.new()
+	linea.color = Color(Estilo.FILO, 0.55)
+	linea.position = Vector2(128, 108)
+	linea.size = Vector2(420, 3)
+	linea.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(linea)
+
+
+## Fila de abajo con el botón de avanzar a la derecha (volver está en la cabecera).
+func _barra_inferior(siguiente: Callable, texto: String = "") -> Control:
 	var fila := HBoxContainer.new()
-	fila.alignment = BoxContainer.ALIGNMENT_CENTER
-	fila.add_theme_constant_override("separation", 40)
-	fila.add_child(_boton("◀ " + Textos.t("VOLVER"), Paleta.NUBE, Paleta.TINTA, _volver, Vector2(240, 68), 28))
+	fila.alignment = BoxContainer.ALIGNMENT_END
+	fila.custom_minimum_size = Vector2(0, 84)
 	if siguiente.is_valid():
-		var t := texto if texto != "" else Textos.t("SIGUIENTE") + " ▶"
-		fila.add_child(_boton(t, Paleta.CORAL, Color.WHITE, siguiente, Vector2(300, 68), 30))
+		var b := BotonPrincipal.new()
+		b.texto = (texto if texto != "" else Textos.t("SIGUIENTE")).to_upper()
+		b.fuente = _negrita
+		b.custom_minimum_size = Vector2(330, 80)
+		b.pressed.connect(siguiente)
+		fila.add_child(b)
+		var margen := Control.new()
+		margen.custom_minimum_size = Vector2(40, 0)
+		fila.add_child(margen)
 	return fila
+
+
+## Botón redondo de volver (cristal oscuro con flecha pintada).
+class BotonVolver extends Control:
+	signal pressed
+	var _abajo := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_abajo = e.pressed
+			queue_redraw()
+			if not e.pressed and Rect2(Vector2.ZERO, size).has_point(e.position):
+				pressed.emit()
+			accept_event()
+
+	func _draw() -> void:
+		var c := size / 2.0 + Vector2(0, 3.0 if _abajo else 0.0)
+		Estilo.boton_redondo(self, c, size.x / 2.0)
+		var tex := ArteHud.icono("izquierda")
+		if tex:
+			ArteHud.dibujar_icono(self, tex, c, size.x * 0.5)
+		else:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-14, 0), c + Vector2(8, -14), c + Vector2(8, 14)]), Estilo.TEXTO)
+
+
+## Botón principal de avanzar: pastilla coral brillante con texto y flecha, que late.
+class BotonPrincipal extends Control:
+	signal pressed
+	var texto := ""
+	var fuente: Font
+	var _abajo := false
+	var _t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _process(d: float) -> void:
+		_t += d
+		queue_redraw()
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_abajo = e.pressed
+			if not e.pressed and Rect2(Vector2.ZERO, size).has_point(e.position):
+				pressed.emit()
+			accept_event()
+
+	func _draw() -> void:
+		var late := 1.0 + 0.025 * sin(_t * 4.0)
+		var r := Rect2(Vector2.ZERO, size)
+		r = Rect2(r.get_center() - r.size * late / 2.0, r.size * late)
+		Estilo.pastilla(self, r, Paleta.CORAL, _abajo)
+		var dy := 3.0 if _abajo else 0.0
+		var tam := 32
+		var w := fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+		var x := r.get_center().x - (w + 34) / 2.0
+		Estilo.texto(self, fuente, Vector2(x, r.get_center().y + 12 + dy), texto, tam, Color.WHITE, -1,
+				HORIZONTAL_ALIGNMENT_LEFT, 7)
+		var p := Vector2(x + w + 22, r.get_center().y + dy)
+		var flecha := PackedVector2Array([p + Vector2(12, 0), p + Vector2(-4, -13), p + Vector2(-4, 13)])
+		var sombra := PackedVector2Array()
+		for q in flecha:
+			sombra.append(q + Vector2(0, 3))
+		draw_colored_polygon(sombra, Color(0, 0, 0, 0.35))
+		draw_colored_polygon(flecha, Color.WHITE)

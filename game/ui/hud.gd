@@ -42,7 +42,7 @@ var _potencia: BarraPotencia
 var _boton_disparo: BotonHud
 var _boton_especial: BotonHud
 var _boton_ulti: BotonHud
-var _lectura_angulo: Label
+var _dial: DialAngulo
 var _banner: Label
 var _panel_fin: PanelContainer
 var _texto_fin: Label
@@ -54,6 +54,7 @@ var _botones_control: Array[BotonHud] = []
 var _nombre_especial: Label
 var _aviso_ia: Label
 var _panel_pausa: PanelContainer
+var _texto_xp: Label
 
 
 func configurar(p_partida: Partida, p_fuente: Font, p_negrita: Font) -> void:
@@ -80,23 +81,24 @@ func _construir() -> void:
 		var t := TarjetaJugador.new()
 		t.hud = self
 		t.jugador = partida.jugadores[i]
-		t.size = Vector2(300, 92)
+		t.size = Vector2(330, 96)
+		t.derecha = i == 1
 		if i == 0:
-			_anclar(t, Control.PRESET_TOP_LEFT, Vector2(20, 18))
+			_anclar(t, Control.PRESET_TOP_LEFT, Vector2(18, 14))
 		else:
-			_anclar(t, Control.PRESET_TOP_RIGHT, Vector2(-320, 18))
+			_anclar(t, Control.PRESET_TOP_RIGHT, Vector2(-348, 14))
 		add_child(t)
 		_tarjetas.append(t)
 	# Centro arriba: temporizador y viento.
 	_temporizador = Temporizador.new()
 	_temporizador.hud = self
-	_temporizador.size = Vector2(150, 100)
-	_anclar(_temporizador, Control.PRESET_CENTER_TOP, Vector2(-170, 12))
+	_temporizador.size = Vector2(150, 96)
+	_anclar(_temporizador, Control.PRESET_CENTER_TOP, Vector2(-160, 14))
 	add_child(_temporizador)
 	_viento = IndicadorViento.new()
 	_viento.hud = self
-	_viento.size = Vector2(170, 100)
-	_anclar(_viento, Control.PRESET_CENTER_TOP, Vector2(0, 12))
+	_viento.size = Vector2(170, 96)
+	_anclar(_viento, Control.PRESET_CENTER_TOP, Vector2(-2, 14))
 	add_child(_viento)
 	# Abajo a la izquierda: mover ◀ ▶ y ángulo ▲ ▼.
 	var mover_izq := _boton("◀", Vector2(96, 96), Control.PRESET_BOTTOM_LEFT, Vector2(24, -122))
@@ -107,26 +109,25 @@ func _construir() -> void:
 	_botones_control.append(mover_der)
 	mover_der.presionado.connect(func() -> void: mover_cambiado.emit(1))
 	mover_der.soltado.connect(func() -> void: mover_cambiado.emit(0))
-	var subir := _boton("▲", Vector2(80, 66), Control.PRESET_BOTTOM_LEFT, Vector2(256, -196))
+	var subir := _boton("▲", Vector2(80, 62), Control.PRESET_BOTTOM_LEFT, Vector2(256, -214))
 	_botones_control.append(subir)
 	subir.presionado.connect(func() -> void: angulo_cambiado.emit(1))
 	subir.soltado.connect(func() -> void: angulo_cambiado.emit(0))
-	var bajar := _boton("▼", Vector2(80, 66), Control.PRESET_BOTTOM_LEFT, Vector2(256, -90))
+	var bajar := _boton("▼", Vector2(80, 62), Control.PRESET_BOTTOM_LEFT, Vector2(256, -78))
 	_botones_control.append(bajar)
 	bajar.presionado.connect(func() -> void: angulo_cambiado.emit(-1))
 	bajar.soltado.connect(func() -> void: angulo_cambiado.emit(0))
-	_lectura_angulo = _etiqueta("45°", 26, Paleta.TINTA)
-	_lectura_angulo.size = Vector2(80, 36)
-	_lectura_angulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lectura_angulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lectura_angulo.add_theme_stylebox_override("normal", _estilo_caja(Paleta.CREMA_SOL, 14))
-	_anclar(_lectura_angulo, Control.PRESET_BOTTOM_LEFT, Vector2(256, -126))
-	add_child(_lectura_angulo)
+	# Dial del ángulo (v0.7.1): semicírculo con la aguja y el número.
+	_dial = DialAngulo.new()
+	_dial.hud = self
+	_dial.size = Vector2(112, 72)
+	_anclar(_dial, Control.PRESET_BOTTOM_LEFT, Vector2(240, -148))
+	add_child(_dial)
 	# Centro abajo: barra de potencia.
 	_potencia = BarraPotencia.new()
 	_potencia.hud = self
-	_potencia.size = Vector2(440, 66)
-	_anclar(_potencia, Control.PRESET_CENTER_BOTTOM, Vector2(-200, -92))
+	_potencia.size = Vector2(470, 78)
+	_anclar(_potencia, Control.PRESET_CENTER_BOTTOM, Vector2(-215, -100))
 	add_child(_potencia)
 	# Abajo a la derecha: especial y DISPARAR.
 	_boton_especial = _boton("", Vector2(104, 104), Control.PRESET_BOTTOM_RIGHT, Vector2(-290, -130))
@@ -175,7 +176,8 @@ func _construir() -> void:
 		b.presionado.connect(func() -> void: item_pedido.emit(item))
 		_botones_item.append(b)
 	# Pausa (arriba, junto al viento).
-	var pausa := _boton("Ⅱ", Vector2(70, 70), Control.PRESET_CENTER_TOP, Vector2(186, 22))
+	var pausa := _boton("Ⅱ", Vector2(64, 64), Control.PRESET_CENTER_TOP, Vector2(186, 30))
+	pausa.redondo = true
 	pausa.tam_texto = 30
 	pausa.presionado.connect(func() -> void: _mostrar_pausa(true))
 	# Aviso del turno de la IA.
@@ -201,9 +203,15 @@ func _construir_panel_fin() -> void:
 	_panel_fin.custom_minimum_size = Vector2(520, 0)
 	var caja := VBoxContainer.new()
 	caja.add_theme_constant_override("separation", 18)
-	_texto_fin = _etiqueta("", 46, Paleta.TINTA)
+	_texto_fin = _etiqueta("", 46, Estilo.TEXTO)
+	_texto_fin.add_theme_constant_override("outline_size", 10)
+	_texto_fin.add_theme_color_override("font_outline_color", Color("#0B1020"))
 	_texto_fin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caja.add_child(_texto_fin)
+	_texto_xp = _etiqueta("", 24, Color("#F2B84B"))
+	_texto_xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_texto_xp.visible = false
+	caja.add_child(_texto_xp)
 	_resumen = ResumenPartida.new()
 	_resumen.fuente = fuente_negrita
 	_resumen.custom_minimum_size = Vector2(640, 250)
@@ -241,7 +249,7 @@ func _construir_panel_pausa() -> void:
 	_panel_pausa.add_theme_stylebox_override("panel", estilo)
 	var caja := VBoxContainer.new()
 	caja.add_theme_constant_override("separation", 18)
-	var titulo := _etiqueta(Textos.t("PAUSA"), 46, Paleta.TINTA)
+	var titulo := _etiqueta(Textos.t("PAUSA"), 46, Estilo.TEXTO)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caja.add_child(titulo)
 	var seguir := _boton_texto(Textos.t("SEGUIR"), Paleta.MUSGO, Color.WHITE)
@@ -289,6 +297,21 @@ func mostrar_fin(texto: String, estadisticas: Array[Dictionary] = [], ganador: i
 	_panel_fin.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
+## Experiencia del pase ganada en la partida (debajo del título del final).
+func mostrar_xp(res: Dictionary) -> void:
+	var cad := Textos.t("XP_GANADA", [int(res.get("xp", 0))])
+	if int(res.get("nivel_despues", 0)) > int(res.get("nivel_antes", 0)):
+		cad += "  ·  " + Textos.t("SUBE_NIVEL", [int(res["nivel_despues"])])
+	_texto_xp.text = cad
+	_texto_xp.visible = true
+	if _panel_fin.visible:
+		_panel_fin.reset_size()
+		var tam := _panel_fin.get_combined_minimum_size()
+		_panel_fin.size = tam
+		_anclar(_panel_fin, Control.PRESET_CENTER, -tam / 2.0)
+		_panel_fin.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
 func _alternar_especial() -> void:
 	var j := partida.jugador_activo()
 	if j.enfriamiento_especial > 0 or bloqueado:
@@ -318,7 +341,6 @@ func _process(delta: float) -> void:
 	_tiempo_banner = maxf(0.0, _tiempo_banner - delta)
 	_banner.modulate.a = clampf(_tiempo_banner / 0.4, 0.0, 1.0)
 	var j := partida.jugador_activo()
-	_lectura_angulo.text = "%d°" % j.angulo
 	var puede := partida.fase == Partida.Fase.APUNTAR and not bloqueado
 	for b in _botones_control:
 		b.deshabilitado = not puede
@@ -388,11 +410,20 @@ func _boton_texto(texto: String, fondo: Color, color_texto: Color) -> Button:
 	b.custom_minimum_size = Vector2(200, 72)
 	b.add_theme_font_override("font", fuente_negrita)
 	b.add_theme_font_size_override("font_size", 30)
+	var claro := fondo.get_luminance() > 0.7
 	for estado in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(estado, color_texto)
-	b.add_theme_stylebox_override("normal", _estilo_caja(fondo, 36))
-	b.add_theme_stylebox_override("hover", _estilo_caja(fondo.lightened(0.08), 36))
-	b.add_theme_stylebox_override("pressed", _estilo_caja(fondo.darkened(0.12), 36))
+		b.add_theme_color_override(estado, Estilo.TEXTO if claro else color_texto)
+	b.add_theme_color_override("font_outline_color", Color("#0B1020"))
+	b.add_theme_constant_override("outline_size", 6)
+	var normal := Estilo.estilo_panel(36, Estilo.FILO if claro else fondo.darkened(0.45),
+			Estilo.FONDO_ALTO if claro else fondo, 0.95, 10)
+	var encima := normal.duplicate() as StyleBoxFlat
+	encima.bg_color = normal.bg_color.lightened(0.08)
+	var pulsado := normal.duplicate() as StyleBoxFlat
+	pulsado.bg_color = normal.bg_color.darkened(0.15)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", encima)
+	b.add_theme_stylebox_override("pressed", pulsado)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return b
 
@@ -401,6 +432,9 @@ func _boton_texto(texto: String, fondo: Color, color_texto: Color) -> Button:
 ## o crema redondeada con contorno de tinta si no. Las cajas muy pequeñas (radio
 ## menor de 20) siguen siendo planas: el marco no cabe.
 static func _estilo_caja(color: Color, radio: int) -> StyleBox:
+	# v0.7.1: las cajas claras son de cristal oscuro con filo de oro (Estilo).
+	if color.get_luminance() > 0.7:
+		return Estilo.estilo_panel(radio, Estilo.FILO, Estilo.FONDO, 0.92, 24)
 	if radio >= 20 and ArteHud.disponible():
 		return ArteHud.estilo(color).duplicate()
 	var e := StyleBoxFlat.new()
@@ -416,65 +450,88 @@ static func _estilo_caja(color: Color, radio: int) -> StyleBox:
 
 ## Caja redondeada de las piezas del HUD (crema con contorno de tinta).
 static func dibujar_caja(c: CanvasItem, rect: Rect2, radio: float, color: Color = Paleta.CREMA_SOL) -> void:
+	if color.get_luminance() > 0.7:
+		Estilo.panel(c, rect, radio)
+		return
 	var estilo := _estilo_caja(color, int(radio))
 	estilo.draw(c.get_canvas_item(), rect)
 
 
 # --- Piezas del HUD ---------------------------------------------------------------
 
-## Tarjeta con marcador de equipo, nombre, vida y combustible.
+## Placa de jugador (v0.7.1): medallón con el retrato del campeón y aro del color del
+## equipo, nombre, vida con número y, finas debajo, combustible y carga de la ulti.
+## La del jugador 2 va en espejo (retrato a la derecha). La del turno brilla.
 class TarjetaJugador extends Control:
 	var hud: Hud
 	var jugador: JugadorSim
+	var derecha := false
 
 	func _draw() -> void:
 		var activo := hud.partida.activo == jugador.id and hud.partida.fase != Partida.Fase.FIN
-		var fondo := Paleta.CREMA_SOL if activo else Paleta.NUBE
-		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 22, fondo)
+		var equipo := Paleta.equipo(jugador.equipo)
+		var t := Time.get_ticks_msec() / 1000.0
+		var f := hud.fuente_negrita
+		var placa := Rect2(Vector2(44, 10), Vector2(size.x - 48, size.y - 20)) if not derecha \
+				else Rect2(Vector2(4, 10), Vector2(size.x - 48, size.y - 20))
 		if activo:
-			var borde := StyleBoxFlat.new()
-			borde.draw_center = false
-			borde.border_color = Paleta.equipo(jugador.equipo)
-			borde.set_border_width_all(4)
-			borde.set_corner_radius_all(26)
-			borde.draw(get_canvas_item(), Rect2(Vector2(-5, -5), size + Vector2(10, 10)))
-		# Marcador de equipo.
-		var c := Vector2(36, 34)
+			var e := StyleBoxFlat.new()
+			e.bg_color = Color(equipo, 0.25 + 0.12 * sin(t * 4.0))
+			e.set_corner_radius_all(24)
+			e.draw(get_canvas_item(), placa.grow(6))
+		Estilo.panel(self, placa, 18, equipo if activo else Estilo.FILO_OSCURO.lightened(0.2), 0.86, 3.0)
+		# Medallón del retrato, por fuera del borde de la placa.
+		var c := Vector2(48, size.y / 2.0) if not derecha else Vector2(size.x - 48, size.y / 2.0)
+		draw_circle(c + Vector2(0, 4), 46, Estilo.SOMBRA)
+		draw_circle(c, 46, equipo.darkened(0.5))
+		draw_circle(c, 42, equipo)
+		draw_circle(c, 37, equipo.darkened(0.55))
+		draw_circle(c + Vector2(0, -6), 30, equipo.darkened(0.3))
+		var id := str(jugador.personaje.get("id", "brasa"))
+		var e2 := DibujoPersonajes.escala_para(id, 64.0)
+		DibujoPersonajes.transformar(self, c + Vector2(0, 30), 0.0, Vector2(e2 * (-1.0 if derecha else 1.0), e2))
+		DibujoPersonajes.dibujar(self, id, t, 35.0, 0.0)
+		draw_set_transform(Vector2.ZERO)
+		# Marca de equipo (círculo / rombo) sobre el medallón.
+		var m := c + Vector2(30 if not derecha else -30, 30)
 		if jugador.equipo == 0:
-			draw_circle(c, 15, Paleta.TINTA)
-			draw_circle(c, 12, Paleta.equipo(0))
+			draw_circle(m, 11, Color("#0B1020"))
+			draw_circle(m, 8, equipo)
 		else:
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -17), c + Vector2(17, 0),
-					c + Vector2(0, 17), c + Vector2(-17, 0)]), Paleta.TINTA)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -13), c + Vector2(13, 0),
-					c + Vector2(0, 13), c + Vector2(-13, 0)]), Paleta.equipo(1))
+			draw_colored_polygon(PackedVector2Array([m + Vector2(0, -13), m + Vector2(13, 0),
+					m + Vector2(0, 13), m + Vector2(-13, 0)]), Color("#0B1020"))
+			draw_colored_polygon(PackedVector2Array([m + Vector2(0, -9), m + Vector2(9, 0),
+					m + Vector2(0, 9), m + Vector2(-9, 0)]), equipo)
+		# Textos y barras.
+		var x0 := placa.position.x + (54.0 if not derecha else 14.0)
+		var ancho := placa.size.x - 68.0
+		var alin := HORIZONTAL_ALIGNMENT_LEFT if not derecha else HORIZONTAL_ALIGNMENT_RIGHT
 		var nombre := "%s · %s" % [hud.nombres[jugador.id], jugador.personaje["nombre"]]
-		draw_string(hud.fuente_negrita, Vector2(62, 44), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Paleta.TINTA)
-		# Vida.
+		Estilo.texto(self, f, Vector2(x0, placa.position.y + 27), nombre, 19, Estilo.TEXTO, ancho, alin)
 		var k_vida := float(jugador.vida) / float(jugador.vida_max)
-		_barra(Rect2(18, 58, size.x - 36, 14), k_vida, Paleta.MUSGO if k_vida > 0.35 else Paleta.CORAL)
-		# Combustible (fina, debajo).
-		# Combustible (izquierda) y barra de ulti (derecha), finas, debajo.
-		var mitad := (size.x - 36.0) / 2.0
+		var color_vida := Color("#6FCF5A") if k_vida > 0.5 else (Color("#F2B84B") if k_vida > 0.25 else Color("#F0604A"))
+		var barra := Rect2(Vector2(x0, placa.position.y + 36), Vector2(ancho, 16))
+		Estilo.barra(self, barra, k_vida, color_vida)
+		var cifra := str(jugador.vida)
+		Estilo.texto(self, f, barra.position + Vector2(0, 14), cifra, 14, Color.WHITE, ancho - 8,
+				HORIZONTAL_ALIGNMENT_RIGHT if not derecha else HORIZONTAL_ALIGNMENT_LEFT)
+		var mitad := (ancho - 8.0) / 2.0
 		var k_comb := float(jugador.combustible) / float(jugador.combustible_max)
-		_barra(Rect2(18, 76, mitad - 5, 7), k_comb, Paleta.ORO_ATARDECER)
+		var y_finas := placa.position.y + 59
+		Estilo.barra(self, Rect2(x0, y_finas, mitad, 6), k_comb, Color("#F2B84B"))
 		var k_ulti := float(jugador.carga_ulti) / float(hud.partida.reglas["ulti_carga_max"])
 		var llena := k_ulti >= 1.0
-		var brillo := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
-		_barra(Rect2(18 + mitad + 5, 76, mitad - 5, 7), k_ulti,
+		var brillo := 0.5 + 0.5 * sin(t * 6.0)
+		Estilo.barra(self, Rect2(x0 + mitad + 8, y_finas, mitad, 6), k_ulti,
 				BotonHud.COLOR_ULTI.lerp(Color.WHITE, brillo * 0.6) if llena else BotonHud.COLOR_ULTI)
-		# Estados activos: escudo y doble disparo.
-		var x := size.x - 26.0
+		# Estados activos: escudo y doble disparo, junto al medallón.
+		var x := placa.end.x - 22.0 if not derecha else placa.position.x + 22.0
+		var paso := -30.0 if not derecha else 30.0
 		if jugador.escudo > 0:
-			BotonHud.dibujar_icono_item(self, "escudo", Vector2(x, 30), 0.55)
-			x -= 34.0
+			BotonHud.dibujar_icono_item(self, "escudo", Vector2(x, placa.position.y - 2), 0.5)
+			x += paso
 		if jugador.doble_pendiente:
-			BotonHud.dibujar_icono_item(self, "doble", Vector2(x, 30), 0.55)
-
-	func _barra(r: Rect2, k: float, color: Color) -> void:
-		draw_rect(r.grow(2), Paleta.TINTA)
-		draw_rect(r, Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, 0.3))
-		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), color)
+			BotonHud.dibujar_icono_item(self, "doble", Vector2(x, placa.position.y - 2), 0.5)
 
 
 ## Turno y segundos restantes en un anillo que se vacía.
@@ -483,74 +540,138 @@ class Temporizador extends Control:
 
 	func _draw() -> void:
 		var p := hud.partida
+		var f := hud.fuente_negrita
 		var tps: int = int(p.reglas["ticks_por_segundo"])
 		var total: float = float(int(p.reglas["segundos_por_turno"]) * tps)
 		var k := float(p.ticks_restantes) / total if p.fase == Partida.Fase.APUNTAR else 0.0
-		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 22)
-		draw_string(hud.fuente_negrita, Vector2(14, 30), Textos.t("TURNO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Paleta.ROCA)
-		draw_string(hud.fuente_negrita, Vector2(14, 70), str(p.turno), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Paleta.TINTA)
+		Estilo.panel(self, Rect2(Vector2.ZERO, size), 20)
+		Estilo.texto(self, f, Vector2(16, 32), Textos.t("TURNO").to_upper(), 14, Estilo.TEXTO_SUAVE)
+		Estilo.texto(self, f, Vector2(16, 76), str(p.turno), 40, Estilo.TEXTO)
 		var c := Vector2(size.x - 44, size.y / 2.0)
 		var urgente := p.fase == Partida.Fase.APUNTAR and p.segundos_restantes() <= 5
-		draw_circle(c, 33, Paleta.TINTA)
-		draw_circle(c, 30, Paleta.NUBE)
+		var color := Color("#F0604A") if urgente else Color("#6FCF5A")
+		if urgente:
+			draw_circle(c, 36 + 3 * sin(Time.get_ticks_msec() / 90.0), Color(color, 0.25))
+		draw_circle(c, 32, Color("#05070F"))
+		draw_arc(c, 25, 0, TAU, 48, Estilo.PISTA.lightened(0.12), 8.0, true)
 		if k > 0.0:
-			draw_arc(c, 24, -PI / 2.0, -PI / 2.0 + TAU * k, 48, Paleta.CORAL if urgente else Paleta.MUSGO, 9.0)
+			draw_arc(c, 25, -PI / 2.0, -PI / 2.0 + TAU * k, 48, color, 8.0, true)
 		var seg := str(p.segundos_restantes()) if p.fase == Partida.Fase.APUNTAR else "–"
-		var ancho := hud.fuente_negrita.get_string_size(seg, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-		draw_string(hud.fuente_negrita, c + Vector2(-ancho / 2.0, 9), seg, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Paleta.TINTA)
+		Estilo.texto(self, f, c + Vector2(-30, 9), seg, 24, Estilo.TEXTO, 60, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## Flecha y número del viento del turno.
+## Viento del turno: flecha con estelas que se mueve y la fuerza en grande.
 class IndicadorViento extends Control:
 	var hud: Hud
 
 	func _draw() -> void:
 		var v := hud.partida.viento
-		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 22)
-		draw_string(hud.fuente_negrita, Vector2(14, 30), Textos.t("VIENTO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Paleta.ROCA)
-		var c := Vector2(58, 64)
-		var largo := 14.0 + absf(v) * 2.6
+		var f := hud.fuente_negrita
+		var t := Time.get_ticks_msec() / 1000.0
+		Estilo.panel(self, Rect2(Vector2.ZERO, size), 20)
+		Estilo.texto(self, f, Vector2(16, 32), Textos.t("VIENTO").to_upper(), 14, Estilo.TEXTO_SUAVE)
+		var c := Vector2(62, 62)
+		var fuerza := clampf(absf(v) / 10.0, 0.0, 1.0)
+		var color := Color("#8FD3F4").lerp(Color("#F2B84B"), fuerza)
 		var dir := signf(v)
-		var color := Paleta.CIELO_DIA.darkened(0.2)
 		if v == 0:
 			draw_circle(c, 7, color)
 		else:
+			# Estelas que corren en el sentido del viento.
+			for k in 3:
+				var fase := fposmod(t * (0.8 + fuerza) + k / 3.0, 1.0)
+				var x := c.x + dir * (fase - 0.5) * 70.0
+				var y := c.y - 14.0 + k * 14.0
+				draw_line(Vector2(x - dir * 10.0, y), Vector2(x + dir * 10.0, y), Color(color, 0.5 * sin(fase * PI)), 3.0)
+			var largo := 16.0 + fuerza * 18.0
 			var punta := c + Vector2(dir * largo, 0)
-			draw_line(c - Vector2(dir * largo * 0.6, 0), punta, color, 8.0)
-			draw_colored_polygon(PackedVector2Array([punta + Vector2(dir * 12, 0),
-					punta + Vector2(-dir * 4, -12), punta + Vector2(-dir * 4, 12)]), color)
-		draw_string(hud.fuente_negrita, Vector2(size.x - 52, 76), str(absi(v)), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Paleta.TINTA)
+			draw_line(c - Vector2(dir * largo, 0), punta, Color("#05070F"), 12.0)
+			draw_line(c - Vector2(dir * largo, 0), punta, color, 7.0)
+			draw_colored_polygon(PackedVector2Array([punta + Vector2(dir * 14, 0),
+					punta + Vector2(-dir * 4, -13), punta + Vector2(-dir * 4, 13)]), color)
+		Estilo.texto(self, f, Vector2(size.x - 62, 78), str(absi(v)), 40, Estilo.TEXTO, 50, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## Barra de potencia con la marca del disparo anterior ("ANT.").
+## Barra de potencia (v0.7.1): pista con degradado de amarillo a rojo, marcas cada 10,
+## el número grande a la derecha y la potencia del tiro anterior como una flecha de oro.
 class BarraPotencia extends Control:
 	var hud: Hud
 
 	func _draw() -> void:
 		var j := hud.partida.jugador_activo()
-		Hud.dibujar_caja(self, Rect2(Vector2.ZERO, size), 20)
 		var f := hud.fuente_negrita
-		draw_string(f, Vector2(16, 20), Textos.t("POTENCIA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Paleta.ROCA)
-		var interior := Rect2(Vector2(12, 26), Vector2(size.x - 24, size.y - 36))
-		draw_rect(interior, Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, 0.35))
+		Estilo.panel(self, Rect2(Vector2.ZERO, size), 20)
+		Estilo.texto(self, f, Vector2(18, 26), Textos.t("POTENCIA").to_upper(), 14, Estilo.TEXTO_SUAVE)
+		var interior := Rect2(Vector2(16, 34), Vector2(size.x - 104, size.y - 48))
+		var rid := get_canvas_item()
+		var e := StyleBoxFlat.new()
+		e.set_corner_radius_all(int(interior.size.y / 2.0) + 2)
+		e.bg_color = Color("#05070F")
+		e.draw(rid, interior.grow(3))
+		e.set_corner_radius_all(int(interior.size.y / 2.0))
+		e.bg_color = Estilo.PISTA.lightened(0.07)
+		e.draw(rid, interior)
+		var cargando := hud.potencia_cargando
+		if cargando >= 0:
+			# Degradado en franjas: amarillo → naranja → rojo.
+			var w := interior.size.x * cargando / 100.0
+			var tramos := 24
+			for i in tramos:
+				var x0 := interior.size.x * i / tramos
+				if x0 >= w:
+					break
+				var x1 := minf(interior.size.x * (i + 1) / tramos, w)
+				var k := float(i) / tramos
+				var col := Color("#FFE066").lerp(Color("#FF8A2A"), minf(k * 1.6, 1.0)).lerp(Color("#F0383A"), maxf(0.0, k - 0.6) * 2.5)
+				draw_rect(Rect2(interior.position + Vector2(x0, 2), Vector2(x1 - x0, interior.size.y - 4)), col)
+			draw_rect(Rect2(interior.position + Vector2(4, 4), Vector2(maxf(0.0, w - 8.0), interior.size.y * 0.25)),
+					Color(1, 1, 1, 0.3))
+			draw_rect(Rect2(interior.position + Vector2(w - 3, 0), Vector2(3, interior.size.y)), Color.WHITE)
+		# Marcas cada 10 (más largas cada 50).
 		for k in range(1, 10):
 			var x := interior.position.x + interior.size.x * k / 10.0
-			draw_line(Vector2(x, interior.position.y), Vector2(x, interior.end.y), Color(Paleta.NUBE, 0.15), 2.0)
-		if hud.potencia_cargando >= 0:
-			var w := interior.size.x * hud.potencia_cargando / 100.0
-			var grad := Paleta.ORO_ATARDECER.lerp(Paleta.MAGMA, hud.potencia_cargando / 100.0)
-			draw_rect(Rect2(interior.position, Vector2(w, interior.size.y)), grad)
-			var valor := str(hud.potencia_cargando)
-			var ancho := f.get_string_size(valor, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			draw_string(f, Vector2(size.x - 16 - ancho, 21), valor, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Paleta.TINTA)
+			var largo := interior.size.y * (0.5 if k == 5 else 0.28)
+			draw_line(Vector2(x, interior.end.y - largo), Vector2(x, interior.end.y), Color(1, 1, 1, 0.28), 2.0)
+		# Tiro anterior: flecha de oro encima de la pista.
 		if j.ultima_potencia >= 0:
 			var x := interior.position.x + interior.size.x * j.ultima_potencia / 100.0
-			draw_line(Vector2(x, interior.position.y - 3), Vector2(x, interior.end.y + 3), Paleta.TINTA, 4.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(x, interior.position.y + 2), Vector2(x - 8, interior.position.y - 10),
+					Vector2(x + 8, interior.position.y - 10)]), Estilo.FILO)
+			draw_line(Vector2(x, interior.position.y), Vector2(x, interior.end.y), Color(Estilo.FILO, 0.8), 2.0)
 			var ant := Textos.t("ANT")
-			var w_ant := f.get_string_size(ant, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			# Si la marca está muy a la derecha, la etiqueta va a su izquierda.
-			var x_ant := x + 5 if x + 5 + w_ant < size.x - 60 else x - 5 - w_ant
-			draw_string(f, Vector2(x_ant, 20), ant, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Paleta.TINTA)
+			var w_ant := f.get_string_size(ant, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			Estilo.texto(self, f, Vector2(clampf(x + 10, interior.position.x, interior.end.x - w_ant), 26), ant, 13, Estilo.FILO)
+		# Número grande a la derecha.
+		var valor := str(cargando) if cargando >= 0 else (str(j.ultima_potencia) if j.ultima_potencia >= 0 else "–")
+		Estilo.texto(self, f, Vector2(size.x - 84, size.y - 20), valor, 38,
+				Estilo.TEXTO if cargando >= 0 else Estilo.TEXTO_SUAVE, 72, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Dial del ángulo: semicírculo graduado con una aguja al ángulo actual.
+class DialAngulo extends Control:
+	var hud: Hud
+
+	func _draw() -> void:
+		var j := hud.partida.jugador_activo()
+		var f := hud.fuente_negrita
+		Estilo.panel(self, Rect2(Vector2.ZERO, size), 18)
+		var c := Vector2(size.x / 2.0, size.y - 14)
+		var r := size.x / 2.0 - 14
+		draw_arc(c, r, PI, TAU, 24, Color("#05070F"), 7.0, true)
+		draw_arc(c, r, PI, TAU, 24, Estilo.PISTA.lightened(0.15), 4.0, true)
+		for k in 7:
+			var a := PI + PI * k / 6.0
+			draw_line(c + Vector2(cos(a), sin(a)) * (r - 6), c + Vector2(cos(a), sin(a)) * (r + 2), Color(1, 1, 1, 0.35), 2.0)
+		# Ángulo visto hacia donde mira el jugador (de 0 a 180 en el semicírculo).
+		var ang := deg_to_rad(float(j.angulo))
+		var dir := Vector2(cos(ang), -sin(ang))
+		if j.mirando < 0:
+			dir.x = -dir.x
+		draw_line(c, c + dir * (r - 2), Color("#05070F"), 6.0, true)
+		draw_line(c, c + dir * (r - 2), Estilo.FILO, 3.0, true)
+		draw_circle(c, 5, Estilo.FILO)
+		Estilo.texto(self, f, Vector2(0, size.y - 8), "%d°" % j.angulo, 20, Estilo.TEXTO, size.x,
+				HORIZONTAL_ALIGNMENT_CENTER, 4)
 
 
 ## Botón del HUD dibujado a mano, con señales de pulsar y soltar (para mantener).
@@ -615,7 +736,16 @@ class BotonHud extends Control:
 			base = base.lerp(Paleta.MUSGO_GRIS, 0.6)
 		var hundido := 4.0 if _pulsado else 0.0
 		var r := Rect2(Vector2(0, hundido), size - Vector2(0, 4))
-		if redondo and ArteHud.disponible():
+		var cristal := color.is_equal_approx(Paleta.CREMA_SOL)
+		if cristal and redondo:
+			# v0.7.1: botones de cristal oscuro con aro de oro (el activo, de magma).
+			var c := size / 2.0 + Vector2(0, hundido)
+			Estilo.boton_redondo(self, c, size.x / 2.0 - 2.0, Paleta.MAGMA.darkened(0.2) if activo else Estilo.FONDO,
+					Paleta.MAGMA if activo else Estilo.FILO, deshabilitado and not activo)
+		elif cristal:
+			Estilo.panel(self, r, 20, Paleta.MAGMA if activo else (Estilo.FILO_OSCURO if deshabilitado else Estilo.FILO),
+					0.9 if not deshabilitado else 0.6)
+		elif redondo and ArteHud.disponible():
 			var c := size / 2.0
 			draw_circle(c + Vector2(0, 5), size.x / 2.0, Color(Paleta.TINTA, 0.25))
 			ArteHud.boton_redondo(self, c + Vector2(0, hundido), size.x / 2.0, base)
@@ -653,7 +783,8 @@ class BotonHud extends Control:
 			var f := hud.fuente_negrita
 			var tam := f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto)
 			var pos := Vector2((size.x - tam.x) / 2.0, size.y / 2.0 + tam_texto * 0.36 + hundido)
-			draw_string(f, pos, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto, color_texto)
+			var col := Estilo.TEXTO if color_texto.is_equal_approx(Paleta.TINTA) else color_texto
+			Estilo.texto(self, f, pos, texto, tam_texto, col, -1, HORIZONTAL_ALIGNMENT_LEFT, 6)
 
 	## Botón de ulti: disco violeta, anillo de carga y, si está llena, un halo que late.
 	func _dibujar_ulti(hundido: float) -> void:
@@ -667,15 +798,11 @@ class BotonHud extends Control:
 		var base := COLOR_ULTI if llena else COLOR_ULTI.lerp(Paleta.MUSGO_GRIS, 0.65)
 		if activo:
 			base = Paleta.ORO_ATARDECER
-		draw_circle(c + Vector2(0, 5 - hundido), r, Color(Paleta.TINTA, 0.3))
-		if ArteHud.disponible():
-			ArteHud.boton_redondo(self, c, r, base)
-		else:
-			draw_circle(c, r, Paleta.TINTA)
-			draw_circle(c, r - 4.0, base)
-			draw_circle(c + Vector2(-r * 0.24, -r * 0.28), r * 0.36, Color(Color.WHITE, 0.16))
+		# v0.7.1: cristal violeta (llena) u oscuro (cargando), con aro de oro.
+		Estilo.boton_redondo(self, c, r - 2.0, base.darkened(0.15) if llena or activo else Estilo.FONDO,
+				Estilo.FILO if llena or activo else COLOR_ULTI.lerp(Estilo.TEXTO_SUAVE, 0.4))
 		# Anillo de carga (de arriba en sentido horario).
-		draw_arc(c, r - 9.0, 0, TAU, 40, Color(Paleta.TINTA, 0.45), 7.0, true)
+		draw_arc(c, r - 9.0, 0, TAU, 40, Color("#05070F", 0.7), 7.0, true)
 		if carga > 0.0:
 			draw_arc(c, r - 9.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(carga, 0.0, 1.0), 40,
 					Paleta.CREMA_SOL if llena else Paleta.ORO_ATARDECER, 5.0, true)
@@ -747,8 +874,12 @@ class BotonHud extends Control:
 					draw_circle(p, 7.5, claro)
 		var etiqueta: String = ({"brasa": "x3", "coral": "x5"}.get(id_personaje, "★")) if enfriamiento == 0 else "%d" % enfriamiento
 		var f := hud.fuente_negrita
-		var ancho := f.get_string_size(etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		draw_string(f, c + Vector2(-ancho / 2.0, 30), etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Paleta.TINTA)
+		if enfriamiento > 0:
+			# Recargando: velo oscuro y el número de turnos en grande.
+			draw_circle(c, size.x / 2.0 - 8.0, Color(Estilo.FONDO, 0.55))
+			Estilo.texto(self, f, c + Vector2(-30, 14), etiqueta, 38, Estilo.TEXTO, 60, HORIZONTAL_ALIGNMENT_CENTER, 6)
+			return
+		Estilo.texto(self, f, c + Vector2(-30, 34), etiqueta, 22, Estilo.TEXTO, 60, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 	## Iconos de los ítems, dibujados a mano. `e` es la escala (1 = botón de 78 px).
 	static func dibujar_icono_item(ci: CanvasItem, item: String, c: Vector2, e: float) -> void:

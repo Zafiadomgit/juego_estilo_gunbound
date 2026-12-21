@@ -24,6 +24,8 @@ var _pausado: bool = false
 var _sala: SalaOnline = null
 var _lock: Lockstep = null
 var _fin_online: bool = false
+## La experiencia del pase ya se sumó en esta partida (una sola vez).
+var _pase_sumado: bool = false
 ## Entradas no vacías de la partida: [tick, entrada]. Con la semilla basta para
 ## reproducirla (y en el hito 3, para validarla en el servidor).
 var registro: Array = []
@@ -135,6 +137,7 @@ func _rival_desconectado() -> void:
 		return
 	_fin_online = true
 	_hud.mostrar_fin(Textos.t("RIVAL_SE_FUE"), _estadisticas, _lock.local, partida.turno)
+	_sumar_pase(_lock.local)
 
 
 func _exit_tree() -> void:
@@ -144,6 +147,7 @@ func _exit_tree() -> void:
 
 
 func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) -> void:
+	_pase_sumado = false
 	semilla = p_semilla
 	config = p_config
 	_fuente = fuente
@@ -624,7 +628,21 @@ func _manejar_eventos(eventos: Array) -> void:
 				var ganador: int = int(e["ganador"])
 				var texto := Textos.t("EMPATE") if ganador < 0 else Textos.t("GANA", [_hud.nombres[ganador]])
 				_hud.mostrar_fin(texto, _estadisticas, ganador, partida.turno)
+				_sumar_pase(ganador)
 				# Si gana la IA suena la música de derrota.
 				var perdio := _ia != null and ganador == _ia.id_jugador
 				_sonido.musica("res://assets/audio/music/%s.ogg" % ("defeat" if perdio else "victory"), false)
 				print("Partida terminada. Semilla %d, %d entradas, hash %d" % [semilla, registro.size(), partida.hash_estado()])
+
+
+## Experiencia del pase de temporada al acabar (v0.7.1). Contra la IA y online cuenta
+## el jugador de este móvil; con 2 jugadores en el mismo móvil, solo la parte fija.
+func _sumar_pase(ganador: int) -> void:
+	if _pase_sumado:
+		return
+	_pase_sumado = true
+	var local := _ia == null and _lock == null
+	var yo := _lock.local if _lock else 0
+	var ia := int(_ia.nivel) if _ia else -1
+	var res := PaseBatalla.sumar_partida(ganador == yo, ia, local)
+	_hud.mostrar_xp(res)
