@@ -1,24 +1,32 @@
 class_name Cinematica
 extends CanvasLayer
 ## Cinemática de una ulti: el vídeo del campeón a pantalla completa, encima del
-## combate y del HUD. Se salta tocando la pantalla. Al acabar (o al saltarla) se
-## funde a negro y avisa con `terminada`, y el juego enseña el remate de la ulti
-## sobre el rival alcanzado (RemateUlti), enlazando con el último plano del vídeo.
+## combate y del HUD. Empieza cuando la ulti le da a un rival: primero se ve el
+## impacto a cámara lenta y un destello blanco entra al vídeo. Se salta tocando la
+## pantalla. Al acabar, otro destello devuelve al combate (avisa con `terminada`) y
+## el rival cae derribado con el remate de la ulti encima (RemateUlti).
 ##
 ## Los vídeos están en assets/cinematicas/<campeón>.ogv (Theora, el formato que
 ## reproduce Godot), convertidos de docs/arte/cinematicas/videos-v2/*.mp4.
 
 signal terminada
+## El vídeo ya está en pantalla (se acabó la cámara lenta del impacto).
+signal empezada
 
 ## Cuándo se ven: siempre, solo la primera vez que se lanza cada ulti, o nunca.
 enum Modo { SIEMPRE, PRIMERA_VEZ, NUNCA }
 
-const SALIDA := 0.25
+const SALIDA := 0.45
+## Impacto antes del vídeo: segundos reales y velocidad del juego mientras tanto.
+const IMPACTO := 0.6
+const CAMARA_LENTA := 0.3
 
 var fuente: Font
 var _video: VideoStreamPlayer
 var _fondo: ColorRect
 var _acabando: bool = false
+var _empezado: bool = false
+var _destello: ColorRect
 
 
 static func ruta(campeon: String) -> String:
@@ -76,10 +84,32 @@ func reproducir(campeon: String) -> void:
 	aviso.position -= Vector2(24, 18)
 	aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fondo.add_child(aviso)
-	# Entra con un fundido corto desde el destello violeta de la ulti.
-	_fondo.modulate.a = 0.0
-	create_tween().tween_property(_fondo, "modulate:a", 1.0, 0.15)
+	# Destello blanco encima de todo: tapa el paso del combate al vídeo y vuelta.
+	_destello = ColorRect.new()
+	_destello.color = Color(1.0, 0.97, 0.92)
+	_destello.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_destello.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_destello.modulate.a = 0.0
+	add_child(_destello)
+	# Primero el impacto en el combate (a cámara lenta): el vídeo espera oculto y el
+	# destello sube al final. Los tiempos son reales (no les afecta la cámara lenta).
+	_fondo.visible = false
+	var t := _tween()
+	t.tween_interval(IMPACTO * 0.55)
+	t.tween_property(_destello, "modulate:a", 1.0, IMPACTO * 0.45).set_ease(Tween.EASE_IN)
+	t.tween_callback(_empezar)
+	t.tween_property(_destello, "modulate:a", 0.0, 0.35)
+
+
+func _tween() -> Tween:
+	return create_tween().set_ignore_time_scale(true)
+
+
+func _empezar() -> void:
+	_empezado = true
+	_fondo.visible = true
 	_video.play()
+	empezada.emit()
 
 
 func _al_tocar(evento: InputEvent) -> void:
@@ -95,12 +125,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 
 func _terminar() -> void:
-	if _acabando:
+	if _acabando or not _empezado:
 		return
 	_acabando = true
-	var t := create_tween()
-	t.tween_property(_fondo, "modulate:a", 0.0, SALIDA)
+	# Destello rápido, debajo ya está el combate, y se desvanece despacio.
+	var t := _tween()
+	t.tween_property(_destello, "modulate:a", 1.0, 0.12)
 	t.tween_callback(func() -> void:
 		_video.stop()
-		terminada.emit()
-		queue_free())
+		_fondo.visible = false
+		terminada.emit())
+	t.tween_property(_destello, "modulate:a", 0.0, SALIDA)
+	t.tween_callback(queue_free)

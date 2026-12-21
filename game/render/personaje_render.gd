@@ -17,10 +17,27 @@ var _destello: float = 0.0
 var _retroceso: float = 0.0
 ## Boca del arma en coordenadas del mundo (la última vez que se dibujó).
 var boca_mundo: Vector2 = Vector2.ZERO
+## Derribo (tras una ulti o un KO): segundos desde que cayó, o -1 si está de pie.
+var _derribo: float = -1.0
+## Si cayó para no levantarse (KO).
+var _ko: bool = false
+
+const CAIDA := 0.35
+const TUMBADO := 1.5
+const LEVANTARSE := 0.45
 
 
 func golpe() -> void:
 	_destello = 1.0
+
+
+## Cae de espaldas. Si `ko`, se queda tumbado, gris y con estrellas dando vueltas;
+## si no, se levanta al rato.
+func derribar(ko: bool) -> void:
+	if _ko:
+		return
+	_ko = ko
+	_derribo = 0.0
 
 
 ## Retroceso del arma al disparar (el fogonazo lo dibuja `Efectos`).
@@ -32,6 +49,13 @@ func _process(delta: float) -> void:
 	_t += delta
 	_destello = maxf(0.0, _destello - delta * 3.0)
 	_retroceso = maxf(0.0, _retroceso - delta * 4.0)
+	if _derribo >= 0.0:
+		_derribo += delta
+		if not _ko and _derribo > CAIDA + TUMBADO + LEVANTARSE:
+			_derribo = -1.0
+	# En KO el campeón se apaga a gris poco a poco (tinta todo su dibujo).
+	var gris := clampf((_derribo - CAIDA) / 0.6, 0.0, 1.0) if _ko else 0.0
+	self_modulate = Color.WHITE.lerp(Color(0.62, 0.6, 0.68, 0.92), gris)
 	if jugador:
 		position = Vector2(jugador.x, jugador.y) / Fijo.ESCALA
 	queue_redraw()
@@ -44,11 +68,16 @@ func _draw() -> void:
 	# Sombra en el suelo (no se voltea).
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_elipse(Vector2(0, 1), Vector2(22, 5), Color(Paleta.ROCA_SOMBRA, 0.35))
-	if not jugador.vivo:
-		_dibujar_escombros()
+	var id: String = str(jugador.personaje.get("id", "brasa"))
+	if not jugador.vivo and not _ko:
+		# Muerto sin haber visto la caída (p. ej. al cargar): directamente tumbado.
+		_ko = true
+		_derribo = CAIDA + TUMBADO
+	var tumbado := _tumbado()
+	if tumbado > 0.0:
+		_dibujar_derribado(id, m, tumbado)
 		return
 	DibujoPersonajes.transformar(self, Vector2.ZERO, 0.0, Vector2(m, 1.0))
-	var id: String = str(jugador.personaje.get("id", "brasa"))
 	# El retroceso se suaviza con una curva: golpe seco y vuelta lenta.
 	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello, m,
 			_retroceso * _retroceso, aspecto)
@@ -90,6 +119,55 @@ func _marcador(c: Vector2) -> void:
 		# Flechita que apunta al personaje.
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-5, r + 6), c + Vector2(5, r + 6),
 				c + Vector2(0, r + 12)]), Color.WHITE)
+
+
+## Cuánto está tumbado (0 de pie, 1 en el suelo), con un rebote al caer.
+func _tumbado() -> float:
+	if _derribo < 0.0:
+		return 0.0
+	if _derribo < CAIDA:
+		var k := _derribo / CAIDA
+		return k * k
+	if _ko or _derribo < CAIDA + TUMBADO:
+		# Rebote corto justo después de tocar el suelo.
+		var r := _derribo - CAIDA
+		return 1.0 - maxf(0.0, sin(r * 14.0)) * exp(-r * 6.0) * 0.18
+	return 1.0 - clampf((_derribo - CAIDA - TUMBADO) / LEVANTARSE, 0.0, 1.0)
+
+
+## El campeón cae de espaldas girando sobre los pies. En KO se queda gris; mientras
+## está en el suelo le dan vueltas unas estrellas pintadas sobre la cabeza.
+func _dibujar_derribado(id: String, m: float, k: float) -> void:
+	var giro := -m * k * 1.45
+	DibujoPersonajes.transformar(self, Vector2(0, -2.0 * k), giro, Vector2(m, 1.0))
+	DibujoPersonajes.dibujar(self, id, _t * (0.2 if _ko else 1.0), 10.0, 0.0, m, 0.0, aspecto)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if k < 0.9:
+		return
+	var alto := 60.0
+	if DibujoPersonajes.pintados and RigCampeon.tiene(id):
+		alto = RigCampeon.alto(id) * 0.75
+	var cabeza := Vector2(0, -alto).rotated(giro) + Vector2(0, -16)
+	var estrella: Texture2D = _estrella()
+	if estrella == null:
+		return
+	# Tres estrellas en órbita aplastada; en KO giran más despacio y se apagan.
+	var apagado := 1.0 - clampf((_derribo - CAIDA - 2.5) / 1.0, 0.0, 1.0) if _ko else 1.0
+	for i in 3:
+		var a := _t * (3.0 if not _ko else 1.8) + i * TAU / 3.0
+		var p := cabeza + Vector2(cos(a) * 20.0, sin(a) * 6.0)
+		var lado := 15.0 + sin(a) * 3.0
+		draw_texture_rect(estrella, Rect2(p - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false,
+				Color(1, 1, 1, apagado))
+
+
+static var _tex_estrella: Texture2D = null
+
+
+static func _estrella() -> Texture2D:
+	if _tex_estrella == null and ResourceLoader.exists("res://assets/efectos/ulti/estrella.png"):
+		_tex_estrella = load("res://assets/efectos/ulti/estrella.png")
+	return _tex_estrella
 
 
 func _dibujar_escombros() -> void:

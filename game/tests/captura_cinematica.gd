@@ -36,11 +36,11 @@ func _empezar() -> void:
 	_main.call("_jugar")
 	var juego: Juego = _main.get("_juego")
 	# El jugador 1 también lo lleva una IA difícil, con la ulti cargada.
-	juego.set("_ia", IA.new(2, 0, 7))
+	juego.set("_ia", IA.new(2, 0, 3))
 	var j := juego.partida.jugadores[0]
 	j.carga_ulti = int(juego.partida.reglas["ulti_carga_max"])
 	_inicio = Time.get_ticks_msec()
-	_siguiente = _inicio + 1500
+	_siguiente = _inicio + 2500
 
 
 func _process(_delta: float) -> bool:
@@ -54,5 +54,5 @@ func _process(_delta: float) -> bool:
 	if ahora >= _siguiente:
 		root.get_texture().get_image().save_jpg("%s/%02d.jpg" % [_carpeta, _n], 0.8)
 		_n += 1
-		_siguiente = ahora + 700
-	return ahora - _inicio > 17000
+		_siguiente = ahora + 450
+	return ahora - _inicio > 20000

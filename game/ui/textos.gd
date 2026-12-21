@@ -109,6 +109,9 @@ const TABLA := {
 	"CINE_SIEMPRE": ["siempre", "always"],
 	"CINE_PRIMERA": ["la 1ª vez", "first time"],
 	"CINE_NUNCA": ["nunca", "never"],
+	"JUGAR": ["Jugar", "Play"],
+	"CONTRA_LA_IA": ["contra la IA", "vs. AI"],
+	"DOS_JUGADORES": ["2 jugadores", "2 players"],
 	"TOCA_SALTAR": ["Toca para saltar", "Tap to skip"],
 	# Tutorial (una página por clave)
 	"TUTO_1_T": ["Mueve y apunta", "Move and aim"],

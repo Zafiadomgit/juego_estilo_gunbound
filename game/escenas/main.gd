@@ -128,61 +128,150 @@ func _limpiar() -> VBoxContainer:
 
 func _pantalla_inicio() -> void:
 	_cancelar_sala()
-	var caja := _limpiar()
-	caja.offset_top = 0
-	caja.offset_bottom = 0
-	# Dos columnas: a la izquierda el logo y los botones; a la derecha la isla con
-	# los campeones.
-	var columnas := HBoxContainer.new()
-	columnas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columnas.add_theme_constant_override("separation", 0)
-	caja.add_child(columnas)
-	var izquierda := VBoxContainer.new()
-	izquierda.custom_minimum_size = Vector2(560, 0)
-	izquierda.alignment = BoxContainer.ALIGNMENT_CENTER
-	izquierda.add_theme_constant_override("separation", 16)
-	columnas.add_child(izquierda)
+	for c in _menu.get_children():
+		c.queue_free()
+	# Rediseño v0.6.6 (equipo de diseño): un campeón grande pintado a la derecha que
+	# va rotando, logo arriba a la izquierda y botones por jerarquía: JUGAR grande,
+	# dos modos medianos y dos redondos de utilidad abajo.
+	var portada := Portada.new()
+	portada.fuente = _negrita
+	portada.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(portada)
 	var logo := Logo.new()
 	logo.fuente = _negrita
-	logo.custom_minimum_size = Vector2(560, 170)
-	izquierda.add_child(logo)
-	izquierda.add_child(_centrado(_boton(Textos.t("JUGAR_IA"), Paleta.CORAL, Color.WHITE, func() -> void:
-		_modo_ia = true
-		_ir_a(_pantalla_dificultad), Vector2(440, 84), 34)))
-	var fila_modos := HBoxContainer.new()
-	fila_modos.alignment = BoxContainer.ALIGNMENT_CENTER
-	fila_modos.add_theme_constant_override("separation", 16)
-	fila_modos.add_child(_boton(Textos.t("JUGAR_LOCAL"), Paleta.CREMA_SOL, Paleta.TINTA, func() -> void:
-		_modo_ia = false
-		_ir_a(_pantalla_personaje.bind(0)), Vector2(258, 70), 22))
-	fila_modos.add_child(_boton(Textos.t("JUGAR_ONLINE"), Paleta.AZUL_EQUIPO, Color.WHITE,
-			func() -> void: _ir_a(_pantalla_online), Vector2(166, 70), 27))
-	izquierda.add_child(fila_modos)
-	var fila := HBoxContainer.new()
-	fila.alignment = BoxContainer.ALIGNMENT_CENTER
-	fila.add_theme_constant_override("separation", 16)
-	fila.add_child(_boton(Textos.t("CAMPEONES"), Paleta.NUBE, Paleta.TINTA,
-			func() -> void: _ir_a(_pantalla_campeones), Vector2(212, 62), 25))
-	fila.add_child(_boton(Textos.t("AJUSTES"), Paleta.NUBE, Paleta.TINTA,
-			func() -> void: _ir_a(_pantalla_ajustes), Vector2(212, 62), 25))
-	izquierda.add_child(fila)
-	izquierda.add_child(_titulo(Textos.t("SUBTITULO") + "  ·  v" + str(ProjectSettings.get_setting(
-			"application/config/version", "")), 20, 6, Color.WHITE))
-	var isla := Escaparate.new()
-	isla.ids.assign(["cirro", "lumen", "brasa", "coral", "raiz"])
-	isla.destacado = 2
-	isla.escala = 1.45
-	isla.ancho_isla = 0.9
-	isla.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	isla.custom_minimum_size = Vector2(0, 420)
-	var centro := CenterContainer.new()
-	centro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var marco := Control.new()
-	marco.custom_minimum_size = Vector2(680, 440)
-	isla.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	marco.add_child(isla)
-	centro.add_child(marco)
-	columnas.add_child(centro)
+	logo.position = Vector2(64, 40)
+	logo.size = Vector2(560, 180)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(logo)
+	var jugar := _boton_pintado(Textos.t("JUGAR").to_upper(), Textos.t("CONTRA_LA_IA"), Color("#F2643E"),
+			Color.WHITE, Vector2(430, 144), 58, func() -> void:
+				_modo_ia = true
+				_ir_a(_pantalla_dificultad))
+	jugar.position = Vector2(66, 250)
+	_menu.add_child(jugar)
+	# Late despacio para decir "aquí".
+	jugar.pivot_offset = jugar.size * 0.5
+	var latido := jugar.create_tween().set_loops()
+	latido.tween_property(jugar, "scale", Vector2(1.03, 1.03), 0.8).set_trans(Tween.TRANS_SINE)
+	latido.tween_property(jugar, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
+	var local := _boton_pintado(Textos.t("DOS_JUGADORES").to_upper(), "", Paleta.CREMA_SOL, Paleta.TINTA,
+			Vector2(207, 72), 22, func() -> void:
+				_modo_ia = false
+				_ir_a(_pantalla_personaje.bind(0)))
+	local.position = Vector2(66, 414)
+	_menu.add_child(local)
+	var online := _boton_pintado(Textos.t("JUGAR_ONLINE").to_upper(), "", Paleta.CREMA_SOL, Color("#3C6FD8"),
+			Vector2(207, 72), 24, func() -> void: _ir_a(_pantalla_online))
+	online.position = Vector2(289, 414)
+	_menu.add_child(online)
+	var campeones := _boton_redondo("escudo", Textos.t("CAMPEONES"), func() -> void: _ir_a(_pantalla_campeones))
+	campeones.position = Vector2(72, 574)
+	_menu.add_child(campeones)
+	var ajustes := _boton_redondo("", Textos.t("AJUSTES"), func() -> void: _ir_a(_pantalla_ajustes))
+	ajustes.position = Vector2(192, 574)
+	_menu.add_child(ajustes)
+	var version := Label.new()
+	version.text = "v" + str(ProjectSettings.get_setting("application/config/version", ""))
+	version.add_theme_font_override("font", _negrita)
+	version.add_theme_font_size_override("font_size", 15)
+	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	version.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	version.offset_left = -120
+	version.offset_right = -24
+	version.offset_top = 14
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(version)
+
+
+## Botón de pastilla pintada (marco de latón del kit del HUD), con el interior teñido
+## de `color` y el texto encima; `sub` es una línea pequeña opcional debajo.
+func _boton_pintado(texto: String, sub: String, color: Color, color_texto: Color, tam: Vector2,
+		tam_texto: int, accion: Callable) -> TextureButton:
+	var b := TextureButton.new()
+	b.texture_normal = ArteHud.tenida("pastilla", color)
+	b.texture_pressed = ArteHud.tenida("pastilla", color.darkened(0.15))
+	b.texture_hover = ArteHud.tenida("pastilla", color.lightened(0.06))
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.size = tam
+	b.custom_minimum_size = tam
+	b.pressed.connect(accion)
+	var caja := VBoxContainer.new()
+	caja.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	caja.alignment = BoxContainer.ALIGNMENT_CENTER
+	caja.add_theme_constant_override("separation", -8)
+	caja.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(caja)
+	caja.add_child(_etiqueta(texto, tam_texto, color_texto))
+	if sub != "":
+		caja.add_child(_etiqueta(sub, 18, color_texto))
+	return b
+
+
+func _etiqueta(texto: String, tam: int, color: Color) -> Label:
+	var l := Label.new()
+	# Sin auto-traducción: el texto ya viene traducido y en mayúsculas ("JUGAR" u
+	# "ONLINE" son también claves y Godot las volvería a traducir).
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.text = texto
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", _negrita)
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", color)
+	if color.get_luminance() > 0.6:
+		# Texto claro sobre color: contorno de tinta para que se lea.
+		l.add_theme_color_override("font_outline_color", Color("#26141C"))
+		l.add_theme_constant_override("outline_size", maxi(4, tam / 8))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Botón redondo de utilidad (84 px) con un icono pintado y su nombre debajo. Sin
+## icono (`""`) dibuja un engranaje (Ajustes: aún no hay icono pintado para eso).
+func _boton_redondo(icono: String, texto: String, accion: Callable) -> Control:
+	var raiz := Control.new()
+	raiz.size = Vector2(84, 112)
+	var b := TextureButton.new()
+	b.texture_normal = ArteHud.tenida("boton", Paleta.CREMA_SOL)
+	b.texture_pressed = ArteHud.tenida("boton", Paleta.CREMA_SOL.darkened(0.15))
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.size = Vector2(84, 84)
+	b.pressed.connect(accion)
+	raiz.add_child(b)
+	var dibujo := Control.new()
+	dibujo.size = Vector2(84, 84)
+	dibujo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex := ArteHud.icono(icono) if icono != "" else null
+	dibujo.draw.connect(func() -> void:
+		if tex:
+			dibujo.draw_texture_rect(tex, Rect2(Vector2(19, 19), Vector2(46, 46)), false)
+		else:
+			_engranaje(dibujo, Vector2(42, 42), 19.0))
+	b.add_child(dibujo)
+	var l := _etiqueta(texto, 17, Color.WHITE)
+	l.add_theme_color_override("font_outline_color", Color("#26141C"))
+	l.add_theme_constant_override("outline_size", 5)
+	l.position = Vector2(-20, 86)
+	l.size = Vector2(124, 24)
+	raiz.add_child(l)
+	return raiz
+
+
+static func _engranaje(ci: CanvasItem, c: Vector2, r: float) -> void:
+	var puntos := PackedVector2Array()
+	for i in 48:
+		var a := TAU * i / 48.0
+		var diente := r if (i / 3) % 2 == 0 else r * 0.74
+		puntos.append(c + Vector2(cos(a), sin(a)) * diente)
+	var contorno := PackedVector2Array()
+	for p in puntos:
+		contorno.append(c + (p - c) * 1.12)
+	ci.draw_colored_polygon(contorno, Color("#3A2418"))
+	ci.draw_colored_polygon(puntos, Color("#8A6A4A"))
+	ci.draw_circle(c, r * 0.62, Color("#6E5238"))
+	ci.draw_circle(c, r * 0.3, Color("#3A2418"))
 
 
 func _pantalla_dificultad() -> void:

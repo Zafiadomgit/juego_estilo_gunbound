@@ -44,6 +44,8 @@ var _cinematica: Cinematica = null
 var _remates_pendientes: Array = []
 ## Tras la cinemática, el turno no pasa hasta este momento (ms) para que el remate se vea.
 var _retener_hasta: int = 0
+## La cinemática sale una vez por disparo: con el primer golpe de la ulti a un rival.
+var _cine_hecha: bool = false
 var _camara: Camara
 var _hud: Hud
 var _sonido: Sonido
@@ -136,6 +138,7 @@ func _rival_desconectado() -> void:
 
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0  # por si se sale a mitad de una cinemática
 	if _sala and is_instance_valid(_sala):
 		_sala.cancelar()
 
@@ -431,8 +434,15 @@ func _poner_cinematica(campeon: String) -> void:
 	_cinematica = Cinematica.new()
 	_cinematica.fuente = _negrita
 	_remates_pendientes.clear()
-	_sonido.silenciado = true
 	_cinematica.terminada.connect(_al_terminar_cinematica)
+	# Antes del vídeo, el impacto a cámara lenta con la cámara encima.
+	_camara.objetivo = _ultima_explosion
+	_camara.volver_a_seguir()
+	_camara.temblar(18.0)
+	Engine.time_scale = Cinematica.CAMARA_LENTA
+	_cinematica.empezada.connect(func() -> void:
+		Engine.time_scale = 1.0
+		_sonido.silenciado = true)
 	add_child(_cinematica)
 	_cinematica.reproducir(campeon)
 
@@ -441,9 +451,12 @@ func _poner_cinematica(campeon: String) -> void:
 ## como continuación del último plano.
 func _al_terminar_cinematica() -> void:
 	_cinematica = null
+	Engine.time_scale = 1.0
 	_sonido.silenciado = false
 	for r in _remates_pendientes:
 		_lanzar_remate(r[0], r[1])
+		var figura: PersonajeRender = r[0]
+		figura.derribar(not figura.jugador.vivo)
 	if not _remates_pendientes.is_empty():
 		_camara.objetivo = (_remates_pendientes[0][0] as Node2D).position + Vector2(0, -40)
 		_camara.volver_a_seguir()
@@ -491,8 +504,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				var rad := deg_to_rad(float(j.angulo))
 				_efectos.fogonazo(figura.boca_mundo, Vector2(cos(rad) * j.mirando, -sin(rad)),
 						DibujoPersonajes.color_principal(str(j.personaje.get("id", "brasa"))))
-				if es_ulti and Cinematica.toca(_ulti_de):
-					_poner_cinematica(_ulti_de)
+				_cine_hecha = false
 				if es_ulti:
 					# La ulti se anuncia: nombre en grande, destello y temblor.
 					_hud.mostrar_banner("¡%s!" % Textos.nombre_ataque(datos).to_upper())
@@ -576,11 +588,17 @@ func _manejar_eventos(eventos: Array) -> void:
 						_contar(partida.activo, "aciertos", 1)
 				_personajes[j.id].golpe()
 				# Si le ha dado una ulti, su final se queda un rato encima del rival.
+				# La cinemática empieza solo si la ulti le da a un rival: primero se ve
+				# el impacto (a cámara lenta) y luego entra el vídeo.
 				if _ulti_de != "" and j.id != partida.activo and e["causa"] == "explosion":
+					if not _cine_hecha and Cinematica.toca(_ulti_de):
+						_cine_hecha = true
+						_poner_cinematica(_ulti_de)
 					if _cinematica:
 						_remates_pendientes.append([_personajes[j.id], _ulti_de])
 					else:
 						_lanzar_remate(_personajes[j.id], _ulti_de)
+						_personajes[j.id].derribar(not j.vivo)
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -50),
 						"-%d" % int(e["cantidad"]), Paleta.CORAL)
 				_sonido.sfx("dano", -4.0)
@@ -590,6 +608,9 @@ func _manejar_eventos(eventos: Array) -> void:
 				_efectos.texto(Vector2(j.x, mini(j.centro_y(), partida.terreno.alto * Fijo.ESCALA)) / Fijo.ESCALA
 						+ Vector2(0, -80), texto, Color.WHITE)
 				_sonido.sfx("muerte")
+				# KO: cae de espaldas y se queda en el suelo (si hay cinemática, al acabar).
+				if e["causa"] != "vacio" and _cinematica == null:
+					_personajes[j.id].derribar(true)
 			"paso":
 				_pasos_sonido += 1
 				if _pasos_sonido % 14 == 0:
