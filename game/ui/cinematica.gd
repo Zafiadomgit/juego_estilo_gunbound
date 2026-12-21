@@ -34,7 +34,7 @@ static func ruta(campeon: String) -> String:
 
 
 ## ¿Hay que poner la cinemática de `campeon`? Depende de los ajustes y de que
-## tenga vídeo (Raíz aún no tiene: solo usa el remate).
+## tenga vídeo (desde v0.7.2 los cinco lo tienen; sin vídeo solo se ve el remate).
 static func toca(campeon: String) -> bool:
 	if not ResourceLoader.exists(ruta(campeon)):
 		return false

@@ -966,19 +966,17 @@ func _prueba_remate_ulti() -> String:
 	return "" if n == 1 else "hay %d remates sobre el mismo rival" % n
 
 
-# v0.6.3: cada ulti con vídeo pone su cinemática según el ajuste; Raíz aún no
-# tiene vídeo (llega en enero) y usa solo el remate.
+# v0.6.3: cada ulti con vídeo pone su cinemática según el ajuste. Desde v0.7.2
+# también Raíz (los cinco campeones tienen vídeo).
 func _prueba_cinematicas() -> String:
 	var antes_modo := Config.cinematicas
 	var antes_vistas := Config.cinematicas_vistas.duplicate()
 	var error := ""
 	Config.cinematicas = Cinematica.Modo.SIEMPRE
 	Config.cinematicas_vistas = ["brasa"]
-	for id in ["brasa", "cirro", "lumen", "coral"]:
+	for id in ["brasa", "cirro", "lumen", "coral", "raiz"]:
 		if not Cinematica.toca(id):
 			error = "%s no tiene cinemática" % id
-	if Cinematica.toca("raiz"):
-		error = "Raíz no debería tener cinemática todavía"
 	Config.cinematicas = Cinematica.Modo.PRIMERA_VEZ
 	if Cinematica.toca("brasa") or not Cinematica.toca("cirro"):
 		error = "el modo 'la 1ª vez' no funciona"

@@ -6,7 +6,7 @@
 |---|---|---|
 | `01-brasa-meteoro.mp4` | Brasa: Meteoro | Listo |
 | `02-cirro-ojo-del-huracan.mp4` | Cirro: Ojo del huracán | Listo |
-| `03-raiz-bosque-taladro.mp4` | Raíz: Bosque taladro | **Pendiente**: se genera cuando se renueven los créditos de ElevenLabs (~19 ene) |
+| `03-raiz-bosque-taladro.mp4` | Raíz: Bosque taladro | Hecho el 2026-12-21 (generación `kfDQj9hiGLDX5wWIqEVt`, 2.130 créditos); en el juego desde v0.7.2 |
 | `04-lumen-supernova.mp4` | Lumen: Supernova | Listo (el efecto de la estrella es flojo) |
 | `05-coral-marea-de-perlas.mp4` | Coral: Marea de perlas | Listo |
 
