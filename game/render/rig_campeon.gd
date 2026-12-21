@@ -149,10 +149,20 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 	var brillo := 1.0 + destello * 0.6
 	var color := Color(brillo, brillo * (1.0 - destello * 0.2), brillo * (1.0 - destello * 0.25))
 	var boca := Vector2(0, -40)
+	# Caminando y con su aspecto original: fotogramas pintados de la hoja de caminar
+	# (v0.7.0) en lugar de las capas. Las capas se siguen recorriendo para saber dónde
+	# queda la boca del arma (la guía de tiro), pero no se dibujan.
+	var hoja := _hoja_caminar(id) if andar > 0.5 and (aspecto == "" or aspecto == Aspectos.ORIGINAL) else null
+	if hoja:
+		_dibujar_hoja(ci, base, hoja, id, paso, desplazar, giro, color)
 	for capa: Dictionary in c["capas"]:
 		var tex := _textura(Aspectos.textura(str(capa["textura"]), aspecto))
 		var pos := Vector2(float(capa["pos"][0]), float(capa["pos"][1]))
 		var local := _movimiento(capa, t, angulo, retroceso)
+		if hoja:
+			if str(capa["tipo"]) == "arma" and capa.has("boca"):
+				boca = cuerpo * local * Vector2(float(capa["boca"][0]), float(capa["boca"][1]))
+			continue
 		ci.draw_set_transform_matrix(base * cuerpo * local)
 		var banda := _banda_piernas(id, capa)
 		if banda > 0.0 and andar > 0.01:
@@ -162,7 +172,7 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 		if str(capa["tipo"]) == "arma" and capa.has("boca"):
 			var b := Vector2(float(capa["boca"][0]), float(capa["boca"][1]))
 			boca = cuerpo * local * b
-	if c.has("luz"):
+	if c.has("luz") and hoja == null:
 		# Luz del farol: late despacio y se aviva al disparar.
 		var l: Array = c["luz"]
 		var r := float(l[2]) * (1.0 + 0.08 * sin(t * 3.3) + retroceso * 0.4)
@@ -171,6 +181,37 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 				Vector2(r, r) * 3.0), false, Color(1, 1, 1, 0.55 + 0.15 * sin(t * 3.3)))
 	ci.draw_set_transform_matrix(base)
 	return boca
+
+
+## Hojas de caminar pintadas: tira horizontal de FOTOGRAMAS celdas con los pies abajo
+## en el centro de cada una (ver tools/procesar_caminar.py).
+const FOTOGRAMAS := 6
+const MARGEN_HOJA := 6.0
+## Ajuste de tamaño de cada hoja para que case con el campeón por capas (la IA pinta
+## el cañón y el cuerpo con otras proporciones).
+const AJUSTE_HOJA := {"brasa": 0.85}
+static var _hojas: Dictionary = {}
+
+
+static func _hoja_caminar(id: String) -> Texture2D:
+	if not _hojas.has(id):
+		var ruta := "res://assets/campeones/%s/caminar.png" % id
+		_hojas[id] = load(ruta) if ResourceLoader.exists(ruta) else null
+	return _hojas[id]
+
+
+## Un fotograma de la hoja, elegido por la fase de la zancada (un ciclo de la hoja =
+## una zancada, así los pies no patinan) y escalado a la altura del campeón por capas.
+static func _dibujar_hoja(ci: CanvasItem, base: Transform2D, hoja: Texture2D, id: String,
+		paso: float, desplazar: Vector2, giro: float, color: Color) -> void:
+	var cuadro := int(fposmod(paso, TAU) / TAU * FOTOGRAMAS) % FOTOGRAMAS
+	var celda := Vector2(hoja.get_width() / float(FOTOGRAMAS), hoja.get_height())
+	var escala := alto(id) * float(AJUSTE_HOJA.get(id, 1.0)) / (celda.y - 2.0 * MARGEN_HOJA)
+	# La hoja ya trae su propio bote: del cuerpo solo se usa la inclinación (suave).
+	ci.draw_set_transform_matrix(base * Transform2D(giro * 0.4, Vector2(escala, escala), 0.0,
+			Vector2(desplazar.x, 0.0)))
+	ci.draw_texture_rect_region(hoja, Rect2(-celda.x * 0.5, -celda.y + MARGEN_HOJA, celda.x, celda.y),
+			Rect2(cuadro * celda.x, 0.0, celda.x, celda.y), color)
 
 
 ## Qué fracción (desde abajo) de la capa son piernas que se mueven al andar; 0 = nada.

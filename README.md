@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.7.0, Brasa camina con fotogramas pintados (prueba):** [`docs/v0.7.0.md`](docs/v0.7.0.md)
 - **v0.6.9, icono con el logo y menú principal animado:** [`docs/v0.6.9.md`](docs/v0.6.9.md)
 - **v0.6.8, los campeones caminan y animan el disparo:** [`docs/v0.6.8.md`](docs/v0.6.8.md)
 - **v0.6.7, logo e iconos del menú pintados:** [`docs/v0.6.7.md`](docs/v0.6.7.md)
