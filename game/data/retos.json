@@ -1,0 +1,24 @@
+{
+  "nota": "Retos del pase (v0.7.5). Cada día salen 3 diarios y cada semana 5 semanales, elegidos con la fecha como semilla. 'dato' es lo que se cuenta al acabar cada partida (contra la IA u online; las de 2 jugadores en el mismo móvil no cuentan). 'maximo': true = cuenta el mejor valor de una partida, no la suma.",
+  "diarios": [
+    {"id": "jugar_3", "dato": "partidas", "meta": 3, "xp": 100, "texto": {"es": "Juega %d partidas", "en": "Play %d matches"}},
+    {"id": "ganar_2", "dato": "victorias", "meta": 2, "xp": 150, "texto": {"es": "Gana %d partidas", "en": "Win %d matches"}},
+    {"id": "aciertos_10", "dato": "aciertos", "meta": 10, "xp": 120, "texto": {"es": "Acierta %d disparos", "en": "Land %d shots"}},
+    {"id": "dano_2500", "dato": "dano", "meta": 2500, "xp": 120, "texto": {"es": "Haz %d de daño", "en": "Deal %d damage"}},
+    {"id": "golpe_300", "dato": "mayor", "maximo": true, "meta": 300, "xp": 150, "texto": {"es": "Da un golpe de %d o más", "en": "Land a hit of %d or more"}},
+    {"id": "items_4", "dato": "items", "meta": 4, "xp": 100, "texto": {"es": "Usa %d potenciadores", "en": "Use %d power-ups"}},
+    {"id": "especial_3", "dato": "especiales", "meta": 3, "xp": 100, "texto": {"es": "Usa el ataque especial %d veces", "en": "Use your special attack %d times"}},
+    {"id": "ulti_1", "dato": "ultis", "meta": 1, "xp": 120, "texto": {"es": "Lanza %d ulti", "en": "Fire %d ultimate"}},
+    {"id": "viento_2", "dato": "aciertos_viento", "meta": 2, "xp": 150, "texto": {"es": "Acierta %d disparos con viento de 7 o más", "en": "Land %d shots with wind 7 or stronger"}}
+  ],
+  "semanales": [
+    {"id": "ganar_10", "dato": "victorias", "meta": 10, "xp": 500, "texto": {"es": "Gana %d partidas", "en": "Win %d matches"}},
+    {"id": "jugar_15", "dato": "partidas", "meta": 15, "xp": 400, "texto": {"es": "Juega %d partidas", "en": "Play %d matches"}},
+    {"id": "dano_15000", "dato": "dano", "meta": 15000, "xp": 500, "texto": {"es": "Haz %d de daño", "en": "Deal %d damage"}},
+    {"id": "ultis_6", "dato": "ultis", "meta": 6, "xp": 450, "texto": {"es": "Lanza %d ultis", "en": "Fire %d ultimates"}},
+    {"id": "campeones_3", "dato": "campeones_ganados", "meta": 3, "xp": 600, "texto": {"es": "Gana con %d campeones distintos", "en": "Win with %d different champions"}},
+    {"id": "dificil_2", "dato": "victorias_dificil", "meta": 2, "xp": 600, "texto": {"es": "Gana %d veces a la IA difícil u online", "en": "Beat the hard AI or an online rival %d times"}},
+    {"id": "aciertos_60", "dato": "aciertos", "meta": 60, "xp": 450, "texto": {"es": "Acierta %d disparos", "en": "Land %d shots"}},
+    {"id": "golpe_450", "dato": "mayor", "maximo": true, "meta": 450, "xp": 500, "texto": {"es": "Da un golpe de %d o más", "en": "Land a hit of %d or more"}}
+  ]
+}

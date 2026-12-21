@@ -169,6 +169,7 @@ func _al_unirse(canal: String) -> void:
 		rt.enviar(canal, "hola", {"id": mi_id, "personaje": personaje,
 				"aspecto": Config.aspecto(personaje), "version": VERSION,
 				"potenciadores": Partida.potenciadores_validos(Config.potenciadores),
+				"cosmeticos": Cosmeticos.perfil(),
 				"puntos": Clasificatoria.puntos})
 
 
@@ -265,6 +266,9 @@ func _al_mensaje(canal: String, evento: String, datos: Dictionary) -> void:
 						Aspectos.validar(rival_pj, str(datos.get("aspecto", Aspectos.ORIGINAL)))],
 				"potenciadores": [Partida.potenciadores_validos(Config.potenciadores),
 						Partida.potenciadores_validos(datos.get("potenciadores", []))],
+				# Cosméticos (v0.7.5): solo se ven, no cambian la partida, así que no
+				# suben la versión del protocolo (un cliente viejo los ignora).
+				"cosmeticos": [Cosmeticos.perfil(), Cosmeticos.validar(datos.get("cosmeticos", {}))],
 				"version": VERSION,
 				"para": _rival,
 				"puntos": Clasificatoria.puntos,
@@ -301,6 +305,7 @@ func _process(delta: float) -> void:
 			rt.enviar(_canal_sala(), "hola", {"id": mi_id, "personaje": personaje,
 					"aspecto": Config.aspecto(personaje), "version": VERSION,
 				"potenciadores": Partida.potenciadores_validos(Config.potenciadores),
+				"cosmeticos": Cosmeticos.perfil(),
 				"puntos": Clasificatoria.puntos})
 
 
@@ -312,6 +317,7 @@ func _empezar(datos: Dictionary, local: int) -> void:
 	empezar.emit({"semilla": int(datos.get("semilla", 1)), "mapa": str(datos.get("mapa", Datos.MAPAS[0])),
 			"personajes": ids, "local": local, "aspectos": datos.get("aspectos", []),
 			"potenciadores": datos.get("potenciadores", []),
+			"cosmeticos": datos.get("cosmeticos", []),
 			"clasificatoria": es_clasificatoria, "puntos_rival": _puntos_rival})
 
 

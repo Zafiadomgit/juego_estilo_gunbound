@@ -1,0 +1,49 @@
+{
+  "nota": "Catálogo de cosméticos (v0.7.5). Solo cambian cómo se ve tu partida, nunca cómo se juega. precio 0 = de serie; origen 'pase' = se gana en el pase de temporada (no se vende).",
+  "rastro": [
+    {"id": "", "nombre": {"es": "Clásico", "en": "Classic"}, "precio": 0, "colores": ["#E8743A"]},
+    {"id": "chispas", "nombre": {"es": "Chispas de oro", "en": "Golden sparks"}, "precio": 0, "origen": "pase", "colores": ["#FFD45A", "#FFF4C2"]},
+    {"id": "humo", "nombre": {"es": "Humo de forja", "en": "Forge smoke"}, "precio": 150, "colores": ["#8C8076", "#C9BFB4"]},
+    {"id": "petalos", "nombre": {"es": "Pétalos", "en": "Petals"}, "precio": 250, "colores": ["#F08AB0", "#FFD1E0"]},
+    {"id": "escarcha", "nombre": {"es": "Escarcha", "en": "Frost"}, "precio": 0, "origen": "pase", "colores": ["#9FE4FF", "#FFFFFF"]},
+    {"id": "estrellas", "nombre": {"es": "Polvo de estrellas", "en": "Stardust"}, "precio": 0, "origen": "pase", "colores": ["#FFE08A", "#B58CFF"]},
+    {"id": "arcoiris", "nombre": {"es": "Arcoíris", "en": "Rainbow"}, "precio": 600, "colores": ["#FF5A5A", "#FFD45A", "#6FCF5A", "#5AA8FF", "#B58CFF"]}
+  ],
+  "explosion": [
+    {"id": "", "nombre": {"es": "Clásica", "en": "Classic"}, "precio": 0, "colores": ["#FFF1D0", "#F2B84B", "#E8743A"]},
+    {"id": "escarcha", "nombre": {"es": "Estallido helado", "en": "Ice burst"}, "precio": 0, "origen": "pase", "colores": ["#FFFFFF", "#9FE4FF", "#3C8FD8"]},
+    {"id": "veneno", "nombre": {"es": "Veneno", "en": "Venom"}, "precio": 200, "colores": ["#E6FFB0", "#8FD14F", "#3E7A2A"]},
+    {"id": "arcana", "nombre": {"es": "Arcana", "en": "Arcane"}, "precio": 0, "origen": "pase", "colores": ["#F2E3FF", "#B58CFF", "#6A3CC8"]},
+    {"id": "dorada", "nombre": {"es": "Lluvia de oro", "en": "Gold rain"}, "precio": 0, "origen": "pase", "colores": ["#FFF4C2", "#FFD45A", "#C8902A"]},
+    {"id": "confeti", "nombre": {"es": "Confeti", "en": "Confetti"}, "precio": 450, "colores": ["#FF5A5A", "#FFD45A", "#6FCF5A", "#5AA8FF", "#F08AB0"]}
+  ],
+  "titulo": [
+    {"id": "", "nombre": {"es": "Sin título", "en": "No title"}, "precio": 0},
+    {"id": "aprendiz", "nombre": {"es": "Aprendiz del cielo", "en": "Sky apprentice"}, "precio": 0},
+    {"id": "artillero", "nombre": {"es": "Artillero", "en": "Gunner"}, "precio": 0, "origen": "pase"},
+    {"id": "cazavientos", "nombre": {"es": "Cazavientos", "en": "Windchaser"}, "precio": 0, "origen": "pase"},
+    {"id": "rompecielos", "nombre": {"es": "Rompecielos", "en": "Skybreaker"}, "precio": 0, "origen": "pase"},
+    {"id": "leyenda_dorada", "nombre": {"es": "Leyenda dorada", "en": "Golden legend"}, "precio": 0, "origen": "pase"},
+    {"id": "sin_piedad", "nombre": {"es": "Sin piedad", "en": "Merciless"}, "precio": 180},
+    {"id": "rey_viento", "nombre": {"es": "Rey del viento", "en": "Wind king"}, "precio": 300},
+    {"id": "tirador_fino", "nombre": {"es": "Tirador fino", "en": "Sharpshooter"}, "precio": 300}
+  ],
+  "marco": [
+    {"id": "", "nombre": {"es": "Sin marco", "en": "No frame"}, "precio": 0},
+    {"id": "bronce", "nombre": {"es": "Marco de bronce", "en": "Bronze frame"}, "precio": 0, "origen": "pase", "colores": ["#C27A42"]},
+    {"id": "plata", "nombre": {"es": "Marco de plata", "en": "Silver frame"}, "precio": 0, "origen": "pase", "colores": ["#C9D2DE"]},
+    {"id": "oro", "nombre": {"es": "Marco de oro", "en": "Gold frame"}, "precio": 0, "origen": "pase", "colores": ["#F2C14E"]},
+    {"id": "brasa", "nombre": {"es": "Marco de brasa", "en": "Ember frame"}, "precio": 350, "colores": ["#FF6A2A"]},
+    {"id": "jade", "nombre": {"es": "Marco de jade", "en": "Jade frame"}, "precio": 350, "colores": ["#5FD6A0"]}
+  ],
+  "emblema": [
+    {"id": "", "nombre": {"es": "Sin emblema", "en": "No emblem"}, "precio": 0},
+    {"id": "llama", "nombre": {"es": "Llama", "en": "Flame"}, "precio": 0, "origen": "pase", "cara": "rojo"},
+    {"id": "pluma", "nombre": {"es": "Pluma", "en": "Feather"}, "precio": 0, "origen": "pase", "cara": "azul"},
+    {"id": "bellota", "nombre": {"es": "Bellota", "en": "Acorn"}, "precio": 0, "origen": "pase", "cara": "verde"},
+    {"id": "farol", "nombre": {"es": "Farol", "en": "Lantern"}, "precio": 0, "origen": "pase", "cara": "oro"},
+    {"id": "concha", "nombre": {"es": "Concha", "en": "Shell"}, "precio": 0, "origen": "pase", "cara": "rojo"},
+    {"id": "luna", "nombre": {"es": "Luna", "en": "Moon"}, "precio": 220, "cara": "violeta"},
+    {"id": "corona", "nombre": {"es": "Corona", "en": "Crown"}, "precio": 500, "cara": "oro"}
+  ]
+}

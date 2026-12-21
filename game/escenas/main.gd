@@ -205,9 +205,16 @@ func _pantalla_inicio() -> void:
 		pase.add_child(insignia)
 		pase.add_child(aviso)
 	_menu.add_child(pase)
+	# Tienda de chispas y retos (v0.7.5).
+	var tienda := _boton_redondo("bolsa", Textos.t("TIENDA"), func() -> void: _ir_a(_pantalla_tienda))
+	tienda.position = Vector2(432, 570)
+	_menu.add_child(tienda)
+	var retos := _boton_redondo("retos", Textos.t("RETOS"), func() -> void: _ir_a(_pantalla_retos))
+	retos.position = Vector2(552, 570)
+	_menu.add_child(retos)
 	# Los botones entran escalonados desde la izquierda.
-	for i in [jugar, local, online, campeones, ajustes, pase].size():
-		var b: Control = [jugar, local, online, campeones, ajustes, pase][i]
+	for i in [jugar, local, online, campeones, ajustes, pase, tienda, retos].size():
+		var b: Control = [jugar, local, online, campeones, ajustes, pase, tienda, retos][i]
 		_entrar_desde_izquierda(b, 0.25 + i * 0.07)
 	var version := Label.new()
 	version.text = "v" + str(ProjectSettings.get_setting("application/config/version", ""))
@@ -476,6 +483,30 @@ func _pantalla_mapa() -> void:
 		fila.add_child(t)
 		tarjetas.append(t)
 	caja.add_child(_barra_inferior(_jugar, Textos.t("EMPEZAR")))
+
+
+## Tienda de chispas (v0.7.5).
+func _pantalla_tienda() -> void:
+	var caja := _limpiar()
+	_cabecera(caja, Textos.t("TIENDA_TITULO"), Textos.t("TIENDA_SUB"))
+	var tienda := PantallaTienda.new()
+	tienda.fuente = _negrita
+	tienda.position = Vector2(0, 128)
+	tienda.size = Vector2(1280, 592)
+	tienda.comprado.connect(func() -> void: _sonido.sfx("click", -2.0, 1.3))
+	_menu.add_child(tienda)
+
+
+## Retos diarios y semanales del pase (v0.7.5).
+func _pantalla_retos() -> void:
+	var caja := _limpiar()
+	_cabecera(caja, Textos.t("RETOS_TITULO"), Textos.t("RETOS_SUB"))
+	var retos := PantallaRetos.new()
+	retos.fuente = _negrita
+	retos.position = Vector2(0, 140)
+	retos.size = Vector2(1280, 560)
+	retos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(retos)
 
 
 ## Pase de temporada: nivel, experiencia y la pista de recompensas.

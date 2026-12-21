@@ -66,6 +66,8 @@ static func dibujar_recompensa(ci: CanvasItem, r: Dictionary, c: Vector2, lado: 
 			for k in 2:
 				var y := c.y - 6.0 + k * 9.0
 				ci.draw_rect(Rect2(c.x - lado * 0.2, y, lado * (0.4 - k * 0.12), 3), PixelUI.TINTA)
+		"rastro", "explosion":
+			Cosmeticos.dibujar_muestra(ci, str(r["tipo"]), str(r.get("id", "")), c, lado, t)
 		"marco":
 			# Marco de madera con las esquinas del metal del premio.
 			var colores_m := {"bronce": Color("#C27A42"), "plata": Color("#C9D2DE"), "oro": Color("#F2C14E"),

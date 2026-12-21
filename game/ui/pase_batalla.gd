@@ -46,7 +46,13 @@ static func cargar() -> void:
 		reclamadas = Array(c.get_value("pase", "reclamadas", []))
 
 
+## Pruebas: no tocar los archivos del jugador.
+static var sin_disco := false
+
+
 static func guardar() -> void:
+	if sin_disco:
+		return
 	var c := ConfigFile.new()
 	c.set_value("pase", "temporada", int(datos().get("temporada", 1)))
 	c.set_value("pase", "xp", xp)
@@ -159,7 +165,18 @@ static func nombre(r: Dictionary) -> String:
 		"aspecto":
 			return "%s %s" % [Datos.personaje(str(r["campeon"])).get("nombre", ""),
 					Aspectos.nombre(str(r["campeon"]), str(r["aspecto"]))]
+		"rastro", "explosion":
+			return Cosmeticos.nombre(str(r["tipo"]), str(r.get("id", "")))
 	return Textos.de_datos(r.get("nombre", ""))
+
+
+## Suma XP sin partida (retos). Devuelve {xp, nivel_antes, nivel_despues}.
+static func sumar_xp(cantidad: int) -> Dictionary:
+	cargar()
+	var antes := nivel()
+	xp = mini(xp + cantidad, nivel_max() * xp_por_nivel())
+	guardar()
+	return {"xp": cantidad, "nivel_antes": antes, "nivel_despues": nivel()}
 
 
 ## Solo para pruebas: vuelve a empezar.

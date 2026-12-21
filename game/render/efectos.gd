@@ -17,10 +17,21 @@ var _anillos: Array[Dictionary] = []
 var _fogonazos: Array[Dictionary] = []
 var _t: float = 0.0
 var _rng := RandomNumberGenerator.new()
+## Cosméticos de cada jugador (v0.7.5), por id: {"rastro": "humo", "explosion": "veneno"}.
+var estilos: Array = [{}, {}]
+## Contador de puntos de estela (para alternar colores y figuras).
+var _n_estela: int = 0
+
+
+func estilo(jugador: int, categoria: String) -> String:
+	if jugador < 0 or jugador >= estilos.size():
+		return ""
+	return str((estilos[jugador] as Dictionary).get(categoria, ""))
 
 
 ## `tipo` es el tipo de proyectil ("bala", "semilla", "rafaga", "muro").
-func explosion(pos: Vector2, radio: float, tipo: String = "bala") -> void:
+## `estilo` es la explosión cosmética del que disparó ("" = la clásica).
+func explosion(pos: Vector2, radio: float, tipo: String = "bala", estilo: String = "") -> void:
 	if tipo == "muro":
 		# El muro no explota: polvo y astillas de raíz.
 		for i in 26:
@@ -35,15 +46,26 @@ func explosion(pos: Vector2, radio: float, tipo: String = "bala") -> void:
 	if tipo == "rafaga":
 		_anillos.append({"pos": pos, "t": 0.0, "color": Color.WHITE, "radio": 110.0})
 		radio = maxf(radio, 22.0)
-	_explosiones.append({"pos": pos, "radio": radio, "t": 0.0})
+	var cols: Array = Cosmeticos.colores("explosion", estilo) if estilo != "" else []
+	_explosiones.append({"pos": pos, "radio": radio, "t": 0.0, "colores": cols})
 	for i in int(radio * 0.6) + 8:
 		var a := _rng.randf_range(PI * 1.05, PI * 1.95)  # Sobre todo hacia arriba.
 		var v := _rng.randf_range(120.0, 380.0) * (radio / 46.0)
+		var col: Color = [Paleta.ROCA, Paleta.ROCA_SOMBRA, Paleta.MUSGO, Paleta.MAGMA][_rng.randi() % 4]
+		if not cols.is_empty() and i % 2 == 0:
+			col = cols[_rng.randi() % cols.size()]
 		_particulas.append({
 			"pos": pos, "vel": Vector2(cos(a), sin(a)) * v, "vida": _rng.randf_range(0.5, 1.1),
-			"t": 0.0, "r": _rng.randf_range(2.0, 4.5),
-			"color": [Paleta.ROCA, Paleta.ROCA_SOMBRA, Paleta.MUSGO, Paleta.MAGMA][_rng.randi() % 4],
+			"t": 0.0, "r": _rng.randf_range(2.0, 4.5), "color": col,
 		})
+	# Extras: confeti (cuadritos que caen despacio) y lluvia de oro (monedas).
+	if estilo == "confeti" or estilo == "dorada":
+		for i in 26:
+			var a := _rng.randf_range(PI * 1.1, PI * 1.9)
+			_particulas.append({"pos": pos, "vel": Vector2(cos(a), sin(a)) * _rng.randf_range(160.0, 420.0),
+					"vida": _rng.randf_range(1.0, 1.6), "t": 0.0, "r": 4.0, "cuadrado": true,
+					"color": cols[_rng.randi() % cols.size()] if not cols.is_empty() else Color.WHITE,
+					"lento": true})
 
 
 func anillo(pos: Vector2, color: Color, radio: float = 60.0) -> void:
@@ -86,8 +108,10 @@ func _process(delta: float) -> void:
 	if partida:
 		for p in partida.proyectiles:
 			if p.activo:
+				_n_estela += 1
 				_estelas.append({"pos": Vector2(p.x, p.y) / Fijo.ESCALA, "t": 0.0,
-						"especial": p.especial, "ulti": p.ulti, "color": _color_estela(p)})
+						"especial": p.especial, "ulti": p.ulti, "color": _color_estela(p),
+						"rastro": estilo(p.dueno, "rastro"), "n": _n_estela})
 	for e in _estelas:
 		e["t"] += delta
 	_estelas = _estelas.filter(func(e: Dictionary) -> bool: return e["t"] < 0.45)
@@ -96,7 +120,10 @@ func _process(delta: float) -> void:
 	_explosiones = _explosiones.filter(func(e: Dictionary) -> bool: return e["t"] < 0.6)
 	for p in _particulas:
 		p["t"] += delta
-		if not p.get("flota", false):
+		if p.get("lento", false):
+			# Confeti y monedas: frenan en el aire y caen despacio, meciéndose.
+			p["vel"] = p["vel"] * (1.0 - 2.5 * delta) + Vector2(sin(p["t"] * 9.0) * 30.0, 160.0) * delta
+		elif not p.get("flota", false):
 			p["vel"] += Vector2(0, 900.0) * delta
 		p["pos"] += p["vel"] * delta
 	_particulas = _particulas.filter(func(p: Dictionary) -> bool: return p["t"] < p["vida"])
@@ -120,7 +147,10 @@ func _draw() -> void:
 		if e["ulti"]:
 			# La estela de la ulti va teñida de violeta.
 			c = c.lerp(Hud.BotonHud.COLOR_ULTI, 0.45)
-		draw_circle(e["pos"], r, Color(c.lerp(Color.WHITE, (1.0 - k) * 0.5), 0.55 * k))
+		if str(e.get("rastro", "")) != "":
+			_dibujar_rastro(e, k, r)
+		else:
+			draw_circle(e["pos"], r, Color(c.lerp(Color.WHITE, (1.0 - k) * 0.5), 0.55 * k))
 	if partida:
 		for p in partida.proyectiles:
 			if p.activo and not p.perforando:
@@ -140,13 +170,21 @@ func _draw() -> void:
 	for e in _explosiones:
 		var k: float = e["t"] / 0.6
 		var r: float = e["radio"] * (0.6 + k * 0.8)
-		draw_circle(e["pos"], r, Color(Paleta.CREMA_SOL, 0.55 * (1.0 - k)))
-		draw_circle(e["pos"], r * 0.7, Color(Paleta.ORO_ATARDECER, 0.7 * (1.0 - k)))
-		draw_circle(e["pos"], r * 0.45 * (1.0 - k), Color(Paleta.MAGMA, 0.9))
+		var cols: Array = e.get("colores", [])
+		var c0: Color = cols[0] if cols.size() > 0 else Paleta.CREMA_SOL
+		var c1: Color = cols[1] if cols.size() > 1 else Paleta.ORO_ATARDECER
+		var c2: Color = cols[2] if cols.size() > 2 else Paleta.MAGMA
+		draw_circle(e["pos"], r, Color(c0, 0.55 * (1.0 - k)))
+		draw_circle(e["pos"], r * 0.7, Color(c1, 0.7 * (1.0 - k)))
+		draw_circle(e["pos"], r * 0.45 * (1.0 - k), Color(c2, 0.9))
 		draw_arc(e["pos"], r * 1.1, 0.0, TAU, 40, Color(Color.WHITE, 0.6 * (1.0 - k)), 4.0 * (1.0 - k) + 1.0)
 	for p in _particulas:
 		var k: float = 1.0 - p["t"] / p["vida"]
-		draw_circle(p["pos"], p["r"] * (0.5 + 0.5 * k), Color(p["color"], k))
+		if p.get("cuadrado", false):
+			var lado: float = p["r"] * 2.0
+			draw_rect(Rect2(p["pos"] - Vector2(lado, lado) / 2.0, Vector2(lado, lado)), Color(p["color"], minf(1.0, k * 2.0)))
+		else:
+			draw_circle(p["pos"], p["r"] * (0.5 + 0.5 * k), Color(p["color"], k))
 	if fuente:
 		for t in _textos:
 			var k: float = t["t"] / 1.4
@@ -158,6 +196,46 @@ func _draw() -> void:
 					HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(Paleta.TINTA, alfa))
 			draw_string(fuente, pos - Vector2(ancho / 2.0, 0), t["texto"],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(t["color"], alfa))
+
+
+## Rastro cosmético de un punto de estela (v0.7.5).
+func _dibujar_rastro(e: Dictionary, k: float, r: float) -> void:
+	var id := str(e["rastro"])
+	var cols := Cosmeticos.colores("rastro", id)
+	if cols.is_empty():
+		return
+	var n: int = e["n"]
+	var pos: Vector2 = e["pos"]
+	var col: Color = cols[n % cols.size()]
+	match id:
+		"humo":
+			# Bolas de humo que crecen y se apagan.
+			draw_circle(pos + Vector2(0, -(1.0 - k) * 14.0), r * (1.0 + (1.0 - k) * 1.8), Color(col, 0.35 * k))
+		"petalos":
+			# Pétalos que caen meciéndose.
+			var q := pos + Vector2(sin(n * 1.7 + e["t"] * 8.0) * 8.0, (1.0 - k) * 26.0)
+			draw_set_transform(q, n * 0.9 + e["t"] * 5.0, Vector2(1.0, 0.55))
+			draw_circle(Vector2.ZERO, r * 1.2, Color(col, 0.85 * k))
+			draw_set_transform(Vector2.ZERO)
+		"escarcha":
+			# Rombos de hielo.
+			var s := r * 1.4
+			draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -s), pos + Vector2(s * 0.6, 0),
+					pos + Vector2(0, s), pos + Vector2(-s * 0.6, 0)]), Color(col, 0.8 * k))
+		"estrellas":
+			if n % 3 == 0:
+				_estrella(pos, r * 2.2, r * 0.8, n * 0.7, Color(col, k), 0.0)
+			else:
+				draw_circle(pos, r * 0.4, Color(cols[0], 0.6 * k))
+		"arcoiris":
+			# Franja de cuadros que va cambiando de color.
+			var lado := floorf(r * 0.8 + 2.0) * 3.0
+			draw_rect(Rect2(pos.snapped(Vector2(3, 3)) - Vector2(lado, lado) / 2.0, Vector2(lado, lado)), Color(col, 0.9 * k))
+		_:
+			# Chispas: cuadritos de luz que saltan alrededor de la estela.
+			var lado := floorf(r * 0.6 + 1.0) * 3.0
+			var q := pos + Vector2(sin(n * 2.3) * 7.0, cos(n * 1.9) * 7.0) * (1.0 - k)
+			draw_rect(Rect2(q - Vector2(lado, lado) / 2.0, Vector2(lado, lado)), Color(col, k))
 
 
 func _id_dueno(p: ProyectilSim) -> String:

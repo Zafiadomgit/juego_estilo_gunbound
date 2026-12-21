@@ -34,6 +34,8 @@ var bloqueado: bool = false
 var ia_pensando: bool = false
 ## Partida online: sin revancha directa y el aviso dice "turno del rival".
 var online: bool = false
+## Cosméticos de cada jugador (v0.7.5): marco, emblema y título en su tarjeta.
+var cosmeticos: Array = [{}, {}]
 
 var _tarjetas: Array[TarjetaJugador] = []
 var _temporizador: Temporizador
@@ -300,6 +302,8 @@ func mostrar_xp(res: Dictionary) -> void:
 	var cad := Textos.t("XP_GANADA", [int(res.get("xp", 0))])
 	if int(res.get("nivel_despues", 0)) > int(res.get("nivel_antes", 0)):
 		cad += "  ·  " + Textos.t("SUBE_NIVEL", [int(res["nivel_despues"])])
+	for h: Dictionary in res.get("retos", []):
+		cad += "\n" + Textos.t("RETO_HECHO", [str(h["texto"]), int(h["xp"])])
 	var liga: Dictionary = res.get("liga", {})
 	if not liga.is_empty():
 		var d := int(liga["cambio"])
@@ -477,12 +481,29 @@ class TarjetaJugador extends Control:
 		Estilo.panel(self, placa, 0, equipo if activo else PixelUI.LATON)
 		# Medallón del retrato, montado sobre el borde de la placa.
 		var c := Vector2(51, size.y / 2.0) if not derecha else Vector2(size.x - 51, size.y / 2.0)
+		var cos: Dictionary = hud.cosmeticos[jugador.id] if jugador.id < hud.cosmeticos.size() else {}
+		# Marco cosmético: anillo de píxeles del metal alrededor del medallón.
+		var marco := Cosmeticos.colores("marco", str(cos.get("marco", "")))
+		if not marco.is_empty():
+			PixelUI.aro(self, c, 54, 45, 1.0, marco[0], marco[0])
 		PixelUI.redondo(self, c, 96, "azul" if jugador.equipo == 0 else "rojo")
 		var id := str(jugador.personaje.get("id", "brasa"))
 		var e2 := DibujoPersonajes.escala_para(id, 58.0)
 		DibujoPersonajes.transformar(self, c + Vector2(0, 26), 0.0, Vector2(e2 * (-1.0 if derecha else 1.0), e2))
 		DibujoPersonajes.dibujar(self, id, t, 35.0, 0.0)
 		draw_set_transform(Vector2.ZERO)
+		# Emblema cosmético: insignia pequeña en la esquina de arriba del medallón.
+		var emblema := str(cos.get("emblema", ""))
+		if emblema != "":
+			var q := c + Vector2(-36 if not derecha else 36, -34)
+			PixelUI.redondo(self, q, 42, str(Cosmeticos.objeto("emblema", emblema).get("cara", "crema")))
+			PixelUI.icono(self, "sello", q)
+		# Título cosmético: debajo de la placa, en latón con contorno de tinta.
+		var titulo := str(cos.get("titulo", ""))
+		if titulo != "":
+			PixelUI.texto(self, hud.fuente, Vector2(placa.position.x + 40, placa.end.y + 20), Cosmeticos.nombre("titulo", titulo),
+					15, PixelUI.LATON_CLARO, placa.size.x - 60,
+					HORIZONTAL_ALIGNMENT_LEFT if not derecha else HORIZONTAL_ALIGNMENT_RIGHT, 4)
 		# Flecha de turno que bota encima del medallón.
 		if activo:
 			var y := -4.0 + roundf(absf(sin(t * 4.0)) * 2.0) * PixelUI.P

@@ -1,399 +1,399 @@
 {
- "temporada": 1,
- "nombre": {
-  "es": "Cielos de Brasa",
-  "en": "Ember Skies"
- },
- "xp_por_nivel": 300,
- "nota": "Pase de temporada solo cosmético: ninguna recompensa cambia la partida. El Pase Dorado aún no se vende (no hay compras en el prototipo).",
- "niveles": [
-  {
-   "nivel": 1,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
+  "temporada": 1,
+  "nombre": {
+    "es": "Cielos de Brasa",
+    "en": "Ember Skies"
   },
-  {
-   "nivel": 2,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 3,
-   "libre": {
-    "tipo": "emblema",
-    "id": "llama",
-    "nombre": {
-     "es": "Llama",
-     "en": "Flame"
+  "xp_por_nivel": 300,
+  "nota": "Pase de temporada solo cosmético: ninguna recompensa cambia la partida. El Pase Dorado aún no se vende (no hay compras en el prototipo). Desde v0.7.5 hay rastros y explosiones que se ven en partida, y las chispas se gastan en la tienda.",
+  "niveles": [
+    {
+      "nivel": 1,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 50
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 2,
+      "libre": {
+        "tipo": "rastro",
+        "id": "chispas"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 3,
+      "libre": {
+        "tipo": "emblema",
+        "id": "llama",
+        "nombre": {
+          "es": "Llama",
+          "en": "Flame"
+        }
+      },
+      "dorado": {
+        "tipo": "aspecto",
+        "campeon": "brasa",
+        "aspecto": "glacial"
+      }
+    },
+    {
+      "nivel": 4,
+      "libre": {
+        "tipo": "titulo",
+        "id": "artillero",
+        "nombre": {
+          "es": "Artillero",
+          "en": "Gunner"
+        }
+      },
+      "dorado": {
+        "tipo": "rastro",
+        "id": "escarcha"
+      }
+    },
+    {
+      "nivel": 5,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 50
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 6,
+      "libre": {
+        "tipo": "aspecto",
+        "campeon": "brasa",
+        "aspecto": "obsidiana"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 7,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 50
+      },
+      "dorado": {
+        "tipo": "marco",
+        "id": "bronce",
+        "nombre": {
+          "es": "Marco de bronce",
+          "en": "Bronze frame"
+        }
+      }
+    },
+    {
+      "nivel": 8,
+      "libre": {
+        "tipo": "emblema",
+        "id": "pluma",
+        "nombre": {
+          "es": "Pluma",
+          "en": "Feather"
+        }
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 9,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 50
+      },
+      "dorado": {
+        "tipo": "aspecto",
+        "campeon": "cirro",
+        "aspecto": "otono"
+      }
+    },
+    {
+      "nivel": 10,
+      "libre": {
+        "tipo": "explosion",
+        "id": "escarcha"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 11,
+      "libre": {
+        "tipo": "titulo",
+        "id": "cazavientos",
+        "nombre": {
+          "es": "Cazavientos",
+          "en": "Windchaser"
+        }
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 12,
+      "libre": {
+        "tipo": "aspecto",
+        "campeon": "cirro",
+        "aspecto": "tormenta"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 13,
+      "libre": {
+        "tipo": "emblema",
+        "id": "bellota",
+        "nombre": {
+          "es": "Bellota",
+          "en": "Acorn"
+        }
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 120
+      }
+    },
+    {
+      "nivel": 14,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 50
+      },
+      "dorado": {
+        "tipo": "marco",
+        "id": "plata",
+        "nombre": {
+          "es": "Marco de plata",
+          "en": "Silver frame"
+        }
+      }
+    },
+    {
+      "nivel": 15,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "aspecto",
+        "campeon": "raiz",
+        "aspecto": "otono"
+      }
+    },
+    {
+      "nivel": 16,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "explosion",
+        "id": "arcana"
+      }
+    },
+    {
+      "nivel": 17,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 18,
+      "libre": {
+        "tipo": "aspecto",
+        "campeon": "raiz",
+        "aspecto": "marea"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 19,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 20,
+      "libre": {
+        "tipo": "rastro",
+        "id": "estrellas"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 21,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "aspecto",
+        "campeon": "lumen",
+        "aspecto": "orquidea"
+      }
+    },
+    {
+      "nivel": 22,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "explosion",
+        "id": "dorada"
+      }
+    },
+    {
+      "nivel": 23,
+      "libre": {
+        "tipo": "emblema",
+        "id": "farol",
+        "nombre": {
+          "es": "Farol",
+          "en": "Lantern"
+        }
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 24,
+      "libre": {
+        "tipo": "aspecto",
+        "campeon": "lumen",
+        "aspecto": "plata"
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 25,
+      "libre": {
+        "tipo": "titulo",
+        "id": "rompecielos",
+        "nombre": {
+          "es": "Rompecielos",
+          "en": "Skybreaker"
+        }
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 26,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 27,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "aspecto",
+        "campeon": "coral",
+        "aspecto": "abisal"
+      }
+    },
+    {
+      "nivel": 28,
+      "libre": {
+        "tipo": "emblema",
+        "id": "concha",
+        "nombre": {
+          "es": "Concha",
+          "en": "Shell"
+        }
+      },
+      "dorado": {
+        "tipo": "marco",
+        "id": "oro",
+        "nombre": {
+          "es": "Marco de oro",
+          "en": "Gold frame"
+        }
+      }
+    },
+    {
+      "nivel": 29,
+      "libre": {
+        "tipo": "chispas",
+        "cantidad": 80
+      },
+      "dorado": {
+        "tipo": "chispas",
+        "cantidad": 180
+      }
+    },
+    {
+      "nivel": 30,
+      "libre": {
+        "tipo": "aspecto",
+        "campeon": "coral",
+        "aspecto": "dorado"
+      },
+      "dorado": {
+        "tipo": "titulo",
+        "id": "leyenda_dorada",
+        "nombre": {
+          "es": "Leyenda dorada",
+          "en": "Golden legend"
+        }
+      }
     }
-   },
-   "dorado": {
-    "tipo": "aspecto",
-    "campeon": "brasa",
-    "aspecto": "glacial"
-   }
-  },
-  {
-   "nivel": 4,
-   "libre": {
-    "tipo": "titulo",
-    "id": "artillero",
-    "nombre": {
-     "es": "Artillero",
-     "en": "Gunner"
-    }
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 5,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 6,
-   "libre": {
-    "tipo": "aspecto",
-    "campeon": "brasa",
-    "aspecto": "obsidiana"
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 7,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "marco",
-    "id": "bronce",
-    "nombre": {
-     "es": "Marco de bronce",
-     "en": "Bronze frame"
-    }
-   }
-  },
-  {
-   "nivel": 8,
-   "libre": {
-    "tipo": "emblema",
-    "id": "pluma",
-    "nombre": {
-     "es": "Pluma",
-     "en": "Feather"
-    }
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 9,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "aspecto",
-    "campeon": "cirro",
-    "aspecto": "otono"
-   }
-  },
-  {
-   "nivel": 10,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 11,
-   "libre": {
-    "tipo": "titulo",
-    "id": "cazavientos",
-    "nombre": {
-     "es": "Cazavientos",
-     "en": "Windchaser"
-    }
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 12,
-   "libre": {
-    "tipo": "aspecto",
-    "campeon": "cirro",
-    "aspecto": "tormenta"
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 13,
-   "libre": {
-    "tipo": "emblema",
-    "id": "bellota",
-    "nombre": {
-     "es": "Bellota",
-     "en": "Acorn"
-    }
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 120
-   }
-  },
-  {
-   "nivel": 14,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 50
-   },
-   "dorado": {
-    "tipo": "marco",
-    "id": "plata",
-    "nombre": {
-     "es": "Marco de plata",
-     "en": "Silver frame"
-    }
-   }
-  },
-  {
-   "nivel": 15,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "aspecto",
-    "campeon": "raiz",
-    "aspecto": "otono"
-   }
-  },
-  {
-   "nivel": 16,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 17,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 18,
-   "libre": {
-    "tipo": "aspecto",
-    "campeon": "raiz",
-    "aspecto": "marea"
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 19,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 20,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 21,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "aspecto",
-    "campeon": "lumen",
-    "aspecto": "orquidea"
-   }
-  },
-  {
-   "nivel": 22,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 23,
-   "libre": {
-    "tipo": "emblema",
-    "id": "farol",
-    "nombre": {
-     "es": "Farol",
-     "en": "Lantern"
-    }
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 24,
-   "libre": {
-    "tipo": "aspecto",
-    "campeon": "lumen",
-    "aspecto": "plata"
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 25,
-   "libre": {
-    "tipo": "titulo",
-    "id": "rompecielos",
-    "nombre": {
-     "es": "Rompecielos",
-     "en": "Skybreaker"
-    }
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 26,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 27,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "aspecto",
-    "campeon": "coral",
-    "aspecto": "abisal"
-   }
-  },
-  {
-   "nivel": 28,
-   "libre": {
-    "tipo": "emblema",
-    "id": "concha",
-    "nombre": {
-     "es": "Concha",
-     "en": "Shell"
-    }
-   },
-   "dorado": {
-    "tipo": "marco",
-    "id": "oro",
-    "nombre": {
-     "es": "Marco de oro",
-     "en": "Gold frame"
-    }
-   }
-  },
-  {
-   "nivel": 29,
-   "libre": {
-    "tipo": "chispas",
-    "cantidad": 80
-   },
-   "dorado": {
-    "tipo": "chispas",
-    "cantidad": 180
-   }
-  },
-  {
-   "nivel": 30,
-   "libre": {
-    "tipo": "aspecto",
-    "campeon": "coral",
-    "aspecto": "dorado"
-   },
-   "dorado": {
-    "tipo": "titulo",
-    "id": "leyenda_dorada",
-    "nombre": {
-     "es": "Leyenda dorada",
-     "en": "Golden legend"
-    }
-   }
-  }
- ]
+  ]
 }

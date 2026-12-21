@@ -129,6 +129,7 @@ func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Fo
 	sala.rival_se_fue.connect(_rival_desconectado)
 	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1,
 			"potenciadores": cfg.get("potenciadores", []),
+			"cosmeticos": cfg.get("cosmeticos", []),
 			"aspectos": cfg.get("aspectos", [])},
 			fuente, negrita)
 
@@ -168,7 +169,7 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	_estadisticas.clear()
 	for j in partida.jugadores:
 		_estadisticas.append({"id": str(j.personaje.get("id", "brasa")), "disparos": 0, "aciertos": 0,
-				"dano": 0, "mayor": 0})
+				"dano": 0, "mayor": 0, "items": 0, "especiales": 0, "ultis": 0, "aciertos_viento": 0})
 	_pausado = false
 	_reiniciar_controles()
 	_construir_escena()
@@ -182,6 +183,19 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 ## Aspecto (skin) de cada jugador. Online llega en la configuración de la sala; en
 ## local, el jugador 1 lleva el suyo, la IA uno al azar y en partidas de dos en el
 ## mismo móvil el segundo también el elegido. Es solo dibujo: no entra en la partida.
+## Cosméticos de cada jugador (v0.7.5). Online vienen de la sala (los del rival,
+## validados); contra la IA, el perfil de este móvil y uno al azar para la IA; con 2
+## jugadores en el mismo móvil, el perfil va con el jugador 1.
+func _estilos_cosmeticos() -> Array:
+	var lista: Array = config.get("cosmeticos", [])
+	if lista.size() == 2:
+		return [Cosmeticos.validar(lista[0]), Cosmeticos.validar(lista[1])]
+	var estilos: Array = [Cosmeticos.perfil(), {}]
+	if _ia:
+		estilos[_ia.id_jugador] = Cosmeticos.para_ia(semilla)
+	return estilos
+
+
 func _aspecto_de(j: JugadorSim) -> String:
 	var pj := str(j.personaje.get("id", "brasa"))
 	var lista: Array = config.get("aspectos", [])
@@ -219,6 +233,7 @@ func _construir_escena() -> void:
 		_personajes.append(r)
 	_efectos = Efectos.new()
 	_efectos.partida = partida
+	_efectos.estilos = _estilos_cosmeticos()
 	_efectos.fuente = _negrita
 	add_child(_efectos)
 	_remate = RemateUlti.new()
@@ -233,6 +248,7 @@ func _construir_escena() -> void:
 	capa_hud.layer = 10
 	add_child(capa_hud)
 	_hud = Hud.new()
+	_hud.cosmeticos = _efectos.estilos
 	capa_hud.add_child(_hud)
 	_hud.nombres = [Textos.t("JUGADOR_N", [1]),
 			Textos.t("IA_NOMBRE") if _ia else Textos.t("JUGADOR_N", [2])]
@@ -517,6 +533,10 @@ func _manejar_eventos(eventos: Array) -> void:
 				_disparo_acerto = false
 				var j := partida.jugadores[int(e["jugador"])]
 				var es_ulti: bool = bool(e.get("ulti", false))
+				if es_ulti:
+					_contar(int(e["jugador"]), "ultis", 1)
+				elif e["especial"]:
+					_contar(int(e["jugador"]), "especiales", 1)
 				var modo: int = Partida.MODO_ULTI if es_ulti else (Partida.MODO_ESPECIAL if e["especial"] else Partida.MODO_NORMAL)
 				var datos := Partida.datos_modo(j, modo)
 				_ulti_de = str(j.personaje.get("id", "")) if es_ulti else ""
@@ -545,7 +565,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				_ultima_explosion = Vector2(e["x"], e["y"])
 				_camara.objetivo = _ultima_explosion
 				var tipo: String = str(e.get("proyectil", "bala"))
-				_efectos.explosion(_ultima_explosion, float(e["radio"]), tipo)
+				_efectos.explosion(_ultima_explosion, float(e["radio"]), tipo, _efectos.estilo(partida.activo, "explosion"))
 				if tipo == "muro":
 					_camara.temblar(6.0)
 					_sonido.sfx("muro", -2.0)
@@ -577,6 +597,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Color.WHITE, 50.0)
 			"item":
 				var j := partida.jugadores[int(e["jugador"])]
+				_contar(j.id, "items", 1)
 				var pos := Vector2(j.x, j.centro_y()) / Fijo.ESCALA
 				match str(e["item"]):
 					"curacion":
@@ -638,6 +659,8 @@ func _manejar_eventos(eventos: Array) -> void:
 					if not _disparo_acerto:
 						_disparo_acerto = true
 						_contar(partida.activo, "aciertos", 1)
+						if absi(partida.viento) >= 7:
+							_contar(partida.activo, "aciertos_viento", 1)
 				_personajes[j.id].golpe()
 				# Si le ha dado una ulti, su final se queda un rato encima del rival.
 				# La cinemática empieza solo si la ulti le da a un rival: primero se ve
@@ -690,6 +713,18 @@ func _sumar_pase(ganador: int) -> void:
 	var yo := _lock.local if _lock else 0
 	var ia := int(_ia.nivel) if _ia else -1
 	var res := PaseBatalla.sumar_partida(ganador == yo, ia, local)
+	# Retos (v0.7.5): solo contra la IA u online. Su XP ya va al pase.
+	if not local and yo < _estadisticas.size():
+		var datos_reto := _estadisticas[yo].duplicate()
+		datos_reto["gano"] = ganador == yo
+		datos_reto["campeon"] = str(partida.jugadores[yo].personaje.get("id", ""))
+		datos_reto["dificil"] = ia == 2 or _lock != null
+		var hechos := Retos.sumar_partida(datos_reto)
+		if not hechos.is_empty():
+			res["retos"] = hechos
+			for h: Dictionary in hechos:
+				res["xp"] = int(res["xp"]) + int(h["xp"])
+			res["nivel_despues"] = PaseBatalla.nivel()
 	if _clasificatoria:
 		res["liga"] = _sumar_liga(ganador)
 	_hud.mostrar_xp(res)

@@ -19,6 +19,14 @@ func _initialize() -> void:
 		_idioma = args[1]
 	DirAccess.make_dir_recursive_absolute(_carpeta)
 	Engine.set_meta("sin_intro", true)
+	# Cosméticos de muestra (v0.7.5), solo en memoria: se ven en los combates.
+	Cosmeticos.sin_disco = true
+	PaseBatalla.sin_disco = true
+	Cosmeticos.cargar()
+	Cosmeticos.comprados.append_array(["rastro:arcoiris", "explosion:confeti", "titulo:rey_viento",
+			"marco:brasa", "emblema:corona"])
+	Cosmeticos.equipados = {"rastro": "arcoiris", "explosion": "confeti", "titulo": "rey_viento",
+			"marco": "brasa", "emblema": "corona"}
 	_main = load("res://escenas/main.tscn").instantiate()
 	root.add_child(_main)
 	# Guion: [frame, acción]. Las acciones llaman a las mismas funciones que los botones.
@@ -134,6 +142,25 @@ func _initialize() -> void:
 			for s in _main.get("_menu").find_children("*", "SelectorPotenciadores", true, false):
 				s.abrir()],
 		[2100, _capturar.bind("21-potenciadores")],
+		# v0.7.5: tienda (con chispas para ver precios en oro y una confirmación) y retos.
+		[2102, func() -> void:
+			for v in root.find_children("*", "Control", true, false):
+				if v is SelectorPotenciadores.VentanaPotenciadores:
+					v.queue_free()
+			PaseBatalla.chispas = 420
+			_main.call("_ir_a", Callable(_main, "_pantalla_tienda"))],
+		[2130, func() -> void:
+			for t in _main.get("_menu").find_children("*", "PantallaTienda", true, false):
+				t.tocar(2)],
+		[2150, _capturar.bind("22-tienda")],
+		[2152, func() -> void:
+			for t in _main.get("_menu").find_children("*", "PantallaTienda", true, false):
+				t.cambiar_categoria("explosion")],
+		[2170, _capturar.bind("23-tienda-explosiones")],
+		[2172, func() -> void: _main.call("_ir_a", Callable(_main, "_pantalla_retos"))],
+		[2200, _capturar.bind("24-retos")],
+		[2202, func() -> void: _main.call("_pantalla_inicio")],
+		[2240, _capturar.bind("25-inicio")],
 	]
 
 
@@ -178,7 +205,7 @@ func _process(_delta: float) -> bool:
 	for paso in _pasos:
 		if paso[0] == _frame:
 			(paso[1] as Callable).call()
-	return _frame > 2110
+	return _frame > 2250
 
 
 func _capturar(nombre: String) -> void:

@@ -535,6 +535,38 @@ CANDADO = [
 ]
 C_CANDADO = {"k": (90, 90, 90, 255), "l": LATON_O, "y": LATON}
 
+BOLSA = [
+	"....kkkk....",
+	"...k....k...",
+	"...k....k...",
+	".bbbbbbbbbb.",
+	"bmmmmmmmmmmb",
+	"bmmmyyyymmmb",
+	"bmmyyddyymmb",
+	"bmmyyddyymmb",
+	"bmmmyyyymmmb",
+	"bmmmmmmmmmmb",
+	"bmmmmmmmmmmb",
+	".bbbbbbbbbb.",
+]
+C_BOLSA = {"k": LATON_O, "b": MADERA_O, "m": LACRE, "y": LATON_C, "d": LATON}
+
+RETOS = [
+	".pppppppppp.",
+	"pPPPPPPPPPPp",
+	".pssssssssp.",
+	".psgsskkkkp.",
+	".psggskkkkp.",
+	".psssssssp..",
+	".psgsskkkkp.",
+	".psggskkkkp.",
+	".pssssssssp.",
+	".psssskkkkp.",
+	"pPPPPPPPPPPp",
+	".pppppppppp.",
+]
+C_RETOS = {"p": PERG_O, "P": PERG_S, "s": PERG_C, "g": (110, 170, 64, 255), "k": TINTA}
+
 CHECK = [
 	"........gg",
 	".......ggg",
@@ -793,6 +825,8 @@ def main() -> None:
 		"calma": icono(CALMA, C_CALMA),
 		"salto": icono_salto(),
 		"dos_jugadores": icono(DOS, C_DOS),
+		"bolsa": icono(BOLSA, C_BOLSA),
+		"retos": icono(RETOS, C_RETOS),
 	}
 	for nombre, im in iconos.items():
 		guardar(im, "icono_" + nombre)

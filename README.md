@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.7.5, tienda de chispas, retos diarios y semanales, rastros, explosiones, títulos, marcos y emblemas en partida:** [`docs/v0.7.5.md`](docs/v0.7.5.md)
 - **v0.7.4, dificultad y ligas en píxel, IA normal más justa:** [`docs/v0.7.4.md`](docs/v0.7.4.md)
 - **v0.7.3, interfaz en píxel-art de pergamino y madera, potenciadores elegibles (salto, espejo, vampiro, calma…), animación de disparo pintada:** [`docs/v0.7.3.md`](docs/v0.7.3.md)
 - **v0.7.2, clasificatoria con ligas y puntos Elo, cinemática de Raíz:** [`docs/v0.7.2.md`](docs/v0.7.2.md)

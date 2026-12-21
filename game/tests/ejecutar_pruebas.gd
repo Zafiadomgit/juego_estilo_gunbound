@@ -62,6 +62,8 @@ func _init() -> void:
 	_probar("Pase: XP por modo, niveles, tope y reclamar", _prueba_pase)
 	_probar("Clasificatoria: puntos Elo, colocación y ligas", _prueba_clasificatoria)
 	_probar("Potenciadores: elegir 3, calma, espejo, vampiro y salto", _prueba_potenciadores)
+	_probar("Tienda: comprar con chispas, equipar y premios del pase", _prueba_tienda)
+	_probar("Retos: 3 diarios y 5 semanales, progreso, XP y cambio de día", _prueba_retos)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -1118,3 +1120,102 @@ func _prueba_clasificatoria() -> String:
 	if Clasificatoria.division(1250) != 0 or Clasificatoria.division(1399) != 2:
 		return "divisiones de Oro: %d / %d" % [Clasificatoria.division(1250), Clasificatoria.division(1399)]
 	return ""
+
+
+## Tienda (v0.7.5): se compra con chispas, no se puede comprar lo del pase ni pasar
+## de saldo, y lo del pase se tiene al reclamarlo.
+func _prueba_tienda() -> String:
+	var copia := [PaseBatalla.xp, PaseBatalla.chispas, PaseBatalla.reclamadas.duplicate()]
+	PaseBatalla.sin_disco = true
+	Cosmeticos.sin_disco = true
+	PaseBatalla.reiniciar()
+	Cosmeticos.reiniciar()
+	var error := ""
+	for cat in Cosmeticos.CATEGORIAS:
+		if Cosmeticos.catalogo(cat).is_empty():
+			error = "la categoría %s está vacía" % cat
+		elif not Cosmeticos.tiene(cat, ""):
+			error = "falta el de serie de " + cat
+	PaseBatalla.chispas = 300
+	if error == "":
+		if not Cosmeticos.comprar("rastro", "humo"):
+			error = "no se pudo comprar el humo"
+		elif PaseBatalla.chispas != 300 - Cosmeticos.precio("rastro", "humo"):
+			error = "no se cobraron las chispas (%d)" % PaseBatalla.chispas
+		elif Cosmeticos.equipado("rastro") != "humo":
+			error = "lo comprado no se equipó"
+		elif Cosmeticos.comprar("rastro", "humo"):
+			error = "se compró dos veces"
+		elif Cosmeticos.comprar("rastro", "arcoiris"):
+			error = "se compró sin chispas suficientes"
+		elif Cosmeticos.comprar("rastro", "chispas"):
+			error = "se pudo comprar un premio del pase"
+		elif Cosmeticos.tiene("rastro", "chispas") or Cosmeticos.equipar("rastro", "chispas"):
+			error = "el premio del pase se tiene sin reclamarlo"
+	if error == "":
+		var n := Cosmeticos.nivel_pase("rastro", "chispas")
+		PaseBatalla.xp = n * PaseBatalla.xp_por_nivel()
+		if n <= 0 or not PaseBatalla.reclamar(n, "libre"):
+			error = "no se pudo reclamar el rastro del pase (nivel %d)" % n
+		elif not Cosmeticos.equipar("rastro", "chispas"):
+			error = "el rastro reclamado no se puede equipar"
+		elif Cosmeticos.validar({"rastro": "inventado", "titulo": "sin_piedad"}) != \
+				{"rastro": "", "explosion": "", "titulo": "sin_piedad", "marco": "", "emblema": ""}:
+			error = "validar no limpia los ids desconocidos"
+	PaseBatalla.xp = copia[0]
+	PaseBatalla.chispas = copia[1]
+	PaseBatalla.reclamadas = copia[2]
+	PaseBatalla.sin_disco = false
+	Cosmeticos.sin_disco = false
+	Cosmeticos._cargado = false
+	return error
+
+
+## Retos (v0.7.5): salen 3 + 5, los mismos para el mismo día, suman, dan XP una
+## sola vez y los diarios se renuevan al cambiar el día (los semanales no).
+func _prueba_retos() -> String:
+	var copia := [PaseBatalla.xp, PaseBatalla.chispas, PaseBatalla.reclamadas.duplicate()]
+	PaseBatalla.sin_disco = true
+	Retos.sin_disco = true
+	PaseBatalla.reiniciar()
+	Retos.dia_forzado = 20454  # Un jueves: el 20455 (viernes) es la misma semana.
+	Retos.reiniciar()
+	var error := ""
+	var activos := Retos.activos()
+	var claves := activos.map(func(r: Dictionary) -> String: return str(r["clave"]))
+	if activos.size() != Retos.DIARIOS + Retos.SEMANALES:
+		error = "hay %d retos activos" % activos.size()
+	elif claves != Retos.activos().map(func(r: Dictionary) -> String: return str(r["clave"])):
+		error = "los retos cambian sin cambiar el día"
+	var mucho := {"gano": true, "campeon": "brasa", "dificil": true, "aciertos": 999, "dano": 99999, "mayor": 999,
+			"items": 99, "especiales": 99, "ultis": 99, "aciertos_viento": 99}
+	if error == "":
+		var hechos := Retos.sumar_partida(mucho)
+		var xp_esperada := 0
+		for r: Dictionary in activos:
+			if Retos.completado(r):
+				xp_esperada += int(r["xp"])
+		if hechos.is_empty():
+			error = "una partida enorme no completó ningún reto"
+		elif PaseBatalla.xp != xp_esperada:
+			error = "XP de retos %d, esperada %d" % [PaseBatalla.xp, xp_esperada]
+		elif not Retos.sumar_partida(mucho).filter(func(h: Dictionary) -> bool: return h["xp"] > 0 and \
+				hechos.any(func(x: Dictionary) -> bool: return x["texto"] == h["texto"])).is_empty():
+			error = "un reto dio XP dos veces"
+	if error == "":
+		var semanales_antes := Retos.completados.filter(func(k: Variant) -> bool: return str(k).begins_with("semanal:"))
+		Retos.dia_forzado = 20455
+		Retos.cargar()
+		if Retos.completados.any(func(k: Variant) -> bool: return str(k).begins_with("diario:")):
+			error = "los diarios no se renovaron al cambiar el día"
+		elif Retos.completados.filter(func(k: Variant) -> bool: return str(k).begins_with("semanal:")) != semanales_antes:
+			error = "los semanales se borraron dentro de la misma semana"
+	Retos.dia_forzado = -1
+	Retos.reiniciar()
+	Retos._cargado = false
+	Retos.sin_disco = false
+	PaseBatalla.xp = copia[0]
+	PaseBatalla.chispas = copia[1]
+	PaseBatalla.reclamadas = copia[2]
+	PaseBatalla.sin_disco = false
+	return error
