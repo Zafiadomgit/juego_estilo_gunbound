@@ -1,8 +1,9 @@
 class_name Escaparate
 extends Control
 ## Isla flotante con los campeones encima (pantalla de inicio y ficha de personaje).
-## Todo dibujado por código con la misma luz que el combate: sol arriba a la derecha,
-## sombreado en dos tonos, contorno de tinta más grueso abajo, hierba y raíces.
+## La roca es la textura pintada de la pradera con la luz del combate encima (sol
+## arriba a la derecha, panza fría y oscura), con hierba, raíces y piezas pintadas
+## del decorado (árbol, ruina, pino, flores...). Si falta el arte, roca lisa.
 
 ## Personajes que se muestran, de izquierda a derecha.
 var ids: Array[String] = []
@@ -20,6 +21,8 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	# La roca pintada se repite a lo largo de la isla.
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	resized.connect(_construir)
 	_construir()
 
@@ -42,7 +45,7 @@ func _construir() -> void:
 		var k := float(i) / n
 		var bulto := sin(k * PI * 3.0 + 0.6) * 5.0 + _rng.randf_range(-1.5, 1.5)
 		# Bordes redondeados: baja un poco en los extremos.
-		var caida := pow(absf(k - 0.5) * 2.0, 6.0) * 18.0
+		var caida := pow(absf(k - 0.5) * 2.0, 5.0) * 34.0
 		_forma_arriba.append(Vector2(x0 + w * k, y_sup + bulto + caida))
 	_forma_abajo = PackedVector2Array()
 	var fondo := size.y * 0.98
@@ -74,94 +77,121 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, flota))
 	_dibujar_isla()
 	_dibujar_personajes()
+	_dibujar_decorado(true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Piezas pintadas de la pradera (v0.6.0) que adornan la isla: [archivo, x (0..1 del
+## ancho de la isla), alto en px a escala 1, delante de los campeones].
+const DECORADO := [
+	["01-arbol", -0.04, 125.0, false], ["09-ruina", 0.9, 80.0, false],
+	["04-arbusto", 0.2, 46.0, false], ["03-pino", 1.03, 110.0, false],
+	["07-roca_musgo", 0.71, 40.0, false], ["06-flores", 0.36, 30.0, false],
+	["11-setas", 0.6, 26.0, false],
+	["05-hierba", 0.0, 34.0, true], ["06-flores", 0.98, 30.0, true], ["08-rocas", 0.52, 18.0, true],
+]
+const ROCA := "res://assets/mapas/pradera/roca.png"
+
+var _texturas: Dictionary = {}
+
+
+func _tex(ruta: String) -> Texture2D:
+	if not _texturas.has(ruta):
+		_texturas[ruta] = load(ruta) if ResourceLoader.exists(ruta) else null
+	return _texturas[ruta]
 
 
 func _dibujar_isla() -> void:
 	var tinta := Paleta.TINTA
 	var cuerpo := PackedVector2Array(_forma_arriba)
 	cuerpo.append_array(_forma_abajo)
-	# Sombra proyectada en el aire (lejos, debajo).
+	var y_sup := size.y * 0.62
+	var fondo := size.y * 0.98
+	# Sombra proyectada en el aire (lejos, debajo), muy suave.
 	var sombra := PackedVector2Array()
 	for p in cuerpo:
-		sombra.append(p + Vector2(10, 14))
-	draw_colored_polygon(sombra, Color(tinta, 0.12))
-	# Contorno oscuro suave (estilo pintado: sin línea de tinta dura).
-	for contorno in Geometry2D.offset_polygon(cuerpo, 3.0):
-		draw_colored_polygon(contorno, Color(tinta, 0.6))
-	# Roca facetada como las islas del fondo: tiras de triángulos entre el borde de
-	# arriba y la panza, cada uno con su tono según mire hacia el sol (arriba a la
-	# derecha) o hacia la sombra.
-	draw_colored_polygon(cuerpo, Paleta.ROCA_SOMBRA)
-	var n := _forma_arriba.size()
-	var sol := Vector2(0.6, -0.8)
-	for i in n - 1:
-		var a := _forma_arriba[i] + Vector2(0, 8)
-		var b := _forma_arriba[i + 1] + Vector2(0, 8)
-		var c1 := _forma_abajo[n - 1 - i]
-		var d := _forma_abajo[n - 2 - i]
-		var medio_a := a.lerp(c1, 0.45 + 0.1 * sin(i * 2.1))
-		var medio_b := b.lerp(d, 0.45 + 0.1 * sin(i * 2.1 + 1.0))
-		for tri in [[a, b, medio_a], [b, medio_b, medio_a], [medio_a, medio_b, c1], [medio_b, d, c1]]:
-			var p0: Vector2 = tri[0]
-			var p1: Vector2 = tri[1]
-			var p2: Vector2 = tri[2]
-			var normal := (p1 - p0).cross(p2 - p0)
-			var lado := (p1 + p2 - p0 * 2.0).normalized()
-			var luz := clampf(0.5 + 0.5 * Vector2(lado.y, -lado.x).dot(sol) * signf(normal) + sin(i * 3.7) * 0.15, 0.0, 1.0)
-			var hondo := clampf((p0.y + p1.y + p2.y) / 3.0 / size.y - 0.62, 0.0, 0.4) * 1.4
-			var tono := Paleta.ROCA_SOMBRA.lerp(Paleta.ROCA, luz).lerp(Paleta.ROCA.lightened(0.15), maxf(luz - 0.7, 0.0) * 2.0)
-			draw_colored_polygon(PackedVector2Array(tri), tono.darkened(hondo))
-	# Panza más oscura y un filo de luz cálida en el lado del sol.
-	var panza := PackedVector2Array()
-	for i in range(_forma_abajo.size()):
-		panza.append(_forma_abajo[i])
-	for i in range(_forma_abajo.size() - 1, -1, -1):
-		panza.append(_forma_abajo[i] + Vector2(0, -10))
-	draw_colored_polygon(panza, Color(tinta, 0.25))
-	for i in range(n / 2, n - 1):
-		var k := float(i - n / 2) / float(n / 2)
-		draw_line(_forma_arriba[i] + Vector2(0, 10), _forma_arriba[i + 1] + Vector2(0, 10),
-				Color(Paleta.ORO_ATARDECER, 0.25 * k), 3.0)
-	# Gemas incrustadas (color de magma, como las vetas del terreno).
-	for g in [Vector2(0.3, 0.8), Vector2(0.62, 0.76), Vector2(0.48, 0.88)]:
-		var p := Vector2(size.x * g.x, size.y * g.y)
-		var gema := PackedVector2Array([p + Vector2(0, -6), p + Vector2(5, 0), p + Vector2(0, 6), p + Vector2(-5, 0)])
-		draw_colored_polygon(gema, Paleta.MAGMA)
-		draw_line(p + Vector2(-1, -3), p + Vector2(2, 0), Paleta.ORO_ATARDECER, 1.5)
-	# Raíces colgando de la panza.
-	for i in range(2, _forma_abajo.size() - 2, 4):
-		var p := _forma_abajo[i]
-		var largo := 14.0 + (i * 7 % 5) * 5.0
-		var vaiven := sin(_t * 1.6 + i) * 2.0
-		draw_polyline(PackedVector2Array([p, p + Vector2(-2 + vaiven, largo * 0.5), p + Vector2(1 + vaiven * 1.5, largo)]),
-				Color("#4A3426"), 2.0)
-	# Hierba: franja de musgo con borde dentado y briznas.
+		sombra.append(p + Vector2(12, 18))
+	draw_colored_polygon(sombra, Color(tinta, 0.08))
+	var roca := _tex(ROCA)
+	if roca == null:
+		draw_colored_polygon(cuerpo, Paleta.ROCA)
+	else:
+		# Roca pintada (la misma textura que el terreno de la pradera), repetida.
+		var uvs := PackedVector2Array()
+		for p in cuerpo:
+			uvs.append(p / 260.0)
+		draw_polygon(cuerpo, PackedColorArray([Color.WHITE]), uvs, roca)
+	# Luz pintada encima: la roca se oscurece y se enfría hacia la panza (luz de cielo
+	# rebotada), y el lado del sol (derecha) queda algo más cálido.
+	var luz := PackedColorArray()
+	for p in cuerpo:
+		var hondo := clampf((p.y - y_sup) / (fondo - y_sup), 0.0, 1.0)
+		var lado := clampf((p.x - size.x * 0.5) / (size.x * ancho_isla * 0.5), -1.0, 1.0)
+		var c := Color("#2A2F4A").lerp(Color("#1C1E33"), hondo)
+		c.a = 0.05 + pow(hondo, 0.8) * 0.72 - maxf(lado, 0.0) * 0.08
+		luz.append(c)
+	draw_polygon(cuerpo, luz)
+	# Filo cálido justo bajo la hierba (la roca recibe el sol de lado).
+	var filo := PackedVector2Array()
+	for p in _forma_arriba:
+		filo.append(p + Vector2(0, 14))
+	for i in range(_forma_arriba.size() - 1, -1, -1):
+		filo.append(_forma_arriba[i] + Vector2(0, 30))
+	var tonos := PackedColorArray()
+	for k in filo.size():
+		tonos.append(Color(Paleta.ORO_ATARDECER, 0.16 if k < _forma_arriba.size() else 0.0))
+	draw_polygon(filo, tonos)
+	# Raíces colgando de la panza: trazos que se afinan, en dos tonos de corteza.
+	for i in range(2, _forma_abajo.size() - 2, 3):
+		var p := _forma_abajo[i] + Vector2(0, -4)
+		var largo := 18.0 + (i * 7 % 5) * 7.0
+		var vaiven := sin(_t * 1.6 + i) * 2.5
+		var a := p + Vector2(-3 + vaiven * 0.5, largo * 0.45)
+		var b := p + Vector2(2 + vaiven, largo)
+		draw_line(p, a, Color("#3B2A20"), 4.0)
+		draw_line(a, b, Color("#3B2A20"), 2.5)
+		draw_line(p + Vector2(1, 0), a + Vector2(1, 0), Color("#6B4B34"), 1.5)
+	# Hierba: franja de musgo con el borde de abajo deshilachado y briznas de dos verdes.
 	var hierba := PackedVector2Array()
 	for p in _forma_arriba:
 		hierba.append(p + Vector2(0, -3))
 	for i in range(_forma_arriba.size() - 1, -1, -1):
 		var p := _forma_arriba[i]
-		hierba.append(p + Vector2(0, 12.0 + (i % 2) * 6.0))
-	var borde_hierba := PackedVector2Array()
-	for p in hierba:
-		borde_hierba.append(p + Vector2(0, 2.5))
-	draw_colored_polygon(borde_hierba, Color(tinta, 0.35))
-	draw_colored_polygon(hierba, Paleta.MUSGO)
+		hierba.append(p + Vector2(0, 10.0 + (i % 3) * 4.0))
+	var verdes := PackedColorArray()
+	for k in hierba.size():
+		verdes.append(Paleta.MUSGO.lightened(0.08) if k < _forma_arriba.size() else Paleta.MUSGO.darkened(0.25))
+	draw_polygon(hierba, verdes)
 	var brillo := PackedVector2Array()
 	for p in _forma_arriba:
 		brillo.append(p + Vector2(0, -2))
-	draw_polyline(brillo, Paleta.MUSGO.lightened(0.35), 3.0)
-	# Brillo dorado del sol en la mitad derecha del césped.
-	draw_polyline(brillo.slice(brillo.size() / 2), Color(Paleta.ORO_ATARDECER, 0.45), 2.0)
-	for i in range(0, _forma_arriba.size() - 1):
-		var a := _forma_arriba[i]
-		for k in 2:
-			var x := a.x + 8.0 + k * 11.0
-			var y := _superficie(x) - 2.0
-			var alto := 6.0 + ((i + k) % 3) * 3.0
-			var vaiven := sin(_t * 2.0 + x * 0.05) * 2.0
-			draw_line(Vector2(x, y), Vector2(x + vaiven, y - alto), Paleta.MUSGO.darkened(0.15), 2.0)
+	draw_polyline(brillo, Color(Paleta.MUSGO.lightened(0.4), 0.8), 2.5)
+	draw_polyline(brillo.slice(brillo.size() / 2), Color(Paleta.ORO_ATARDECER, 0.35), 2.0)
+	_dibujar_decorado(false)
+
+
+## Piezas pintadas de la pradera sobre la isla, con su sombra de contacto. Las de
+## atrás van antes que los campeones y las de delante después.
+func _dibujar_decorado(delante: bool) -> void:
+	var w := size.x * ancho_isla
+	var x0 := (size.x - w) / 2.0
+	var e := escala / 1.45
+	for d in DECORADO:
+		if bool(d[3]) != delante:
+			continue
+		var tex := _tex("res://assets/decorado/pradera/%s.png" % d[0])
+		if tex == null:
+			continue
+		var alto := float(d[2]) * e
+		var tam := tex.get_size() * (alto / tex.get_height())
+		var x := x0 + w * float(d[1])
+		x = clampf(x, x0 + tam.x * 0.15, x0 + w - tam.x * 0.15)
+		var y := _superficie(x) + 4.0
+		DibujoPersonajes.elipse(self, Vector2(x, y - 1.0), Vector2(tam.x * 0.4, 4.0), Color(Paleta.TINTA, 0.18))
+		var vaiven := sin(_t * 1.3 + float(d[1]) * 9.0) * 0.015 if alto > 60.0 else 0.0
+		draw_set_transform(Vector2(x, y + sin(_t * 1.1) * 4.0), vaiven, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-tam.x * 0.5, -tam.y, tam.x, tam.y), false)
+		draw_set_transform(Vector2(0, sin(_t * 1.1) * 4.0))
 
 
 func _dibujar_personajes() -> void:
