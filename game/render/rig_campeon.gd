@@ -98,20 +98,54 @@ static func _textura_luz() -> Texture2D:
 ## mirando a la derecha). `retroceso` (0..1) es el empujón del disparo y `destello`
 ## (0..1) el del golpe recibido. `aspecto` es la skin (ver `Aspectos`).
 static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, angulo: float,
-		destello: float, retroceso: float = 0.0, aspecto: String = "") -> Vector2:
+		destello: float, retroceso: float = 0.0, aspecto: String = "", pose: Dictionary = {}) -> Vector2:
 	_cargar()
 	var c: Dictionary = _datos[id]
 	var escala := float(c["escala"])
-	# Transformación del cuerpo entero (pies como origen), en px de textura.
+	# Estado de la animación que manda quien dibuja (ver PersonajeRender):
+	#   paso: fase de la zancada (radianes, avanza con la distancia recorrida);
+	#   andar: 0..1, cuánto está caminando (se funde al pararse);
+	#   carga: 0..1 mientras se carga la potencia (-1 si no);
+	#   disparo: segundos desde el último disparo (-1 si no hay).
+	var paso := float(pose.get("paso", 0.0))
+	var andar := float(pose.get("andar", 0.0))
+	var carga := maxf(0.0, float(pose.get("carga", -1.0)))
+	var tiro := float(pose.get("disparo", -1.0))
+	var flota: bool = c.get("flota", false)
 	var respiro := sin(t * 2.2)
-	var cuerpo := Transform2D.IDENTITY
+	# Todo esto en px de juego, con los pies como origen.
 	var desplazar := Vector2.ZERO
-	if c.get("flota", false):
-		desplazar.y = (-5.0 + sin(t * 2.6) * 4.0) / escala
+	var giro := -destello * 0.10
+	var estirar := Vector2(1.0 - respiro * 0.008, 1.0 + respiro * 0.014)
+	if flota:
+		desplazar.y = -5.0 + sin(t * 2.6) * 4.0
 	if destello > 0.0:
-		desplazar.x += sin(t * 70.0) * destello * 2.5 / escala
-	cuerpo = Transform2D(-destello * 0.10, Vector2(escala * (1.0 - respiro * 0.008),
-			escala * (1.0 + respiro * 0.014)), 0.0, desplazar * escala)
+		desplazar.x += sin(t * 70.0) * destello * 2.5
+	# Caminar: el cuerpo sube en cada paso (más bajo al apoyar), se balancea y se
+	# inclina hacia delante. Los que flotan solo se inclinan y aletean más.
+	if andar > 0.0:
+		var bote := absf(sin(paso))
+		if flota:
+			giro += 0.10 * andar
+			desplazar.y += -sin(paso * 0.5) * 2.0 * andar
+		else:
+			desplazar.y -= bote * 2.6 * andar
+			giro += (0.05 + sin(paso) * 0.035) * andar
+			estirar *= Vector2(1.0 + (1.0 - bote) * 0.03 * andar, 1.0 - (1.0 - bote) * 0.04 * andar)
+	# Cargar el tiro: se agacha y se echa atrás; tiembla al acercarse al máximo.
+	if carga > 0.0:
+		estirar *= Vector2(1.0 + carga * 0.05, 1.0 - carga * 0.08)
+		giro -= carga * 0.07
+		if carga > 0.7:
+			desplazar.x += sin(t * 55.0) * (carga - 0.7) * 3.0
+	# Disparo: culatazo con muelle (se va hacia atrás, se estira y vuelve rebotando).
+	if tiro >= 0.0 and tiro < 0.9:
+		var muelle := exp(-tiro * 5.0) * cos(tiro * 10.0)
+		desplazar.x -= muelle * 10.0
+		desplazar.y -= maxf(0.0, muelle) * 2.0
+		giro -= muelle * 0.16
+		estirar *= Vector2(1.0 - muelle * 0.08, 1.0 + muelle * 0.12)
+	var cuerpo := Transform2D(giro, estirar * escala, 0.0, desplazar)
 	var brillo := 1.0 + destello * 0.6
 	var color := Color(brillo, brillo * (1.0 - destello * 0.2), brillo * (1.0 - destello * 0.25))
 	var boca := Vector2(0, -40)
@@ -120,7 +154,11 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 		var pos := Vector2(float(capa["pos"][0]), float(capa["pos"][1]))
 		var local := _movimiento(capa, t, angulo, retroceso)
 		ci.draw_set_transform_matrix(base * cuerpo * local)
-		ci.draw_texture(tex, pos, color)
+		var banda := _banda_piernas(id, capa)
+		if banda > 0.0 and andar > 0.01:
+			_dibujar_con_piernas(ci, tex, pos, color, banda, paso, andar)
+		else:
+			ci.draw_texture(tex, pos, color)
 		if str(capa["tipo"]) == "arma" and capa.has("boca"):
 			var b := Vector2(float(capa["boca"][0]), float(capa["boca"][1]))
 			boca = cuerpo * local * b
@@ -133,6 +171,62 @@ static func dibujar(ci: CanvasItem, base: Transform2D, id: String, t: float, ang
 				Vector2(r, r) * 3.0), false, Color(1, 1, 1, 0.55 + 0.15 * sin(t * 3.3)))
 	ci.draw_set_transform_matrix(base)
 	return boca
+
+
+## Qué fracción (desde abajo) de la capa son piernas que se mueven al andar; 0 = nada.
+const PIERNAS := {"brasa": 0.42, "cirro": 0.30, "raiz": 0.36}
+## Altura del paso y vaivén del pie, en px de textura.
+const ALZA := 16.0
+const VAIVEN := 12.0
+
+
+static func _banda_piernas(id: String, capa: Dictionary) -> float:
+	var tipo := str(capa["tipo"])
+	if tipo == "cuerpo":
+		return float(PIERNAS.get(id, 0.0))
+	if str(capa["textura"]).ends_with("patas.png") and id == "coral":
+		return 1.0
+	return 0.0
+
+
+## Dibuja la capa como una malla y mueve sus pies: la mitad trasera y la delantera
+## levantan el pie por turnos (fase `paso`) y lo adelantan/atrasan. Lo de encima de la
+## banda de piernas no se toca, y el centro se estira suave para que no haya cortes.
+static func _dibujar_con_piernas(ci: CanvasItem, tex: Texture2D, pos: Vector2, color: Color,
+		banda: float, paso: float, andar: float) -> void:
+	var tam := tex.get_size()
+	const COLS := 8
+	const FILAS := 5
+	# Filas: una para el tronco (sin deformar) y el resto repartidas en la banda.
+	var vs: Array[float] = [0.0]
+	for i in FILAS:
+		vs.append(1.0 - banda + banda * float(i) / float(FILAS - 1))
+	var alza_t := maxf(0.0, sin(paso))
+	var alza_d := maxf(0.0, -sin(paso))
+	var colores := PackedColorArray([color, color, color, color])
+	var malla: Array = []
+	for fila in vs.size():
+		var v: float = vs[fila]
+		var peso := clampf((v - (1.0 - banda)) / banda, 0.0, 1.0)
+		peso = peso * peso * (3.0 - 2.0 * peso) * andar
+		var linea := PackedVector2Array()
+		for col in COLS + 1:
+			var u := float(col) / COLS
+			# 0 = pie trasero, 1 = delantero, con transición suave en el centro.
+			var lado := clampf((u - 0.5) / 0.16, -1.0, 1.0) * 0.5 + 0.5
+			var alza := lerpf(alza_t, alza_d, lado)
+			var vaiven := lerpf(cos(paso), -cos(paso), lado)
+			linea.append(pos + Vector2(u, v) * tam + Vector2(vaiven * VAIVEN, -alza * ALZA) * peso)
+		malla.append(linea)
+	for fila in vs.size() - 1:
+		var a: PackedVector2Array = malla[fila]
+		var b: PackedVector2Array = malla[fila + 1]
+		for col in COLS:
+			var u0 := float(col) / COLS
+			var u1 := float(col + 1) / COLS
+			ci.draw_primitive(PackedVector2Array([a[col], a[col + 1], b[col + 1], b[col]]), colores,
+					PackedVector2Array([Vector2(u0, vs[fila]), Vector2(u1, vs[fila]),
+					Vector2(u1, vs[fila + 1]), Vector2(u0, vs[fila + 1])]), tex)
 
 
 ## Transformación propia de una capa (giro alrededor de su pivote), en px de textura.
@@ -151,8 +245,9 @@ static func _movimiento(capa: Dictionary, t: float, angulo: float, retroceso: fl
 			var grados := (angulo - float(capa.get("angulo", 0.0))) * float(capa.get("factor", 1.0))
 			grados = clampf(grados, float(rango[0]), float(rango[1]))
 			giro = -deg_to_rad(grados)
-			# Retroceso: hacia atrás a lo largo del cañón.
-			mover = Vector2(-cos(giro), -sin(giro)) * retroceso * 16.0
+			# Retroceso: hacia atrás a lo largo del cañón, y la boca salta hacia arriba.
+			mover = Vector2(-cos(giro), -sin(giro)) * retroceso * 30.0
+			giro -= retroceso * 0.3
 		"cabeza":
 			giro = sin(t * 1.9) * 0.03 - retroceso * 0.12
 			mover = Vector2(0, sin(t * 2.2 + 0.6) * 1.5)

@@ -406,6 +406,9 @@ func _process(_delta: float) -> void:
 		_hud.potencia_cargando = _potencia if _cargando else -1
 		_hud.bloqueado = false
 		_hud.ia_pensando = false
+	# El campeón activo se agacha mientras carga la potencia.
+	for r in _personajes:
+		r.carga = _hud.potencia_cargando / 100.0 if r.es_activo and _hud.potencia_cargando >= 0 else -1.0
 	# Objetivo de la cámara según la fase.
 	match partida.fase:
 		Partida.Fase.APUNTAR:

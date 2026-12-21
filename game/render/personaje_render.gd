@@ -22,6 +22,20 @@ var _derribo: float = -1.0
 ## Si cayó para no levantarse (KO).
 var _ko: bool = false
 
+## Caminar: fase de la zancada, cuánto camina (0..1) y tiempo sin moverse.
+var _paso: float = 0.0
+var _andar: float = 0.0
+var _quieto: float = 1.0
+var _x_anterior: float = NAN
+## Segundos desde el último disparo (-1 = ninguno reciente).
+var _desde_disparo: float = -1.0
+## Potencia que se está cargando (0..1), o -1. La pone la escena de juego.
+var carga: float = -1.0
+## Polvo de las pisadas, en coordenadas del mundo: {pos, t}.
+var _polvo: Array[Dictionary] = []
+
+## Px de juego que avanza el campeón en una zancada completa (dos pasos).
+const ZANCADA := 30.0
 const CAIDA := 0.35
 const TUMBADO := 1.5
 const LEVANTARSE := 0.45
@@ -43,12 +57,13 @@ func derribar(ko: bool) -> void:
 ## Retroceso del arma al disparar (el fogonazo lo dibuja `Efectos`).
 func disparo() -> void:
 	_retroceso = 1.0
+	_desde_disparo = 0.0
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_destello = maxf(0.0, _destello - delta * 3.0)
-	_retroceso = maxf(0.0, _retroceso - delta * 4.0)
+	_retroceso = maxf(0.0, _retroceso - delta * 2.8)
 	if _derribo >= 0.0:
 		_derribo += delta
 		if not _ko and _derribo > CAIDA + TUMBADO + LEVANTARSE:
@@ -56,9 +71,39 @@ func _process(delta: float) -> void:
 	# En KO el campeón se apaga a gris poco a poco (tinta todo su dibujo).
 	var gris := clampf((_derribo - CAIDA) / 0.6, 0.0, 1.0) if _ko else 0.0
 	self_modulate = Color.WHITE.lerp(Color(0.62, 0.6, 0.68, 0.92), gris)
+	if _desde_disparo >= 0.0:
+		_desde_disparo += delta
+		if _desde_disparo > 1.0:
+			_desde_disparo = -1.0
 	if jugador:
 		position = Vector2(jugador.x, jugador.y) / Fijo.ESCALA
+		_animar_paso(delta)
+	for p in _polvo:
+		p["t"] = float(p["t"]) + delta
+	_polvo = _polvo.filter(func(p: Dictionary) -> bool: return float(p["t"]) < 0.45)
 	queue_redraw()
+
+
+## La zancada avanza con la distancia andada (no con el tiempo), así los pies no
+## patinan; al pararse, las piernas vuelven a su sitio poco a poco.
+func _animar_paso(delta: float) -> void:
+	if is_nan(_x_anterior):
+		_x_anterior = position.x
+	var dx := absf(position.x - _x_anterior)
+	_x_anterior = position.x
+	if dx > 0.05 and dx < 20.0 and not jugador.cayendo and jugador.vivo:
+		var antes := sin(_paso)
+		_paso += dx / ZANCADA * TAU
+		_quieto = 0.0
+		# Cada vez que un pie apoya (cambia el signo), una nube de polvo.
+		if signf(antes) != signf(sin(_paso)):
+			_polvo.append({"pos": position + Vector2(-8.0 * float(jugador.mirando), 0), "t": 0.0})
+	else:
+		_quieto += delta
+	_andar = move_toward(_andar, 1.0 if _quieto < 0.12 else 0.0, delta * 7.0)
+	if _andar <= 0.0:
+		# Parado: la siguiente vez empieza con el pie trasero.
+		_paso = 0.0
 
 
 func _draw() -> void:
@@ -68,6 +113,13 @@ func _draw() -> void:
 	# Sombra en el suelo (no se voltea).
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_elipse(Vector2(0, 1), Vector2(22, 5), Color(Paleta.ROCA_SOMBRA, 0.35))
+	for p in _polvo:
+		var k := float(p["t"]) / 0.45
+		var c: Vector2 = p["pos"] - position
+		for i in 3:
+			var lado := float(i - 1)
+			draw_circle(c + Vector2(lado * (4.0 + k * 10.0), -2.0 - k * 6.0 - absf(lado) * 1.0),
+					2.5 + k * 4.0, Color(0.86, 0.8, 0.7, 0.55 * (1.0 - k)))
 	var id: String = str(jugador.personaje.get("id", "brasa"))
 	if not jugador.vivo and not _ko:
 		# Muerto sin haber visto la caída (p. ej. al cargar): directamente tumbado.
@@ -79,8 +131,9 @@ func _draw() -> void:
 		return
 	DibujoPersonajes.transformar(self, Vector2.ZERO, 0.0, Vector2(m, 1.0))
 	# El retroceso se suaviza con una curva: golpe seco y vuelta lenta.
+	var pose := {"paso": _paso, "andar": _andar, "carga": carga, "disparo": _desde_disparo}
 	var boca := DibujoPersonajes.dibujar(self, id, _t, float(jugador.angulo), _destello, m,
-			_retroceso * _retroceso, aspecto)
+			_retroceso * _retroceso, aspecto, pose)
 	boca_mundo = position + Vector2(boca.x * m, boca.y)
 	var rad := deg_to_rad(float(jugador.angulo))
 	var direccion := Vector2(cos(rad), -sin(rad))
