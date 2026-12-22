@@ -8,6 +8,11 @@ var objetivo: Vector2 = Vector2.ZERO
 ## Mientras el jugador arrastra, la cámara deja de seguir el objetivo.
 var siguiendo: bool = true
 var _temblor: float = 0.0
+## Zoom según el momento (v0.8): cerca al apuntar, abierto en vuelo, medio en el impacto.
+const ZOOM_APUNTAR := 1.35
+const ZOOM_VUELO := 1.0
+const ZOOM_IMPACTO := 1.22
+var zoom_objetivo: float = ZOOM_APUNTAR
 var _rng := RandomNumberGenerator.new()
 
 
@@ -16,7 +21,7 @@ func configurar(ancho_mapa: int, alto_mapa: int) -> void:
 	limit_right = ancho_mapa + 200
 	limit_top = -500
 	limit_bottom = alto_mapa + 60
-	zoom = Vector2(1.08, 1.08)
+	zoom = Vector2(ZOOM_APUNTAR, ZOOM_APUNTAR)
 	position_smoothing_enabled = true
 	position_smoothing_speed = 4.0
 
@@ -33,6 +38,7 @@ func volver_a_seguir() -> void:
 func _process(delta: float) -> void:
 	if siguiendo:
 		position = objetivo
+	zoom = zoom.lerp(Vector2(zoom_objetivo, zoom_objetivo), minf(1.0, delta * 3.5))
 	_temblor = maxf(0.0, _temblor - delta * 30.0)
 	offset = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _temblor
 

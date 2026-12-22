@@ -30,6 +30,10 @@ var _lock: Lockstep = null
 var _fin_online: bool = false
 ## Ticks seguidos esperando entradas del rival.
 var _espera: int = 0
+## Ticks que la partida se queda congelada tras un golpe (v0.8). Solo retrasa el
+## siguiente paso: la simulación no cambia.
+var _frenazo: int = 0
+var _rastro: RastroTiro
 ## La experiencia del pase ya se sumó en esta partida (una sola vez).
 var _pase_sumado: bool = false
 ## Partida online clasificatoria (v0.7.2): cuenta para la liga. Puntos del rival al
@@ -261,6 +265,10 @@ func _construir_escena() -> void:
 		r.aspecto = _aspecto_de(j)
 		add_child(r)
 		_personajes.append(r)
+	_frenazo = 0
+	_rastro = RastroTiro.new()
+	_rastro.fuente = _negrita
+	add_child(_rastro)
 	_efectos = Efectos.new()
 	_efectos.partida = partida
 	_efectos.estilos = _estilos_cosmeticos()
@@ -334,6 +342,9 @@ func _terminar_carga() -> void:
 func _physics_process(_delta: float) -> void:
 	if partida == null or _pausado or _esperando_cinematica():
 		return
+	if _frenazo > 0:
+		_frenazo -= 1
+		return
 	if _lock:
 		_paso_online()
 		return
@@ -347,6 +358,7 @@ func _physics_process(_delta: float) -> void:
 		registro.append([partida.tick + 1, entrada])
 	var eventos := partida.paso(entrada)
 	_manejar_eventos(eventos)
+	_rastro.registrar(partida)
 
 
 ## Un tick online: si apunta el rival, solo se avanza con sus entradas confirmadas;
@@ -381,12 +393,13 @@ func _paso_online() -> void:
 			if e["tipo"] == "turno":
 				_sala.enviar("control", _lock.control_local(int(e["turno"]), partida.hash_estado()))
 		_manejar_eventos(eventos)
+		_rastro.registrar(partida)
 		if _lock.desincronizado and not _fin_online:
 			_fin_online = true
 			_hud.mostrar_fin(Textos.t("DESINCRONIZADO"), _estadisticas, -1, partida.turno)
 			return
 		# Solo se recupera atraso cuando apunta el rival (los ticks locales van a 60/s).
-		if era_local or partida.fase != Partida.Fase.APUNTAR or _lock.confirmado_rival < partida.tick + 2:
+		if _frenazo > 0 or era_local or partida.fase != Partida.Fase.APUNTAR or _lock.confirmado_rival < partida.tick + 2:
 			return
 
 
@@ -480,6 +493,8 @@ func _process(_delta: float) -> void:
 		_hud.potencia_cargando = _potencia if _cargando else -1
 		_hud.bloqueado = false
 		_hud.ia_pensando = false
+	# El tiro anterior solo lo ve quien está apuntando en este móvil.
+	_rastro.mostrar = j.id if partida.fase == Partida.Fase.APUNTAR and not _turno_ia() and not _turno_remoto() else -1
 	# El campeón activo se agacha mientras carga la potencia.
 	for r in _personajes:
 		r.carga = _hud.potencia_cargando / 100.0 if r.es_activo and _hud.potencia_cargando >= 0 else -1.0
@@ -487,13 +502,15 @@ func _process(_delta: float) -> void:
 	match partida.fase:
 		Partida.Fase.APUNTAR:
 			_camara.objetivo = Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -60)
+			_camara.zoom_objetivo = Camara.ZOOM_APUNTAR
 		Partida.Fase.VUELO:
+			_camara.zoom_objetivo = Camara.ZOOM_VUELO
 			for p in partida.proyectiles:
 				if p.activo:
 					_camara.objetivo = Vector2(p.x, p.y) / Fijo.ESCALA
 					break
 		_:
-			pass
+			_camara.zoom_objetivo = Camara.ZOOM_IMPACTO
 
 
 ## Con la cinemática en pantalla la partida avanza por detrás (el proyectil vuela e
@@ -586,6 +603,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				_efectos.fogonazo(figura.boca_mundo, Vector2(cos(rad) * j.mirando, -sin(rad)),
 						DibujoPersonajes.color_principal(str(j.personaje.get("id", "brasa"))))
 				_cine_hecha = false
+				_rastro.empezar(j.id, j.angulo, int(e.get("potencia", 0)), figura.boca_mundo)
 				if es_ulti:
 					# La ulti se anuncia: nombre en grande, destello y temblor.
 					_hud.mostrar_banner("¡%s!" % Textos.nombre_ataque(datos).to_upper())
@@ -603,6 +621,8 @@ func _manejar_eventos(eventos: Array) -> void:
 			"explosion":
 				_ultima_explosion = Vector2(e["x"], e["y"])
 				_camara.objetivo = _ultima_explosion
+				_rastro.impacto(_ultima_explosion)
+				_frenazo = maxi(_frenazo, 6 if e.get("ulti", false) else 3)
 				var tipo: String = str(e.get("proyectil", "bala"))
 				_efectos.explosion(_ultima_explosion, float(e["radio"]), tipo, _efectos.estilo(partida.activo, "explosion"))
 				if tipo == "muro":
@@ -714,7 +734,10 @@ func _manejar_eventos(eventos: Array) -> void:
 						_lanzar_remate(_personajes[j.id], _ulti_de)
 						_personajes[j.id].derribar(not j.vivo)
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -50),
-						"-%d" % int(e["cantidad"]), Paleta.CORAL)
+						"-%d" % int(e["cantidad"]), Paleta.CORAL, clampi(30 + int(e["cantidad"]) / 8, 32, 64))
+				# Cuanto más fuerte el golpe, más se congela y tiembla (v0.8).
+				_frenazo = maxi(_frenazo, clampi(int(e["cantidad"]) / 25, 4, 12))
+				_camara.temblar(minf(26.0, 8.0 + int(e["cantidad"]) / 14.0))
 				_sonido.sfx("dano", -4.0)
 			"muerte":
 				var j := partida.jugadores[int(e["jugador"])]

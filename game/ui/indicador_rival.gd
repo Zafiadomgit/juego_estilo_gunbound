@@ -47,5 +47,5 @@ func _draw() -> void:
 				borde + dir * 24.0 - lado * 16.0])
 		draw_colored_polygon(punta, PixelUI.TINTA)
 		var metros := roundi(absf(j.x - activo.x) / float(Fijo.ESCALA) / PIXELES_POR_METRO)
-		PixelUI.texto(self, fuente, borde + Vector2(-50, 56), "%d m" % metros, 28,
+		PixelUI.texto(self, fuente, borde + Vector2(-50, -36), "%d m" % metros, 28,
 				PixelUI.PERGAMINO_CLARO, 100.0, HORIZONTAL_ALIGNMENT_CENTER)
