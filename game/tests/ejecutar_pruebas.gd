@@ -61,6 +61,7 @@ func _init() -> void:
 	_probar("Cinemáticas: vídeos y ajuste siempre / 1ª vez / nunca", _prueba_cinematicas)
 	_probar("Pase: XP por modo, niveles, tope y reclamar", _prueba_pase)
 	_probar("Clasificatoria: puntos Elo, colocación y ligas", _prueba_clasificatoria)
+	_probar("Online: un paquete perdido se puede volver a pedir", _prueba_reenvio)
 	_probar("Potenciadores: elegir 3, calma, espejo, vampiro y salto", _prueba_potenciadores)
 	_probar("Tienda: comprar con chispas, equipar y premios del pase", _prueba_tienda)
 	_probar("Retos: 3 diarios y 5 semanales, progreso, XP y cambio de día", _prueba_retos)
@@ -1096,6 +1097,28 @@ func _prueba_pase() -> String:
 	PaseBatalla.dorado = copia[2]
 	PaseBatalla.reclamadas = copia[3]
 	return error
+
+
+## Si se pierde un paquete, el receptor no avanza hasta que se lo repiten; los
+## paquetes repetidos o desordenados no estropean nada.
+func _prueba_reenvio() -> String:
+	var emisor := Lockstep.new(0)
+	var receptor := Lockstep.new(1)
+	var paquetes: Array = []
+	for t in range(1, 19):
+		var p := emisor.registrar_local(t, {"mover": 1} if t == 8 else {}, true)
+		if not p.is_empty():
+			paquetes.append(p)
+	receptor.recibir_paquete(paquetes[0])
+	receptor.recibir_paquete(paquetes[2])  # el segundo se pierde
+	if receptor.confirmado_rival != 6:
+		return "avanzó con un hueco: %d" % receptor.confirmado_rival
+	for p: Dictionary in emisor.paquetes_desde(receptor.confirmado_rival + 1):
+		receptor.recibir_paquete(p)
+	receptor.recibir_paquete(paquetes[0])  # repetido
+	if receptor.confirmado_rival != 18 or not receptor._entradas_rival.has(8):
+		return "no se recuperó: %d" % receptor.confirmado_rival
+	return ""
 
 
 ## Clasificatoria (v0.7.2): ganar a alguien mejor da más que a alguien peor, perder

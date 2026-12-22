@@ -14,6 +14,8 @@ class_name Clasificatoria
 ## publicar hay que moverlo a Supabase y validar el resultado en el servidor (ver
 ## docs/clasificatoria.md): en local se puede trucar.
 
+## Apagada hasta que el servidor valide los resultados (hoy se pueden trucar).
+const ACTIVA := false
 const RUTA := "user://clasificatoria.cfg"
 const INICIAL := 1000
 const PARTIDAS_COLOCACION := 10

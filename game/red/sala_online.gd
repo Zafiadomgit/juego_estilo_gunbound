@@ -17,6 +17,7 @@ extends Node
 ## Durante la partida:
 ##   "entradas" {hasta, entradas}   (Lockstep)
 ##   "control"  {turno, hash}
+##   "reenviar" {desde}              (me faltan entradas desde ese tick)
 ##   "adios"    {}                  (se rinde o sale)
 
 signal estado(texto: String)
@@ -24,6 +25,8 @@ signal estado(texto: String)
 signal empezar(config: Dictionary)
 signal mensaje_partida(evento: String, datos: Dictionary)
 signal rival_se_fue
+## Se cayó MI conexión a mitad de partida (no es una victoria).
+signal conexion_perdida
 signal fallo(motivo: String)
 
 const PREFIJO := "skyfire:"
@@ -66,7 +69,7 @@ func _init() -> void:
 	rt.conectado.connect(_al_conectar)
 	rt.desconectado.connect(func(motivo: String) -> void:
 		if en_partida:
-			rival_se_fue.emit()
+			conexion_perdida.emit()
 		fallo.emit(Textos.t("ONLINE_SIN_CONEXION") + " (" + motivo + ")"))
 	rt.unido.connect(_al_unirse)
 	rt.error_canal.connect(func(canal: String, motivo: String) -> void:

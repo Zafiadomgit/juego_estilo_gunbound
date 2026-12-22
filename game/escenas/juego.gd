@@ -12,6 +12,10 @@ signal salir_al_menu
 
 const TICKS_REPETICION_ANGULO := 3
 const POTENCIA_POR_TICK := 1
+## Online, en ticks de física (60/s): cada cuánto se piden las entradas que faltan y
+## cuánto se espera al rival antes de anular la partida.
+const TICKS_PEDIR_REENVIO := 120
+const TICKS_LIMITE_ESPERA := 60 * 30
 
 var partida: Partida
 var semilla: int = 0
@@ -24,6 +28,8 @@ var _pausado: bool = false
 var _sala: SalaOnline = null
 var _lock: Lockstep = null
 var _fin_online: bool = false
+## Ticks seguidos esperando entradas del rival.
+var _espera: int = 0
 ## La experiencia del pase ya se sumó en esta partida (una sola vez).
 var _pase_sumado: bool = false
 ## Partida online clasificatoria (v0.7.2): cuenta para la liga. Puntos del rival al
@@ -122,11 +128,13 @@ func iniciar_online(sala: SalaOnline, cfg: Dictionary, fuente: Font, negrita: Fo
 	_sala = sala
 	_lock = Lockstep.new(int(cfg["local"]))
 	_fin_online = false
+	_espera = 0
 	_clasificatoria = bool(cfg.get("clasificatoria", false))
 	_puntos_rival = int(cfg.get("puntos_rival", Clasificatoria.INICIAL))
 	_liga_sumada = false
 	sala.mensaje_partida.connect(_mensaje_online)
 	sala.rival_se_fue.connect(_rival_desconectado)
+	sala.conexion_perdida.connect(_anular_online.bind("CONEXION_PERDIDA"))
 	iniciar(int(cfg["semilla"]), {"mapa": cfg["mapa"], "personajes": cfg["personajes"], "ia": -1,
 			"potenciadores": cfg.get("potenciadores", []),
 			"cosmeticos": cfg.get("cosmeticos", []),
@@ -140,14 +148,36 @@ func _mensaje_online(evento: String, datos: Dictionary) -> void:
 			_lock.recibir_paquete(datos)
 		"control":
 			_lock.recibir_control(datos)
+		"reenviar":
+			for paquete in _lock.paquetes_desde(int(datos.get("desde", 0))):
+				_sala.enviar("entradas", paquete)
 
 
 func _rival_desconectado() -> void:
-	if _fin_online or partida == null:
+	if _fin_online or partida == null or partida.fase == Partida.Fase.FIN:
 		return
 	_fin_online = true
 	_hud.mostrar_fin(Textos.t("RIVAL_SE_FUE"), _estadisticas, _lock.local, partida.turno)
 	_sumar_pase(_lock.local)
+
+
+## Termina la partida online sin ganador ni premios (mi conexión cayó o el rival no
+## responde: no se puede saber de quién es la culpa).
+func _anular_online(motivo: String) -> void:
+	if _fin_online or partida == null or partida.fase == Partida.Fase.FIN:
+		return
+	_fin_online = true
+	_hud.mostrar_fin(Textos.t(motivo), _estadisticas, -1, partida.turno)
+
+
+## Un tick más sin entradas del rival: avisa, pide las que falten y, al límite, anula.
+func _esperar_rival() -> void:
+	_espera += 1
+	if _espera >= TICKS_LIMITE_ESPERA:
+		_anular_online("RIVAL_SIN_RESPUESTA")
+	elif _espera % TICKS_PEDIR_REENVIO == 0:
+		_hud.mostrar_banner(Textos.t("ESPERANDO_RIVAL"))
+		_sala.enviar("reenviar", {"desde": _lock.confirmado_rival + 1})
 
 
 func _exit_tree() -> void:
@@ -174,7 +204,7 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	_reiniciar_controles()
 	_construir_escena()
 	_sonido.musica(str(partida.mapa.get("musica", "res://assets/audio/music/village.ogg")))
-	if not Config.tutorial_visto:
+	if not Config.tutorial_visto and _lock == null:
 		mostrar_tutorial.call_deferred()
 	# Eventos del primer turno (los generó Partida.nueva).
 	_manejar_eventos([{"tipo": "turno", "jugador": partida.activo, "turno": 1, "viento": partida.viento}])
@@ -247,6 +277,10 @@ func _construir_escena() -> void:
 	var capa_hud := CanvasLayer.new()
 	capa_hud.layer = 10
 	add_child(capa_hud)
+	var indicador := IndicadorRival.new()
+	indicador.juego = self
+	indicador.fuente = _negrita
+	capa_hud.add_child(indicador)
 	_hud = Hud.new()
 	_hud.cosmeticos = _efectos.estilos
 	capa_hud.add_child(_hud)
@@ -322,8 +356,13 @@ func _paso_online() -> void:
 		return
 	# Si la red va por detrás, se recupera haciendo hasta 4 ticks seguidos.
 	for vuelta in 4:
-		if not _lock.puede_avanzar(partida) or _esperando_cinematica():
+		if _esperando_cinematica():
 			return
+		if not _lock.puede_avanzar(partida):
+			if vuelta == 0:
+				_esperar_rival()
+			return
+		_espera = 0
 		var era_local := _lock.turno_local(partida)
 		var entrada: Dictionary = {}
 		if era_local:
