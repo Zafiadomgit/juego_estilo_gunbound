@@ -6,7 +6,7 @@ extends Node
 
 const SFX := {
 	"disparo": "res://assets/audio/sfx_cc0/disparo.ogg",
-	"especial": "res://assets/audio/sfx/magic.ogg",
+	"especial": "res://assets/audio/sfx_cc0/especial.ogg",
 	"explosion": "res://assets/audio/sfx_cc0/impacto.ogg",
 	"dano": "res://assets/audio/sfx_cc0/golpe.ogg",
 	"muerte": "res://assets/audio/sfx_cc0/muerte.ogg",
@@ -16,16 +16,16 @@ const SFX := {
 	"impacto_ulti": "res://assets/audio/sfx_cc0/impacto_ulti.ogg",
 	"ulti_lista": "res://assets/audio/sfx_cc0/ulti_lista.ogg",
 	"paso": "res://assets/audio/sfx/step.ogg",
-	"click": "res://assets/audio/sfx/click.ogg",
-	"turno": "res://assets/audio/sfx/level.ogg",
-	"curacion": "res://assets/audio/sfx/heal.ogg",
-	"escudo": "res://assets/audio/sfx/shield.ogg",
-	"doble": "res://assets/audio/sfx/loot.ogg",
-	"rafaga": "res://assets/audio/sfx/shoot2.ogg",
-	"semilla": "res://assets/audio/sfx/shoot3.ogg",
-	"muro": "res://assets/audio/sfx/hit3.ogg",
-	"bloqueado": "res://assets/audio/sfx/hit2.ogg",
-	"rebote": "res://assets/audio/sfx/click.ogg",
+	"click": "res://assets/audio/sfx_cc0/click.ogg",
+	"turno": "res://assets/audio/sfx_cc0/turno.ogg",
+	"curacion": "res://assets/audio/sfx_cc0/curacion.ogg",
+	"escudo": "res://assets/audio/sfx_cc0/escudo.ogg",
+	"doble": "res://assets/audio/sfx_cc0/doble.ogg",
+	"rafaga": "res://assets/audio/sfx_cc0/rafaga.ogg",
+	"semilla": "res://assets/audio/sfx_cc0/semilla.ogg",
+	"muro": "res://assets/audio/sfx_cc0/muro.ogg",
+	"bloqueado": "res://assets/audio/sfx_cc0/bloqueado.ogg",
+	"rebote": "res://assets/audio/sfx_cc0/rebote.ogg",
 }
 
 var _reproductores: Array[AudioStreamPlayer] = []

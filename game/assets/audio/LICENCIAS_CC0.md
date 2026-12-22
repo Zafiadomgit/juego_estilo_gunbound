@@ -1,4 +1,4 @@
-# Audio CC0 de OpenGameArt (v0.7.6)
+# Audio CC0 de OpenGameArt (v0.7.6 y v0.8.1)
 
 Todos estos archivos se publicaron con la licencia **CC0 1.0 Universal**, dedicación al
 dominio público: https://creativecommons.org/publicdomain/zero/1.0/
@@ -31,6 +31,20 @@ se pasaron a mono y se les añadió un fundido de salida. No se cambió nada má
 | `sfx_cc0/ulti_lista.ogg` | `power_up_02.ogg` | 50 CC0 retro / synth SFX | rubberduck | https://opengameart.org/content/50-cc0-retro-synth-sfx |
 | `sfx_cc0/carga_ulti.ogg` | `power_up_01.ogg` | 50 CC0 retro / synth SFX | rubberduck | https://opengameart.org/content/50-cc0-retro-synth-sfx |
 | `sfx_cc0/golpe.ogg` | `hit_03.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/click.ogg` | `switch_01.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/escudo.ogg` | `metal_04.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/semilla.ogg` | `plop_01.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/muro.ogg` | `slam_02.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/bloqueado.ogg` | `metal_01.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/rebote.ogg` | `spring_01.ogg` | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| `sfx_cc0/especial.ogg` | `synth_laser_01.ogg` | 50 CC0 retro / synth SFX | rubberduck | https://opengameart.org/content/50-cc0-retro-synth-sfx |
+| `sfx_cc0/curacion.ogg` | `power_up_03.ogg` | 50 CC0 retro / synth SFX | rubberduck | https://opengameart.org/content/50-cc0-retro-synth-sfx |
+| `sfx_cc0/turno.ogg` | `synth_beep_01.ogg` | 50 CC0 retro / synth SFX | rubberduck | https://opengameart.org/content/50-cc0-retro-synth-sfx |
+| `sfx_cc0/doble.ogg` | `retro_coin_01.ogg` | 50 CC0 retro / synth SFX | rubberduck | https://opengameart.org/content/50-cc0-retro-synth-sfx |
+| `sfx_cc0/rafaga.ogg` | `shot_01.ogg` | 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/25-cc0-bang-firework-sfx |
 
 Las licencias se comprobaron en cada página de OpenGameArt el 2026-12-22: todas dicen
 «CC0».
+
+El único efecto que no viene de OpenGameArt es el paso (`sfx/step.ogg`), de los packs
+CC0 de Kenney; su licencia está en `sfx/KENNEY_LICENSE.txt`.
