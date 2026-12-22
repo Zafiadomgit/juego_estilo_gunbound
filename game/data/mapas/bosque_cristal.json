@@ -52,7 +52,7 @@
     2180
   ],
   "aparicion_variacion": 130,
-  "musica": "res://assets/audio/music/cristal.ogg",
+  "musica": "res://assets/audio/music/combate_cristal.ogg",
   "ambiente": "cristal",
   "paleta": {
     "flor": "#C9A6FF",

@@ -42,7 +42,7 @@
   ],
   "aparicion_variacion": 120,
   "nombre_en": "Floating meadow",
-  "musica": "res://assets/audio/music/village.ogg",
+  "musica": "res://assets/audio/music/combate_pradera.ogg",
   "ambiente": "polen",
   "paleta": {
     "flor": "#E8705A",

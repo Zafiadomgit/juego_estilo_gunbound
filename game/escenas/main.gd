@@ -82,7 +82,7 @@ func _abrir_menu() -> void:
 	_capa_menu.add_child(_menu)
 	_sonido = Sonido.new()
 	_capa_menu.add_child(_sonido)
-	_sonido.musica.call_deferred("res://assets/audio/music/title.ogg")
+	_sonido.musica.call_deferred("res://assets/audio/music/menu.ogg")
 	_historial.clear()
 	_pantalla_actual = _pantalla_inicio
 	_pantalla_inicio()

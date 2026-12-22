@@ -1,14 +1,20 @@
 class_name Sonido
 extends Node
 ## Efectos de sonido y música. Los archivos vienen de Fendaria (síntesis propia y
-## Kenney CC0); ver ASSETS.md.
+## Kenney CC0) y de OpenGameArt (CC0, en `assets/audio/sfx_cc0/` y la música);
+## ver ASSETS.md y `assets/audio/LICENCIAS_CC0.md`.
 
 const SFX := {
-	"disparo": "res://assets/audio/sfx/fireshot.ogg",
+	"disparo": "res://assets/audio/sfx_cc0/disparo.ogg",
 	"especial": "res://assets/audio/sfx/magic.ogg",
-	"explosion": "res://assets/audio/sfx/boom.ogg",
-	"dano": "res://assets/audio/sfx/hurt.ogg",
-	"muerte": "res://assets/audio/sfx/die.ogg",
+	"explosion": "res://assets/audio/sfx_cc0/impacto.ogg",
+	"dano": "res://assets/audio/sfx_cc0/golpe.ogg",
+	"muerte": "res://assets/audio/sfx_cc0/muerte.ogg",
+	# Ultis (v0.7.6): carga al anunciarla, cañonazo grande y explosión retro.
+	"carga_ulti": "res://assets/audio/sfx_cc0/carga_ulti.ogg",
+	"disparo_ulti": "res://assets/audio/sfx_cc0/disparo_ulti.ogg",
+	"impacto_ulti": "res://assets/audio/sfx_cc0/impacto_ulti.ogg",
+	"ulti_lista": "res://assets/audio/sfx_cc0/ulti_lista.ogg",
 	"paso": "res://assets/audio/sfx/step.ogg",
 	"click": "res://assets/audio/sfx/click.ogg",
 	"turno": "res://assets/audio/sfx/level.ogg",

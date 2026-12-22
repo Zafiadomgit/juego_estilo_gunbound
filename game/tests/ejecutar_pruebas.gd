@@ -64,6 +64,7 @@ func _init() -> void:
 	_probar("Potenciadores: elegir 3, calma, espejo, vampiro y salto", _prueba_potenciadores)
 	_probar("Tienda: comprar con chispas, equipar y premios del pase", _prueba_tienda)
 	_probar("Retos: 3 diarios y 5 semanales, progreso, XP y cambio de día", _prueba_retos)
+	_probar("Audio: todos los efectos y la música de mapas, menú y final cargan", _prueba_audio)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
 
@@ -1219,3 +1220,18 @@ func _prueba_retos() -> String:
 	PaseBatalla.reclamadas = copia[2]
 	PaseBatalla.sin_disco = false
 	return error
+
+
+## Audio (v0.7.6): cada efecto de Sonido.SFX y cada música que pide el juego existe.
+func _prueba_audio() -> String:
+	for nombre in Sonido.SFX:
+		if not load(Sonido.SFX[nombre]) is AudioStream:
+			return "no carga el efecto " + nombre
+	var musicas := ["menu", "victoria", "derrota"]
+	for id in Datos.MAPAS:
+		var mapa: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/mapas/%s.json" % id))
+		musicas.append(str(mapa["musica"]).get_file().get_basename())
+	for m in musicas:
+		if not load("res://assets/audio/music/%s.ogg" % m) is AudioStream:
+			return "no carga la música " + m
+	return ""

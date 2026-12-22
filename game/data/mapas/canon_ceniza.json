@@ -42,7 +42,7 @@
     1920
   ],
   "aparicion_variacion": 140,
-  "musica": "res://assets/audio/music/ceniza.ogg",
+  "musica": "res://assets/audio/music/combate_ceniza.ogg",
   "ambiente": "ceniza",
   "paleta": {
     "flor": "#FF7A1A",

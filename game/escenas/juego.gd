@@ -173,7 +173,7 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	_pausado = false
 	_reiniciar_controles()
 	_construir_escena()
-	_sonido.musica(str(partida.mapa.get("musica", "res://assets/audio/music/village.ogg")))
+	_sonido.musica(str(partida.mapa.get("musica", "res://assets/audio/music/combate_pradera.ogg")))
 	if not Config.tutorial_visto:
 		mostrar_tutorial.call_deferred()
 	# Eventos del primer turno (los generó Partida.nueva).
@@ -553,14 +553,16 @@ func _manejar_eventos(eventos: Array) -> void:
 					_efectos.anillo(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Hud.BotonHud.COLOR_ULTI.lightened(0.3), 90.0)
 					_efectos.chispas(Vector2(j.x, j.centro_y()) / Fijo.ESCALA, Hud.BotonHud.COLOR_ULTI.lightened(0.5), 26)
 					_camara.temblar(10.0)
-					_sonido.sfx("especial", 0.0, 0.7)
+					_sonido.sfx("carga_ulti", -2.0)
+					_sonido.sfx("disparo_ulti", 0.0)
 				match str(datos.get("tipo", "bala")):
 					"rafaga":
 						_sonido.sfx("rafaga")
 					"semilla", "muro", "racimo":
 						_sonido.sfx("semilla")
 					_:
-						_sonido.sfx("especial" if e["especial"] else "disparo")
+						if not es_ulti:
+							_sonido.sfx("especial" if e["especial"] else "disparo", 0.0, randf_range(0.95, 1.05))
 			"explosion":
 				_ultima_explosion = Vector2(e["x"], e["y"])
 				_camara.objetivo = _ultima_explosion
@@ -575,7 +577,11 @@ func _manejar_eventos(eventos: Array) -> void:
 						_efectos.anillo(_ultima_explosion, Hud.BotonHud.COLOR_ULTI.lightened(0.4), float(e["radio"]) * 1.8)
 					else:
 						_camara.temblar(14.0 if not e["especial"] else 8.0)
-					_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
+					if e.get("ulti", false):
+						_sonido.sfx("impacto_ulti", 0.0)
+						_sonido.sfx("explosion", -3.0, 0.8)
+					else:
+						_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
 			"excavando":
 				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORTEZA, 10)
 			"rebote":
@@ -585,6 +591,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				var j := partida.jugadores[int(e["jugador"])]
 				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -64),
 						Textos.t("ULTI_LISTA"), Hud.BotonHud.COLOR_ULTI.lightened(0.35))
+				_sonido.sfx("ulti_lista", -4.0)
 			"racimo":
 				_efectos.anillo(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORAL_CLARO, 40.0)
 				_sonido.sfx("rafaga", -6.0, 1.3)
@@ -699,7 +706,7 @@ func _manejar_eventos(eventos: Array) -> void:
 				_sumar_pase(ganador)
 				# Si gana la IA suena la música de derrota.
 				var perdio := _ia != null and ganador == _ia.id_jugador
-				_sonido.musica("res://assets/audio/music/%s.ogg" % ("defeat" if perdio else "victory"), false)
+				_sonido.musica("res://assets/audio/music/%s.ogg" % ("derrota" if perdio else "victoria"), false)
 				print("Partida terminada. Semilla %d, %d entradas, hash %d" % [semilla, registro.size(), partida.hash_estado()])
 
 
