@@ -32,7 +32,8 @@ signal fallo(motivo: String)
 const PREFIJO := "skyfire:"
 ## Versión del protocolo: dos móviles con versiones distintas no juegan juntos.
 ## v2 (0.7.3): el saludo y el inicio llevan los potenciadores elegidos.
-const VERSION := 2
+## v3 (0.9.0): los mundos tienen mecánica propia (cristales, ráfagas, lava) en la simulación.
+const VERSION := 3
 ## Letras del código (sin 0/O ni 1/I/L, que se confunden).
 const ALFABETO := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const LARGO_CODIGO := 5

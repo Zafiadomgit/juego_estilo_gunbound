@@ -42,6 +42,8 @@ var fragmento_radio_dano: int = 0
 ## Id del jugador que disparó (no se choca con él durante los primeros ticks).
 var dueno: int = 0
 var ticks_vida: int = 0
+## Bosque de cristal (v0.9.0): veces que ya rebotó en un cristal (hay un máximo).
+var rebotes_cristal: int = 0
 var activo: bool = true
 ## Si viene del especial (solo cambia el dibujo y el sonido).
 var especial: bool = false
@@ -56,6 +58,6 @@ func mezclar_hash(h: int) -> int:
 	for v in [x, y, vx, vy, dano, radio_crater, radio_dano, viento_mil, empuje, perforacion,
 			radio_tunel, int(perforando), muro_ancho, muro_alto, dueno, ticks_vida, int(activo),
 			int(especial), int(ulti), rebotes, rebote_mil, fragmentos, fragmento_separacion, fragmento_dano,
-			fragmento_crater, fragmento_radio_dano, int(lleva_dueno), int(vampiro)]:
+			fragmento_crater, fragmento_radio_dano, int(lleva_dueno), int(vampiro), rebotes_cristal]:
 		h = Fijo.hash_mezclar(h, v)
 	return h

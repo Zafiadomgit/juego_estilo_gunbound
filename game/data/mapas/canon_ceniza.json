@@ -58,5 +58,22 @@
     "sol": "#FF9A6A",
     "islas_lejanas": "#7A4E57",
     "nube": "#C9A99A"
+  },
+  "mundo": {
+    "_comentario": "v0.9.0: mar de lava. En cada partida empieza a subir en un turno entre lava_desde_min y lava_desde_max, sube entre lava_subida_min y lava_subida_max px por turno y se para en un tope entre lava_tope_min y lava_tope_max. Quien esté por debajo al empezar su turno recibe lava_dano; caer en ella elimina; los tiros que la tocan estallan en la superficie.",
+    "tipo": "ceniza",
+    "lava_inicio": 1080,
+    "lava_desde_min": 2,
+    "lava_desde_max": 5,
+    "lava_subida_min": 22,
+    "lava_subida_max": 40,
+    "lava_tope_min": 650,
+    "lava_tope_max": 720,
+    "lava_dano": 100
+  },
+  "variacion": {
+    "_comentario": "v0.9.0, mundos cambiantes: en cada partida cada isla sube o baja hasta 'altura' px, sus bordes se mueven hasta 'bordes' px y su relieve cambia entre el 70 % y el 150 %.",
+    "altura": 60,
+    "bordes": 25
   }
 }

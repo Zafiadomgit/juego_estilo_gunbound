@@ -63,6 +63,28 @@ var disparo_repetido: Array = []
 
 var _eventos: Array[Dictionary] = []
 
+## --- Mundos que juegan contigo (v0.9.0) ---------------------------------------------
+## Cada mapa puede traer en su JSON un bloque "mundo" con su mecánica propia. Todo es
+## entero y determinista, así que la IA lo tiene en cuenta y el online no se desincroniza.
+##   "cristal"  cristales flotantes que hacen rebotar los tiros; se agrietan y se
+##              rompen tras varios golpes, y vuelven a crecer unos turnos después.
+##   "pradera"  cada turno sopla una ráfaga en una franja de altura (dirección y
+##              fuerza propias, además del viento normal).
+##   "ceniza"   un mar de lava sube cada turno: quema a quien esté por debajo al
+##              empezar su turno y hace estallar los tiros que caen en él.
+var mundo: String = ""
+var mundo_datos: Dictionary = {}
+## Cristales: [x, y, radio, golpes_que_aguanta, turnos_para_volver] (en píxeles).
+var cristales: Array = []
+## Ráfaga del turno: franja [rafaga_y0, rafaga_y1] en píxeles y fuerza con signo.
+var rafaga_y0: int = 0
+var rafaga_y1: int = 0
+var rafaga_fuerza: int = 0
+## Altura de la superficie de lava en píxeles (crece hacia arriba al bajar el número).
+var lava_y: int = 1 << 30
+## Cristal que tocó el último `avanzar_proyectil` (o -1).
+var _cristal_tocado: int = -1
+
 
 ## Crea una partida nueva. `personajes` tiene un Dictionary por jugador.
 static func nueva(p_semilla: int, p_reglas: Dictionary, p_mapa: Dictionary,
@@ -73,6 +95,7 @@ static func nueva(p_semilla: int, p_reglas: Dictionary, p_mapa: Dictionary,
 	p.mapa = p_mapa
 	p.prng = Prng.new(p_semilla)
 	p.terreno = Terreno.generar(p_semilla, p_mapa)
+	p._preparar_mundo()
 	var apariciones: Array = p_mapa["aparicion_x"]
 	var variacion: int = int(p_mapa["aparicion_variacion"])
 	for i in personajes.size():
@@ -97,6 +120,87 @@ static func nueva(p_semilla: int, p_reglas: Dictionary, p_mapa: Dictionary,
 	p.activo = p.prng.rango(0, personajes.size() - 1)
 	p._empezar_turno()
 	return p
+
+
+## Lee el bloque "mundo" del mapa (si no hay, el mapa no tiene mecánica propia).
+## Mundos cambiantes: cada partida saca de su semilla una versión distinta del mundo
+## (dónde y cuántos cristales, cuánto sopla la pradera, a qué ritmo sube la lava).
+## Los rangos están en el JSON del mapa; los valores elegidos quedan en `mundo_datos`.
+func _preparar_mundo() -> void:
+	mundo_datos = (mapa.get("mundo", {}) as Dictionary).duplicate(true)
+	mundo = str(mundo_datos.get("tipo", ""))
+	var pv := Prng.new(semilla ^ 0x3D17A5C1)
+	match mundo:
+		"cristal":
+			# Se eligen N huecos de la lista de candidatos, sin repetir, y en cada uno
+			# una altura y un tamaño al azar: [x, y_min, y_max, radio_min, radio_max].
+			var candidatos: Array = (mundo_datos.get("candidatos", []) as Array).duplicate()
+			var n: int = pv.rango(int(mundo_datos["cantidad_min"]), int(mundo_datos["cantidad_max"]))
+			while n > 0 and not candidatos.is_empty():
+				var c: Array = candidatos.pop_at(pv.rango(0, candidatos.size() - 1))
+				var cx: int = int(c[0]) + pv.rango(-30, 30)
+				var cy: int = pv.rango(int(c[1]), int(c[2]))
+				var r: int = pv.rango(int(c[3]), int(c[4]))
+				cristales.append([cx, cy, r, int(mundo_datos["golpes"]), 0])
+				n -= 1
+			cristales.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+		"pradera":
+			mundo_datos["rafaga_max"] = pv.rango(int(mundo_datos["rafaga_max_min"]), int(mundo_datos["rafaga_max_max"]))
+		"ceniza":
+			mundo_datos["lava_desde_turno"] = pv.rango(int(mundo_datos["lava_desde_min"]), int(mundo_datos["lava_desde_max"]))
+			mundo_datos["lava_subida"] = pv.rango(int(mundo_datos["lava_subida_min"]), int(mundo_datos["lava_subida_max"]))
+			mundo_datos["lava_tope"] = pv.rango(int(mundo_datos["lava_tope_min"]), int(mundo_datos["lava_tope_max"]))
+			lava_y = int(mundo_datos["lava_inicio"])
+
+
+## Al empezar cada turno: ráfaga nueva, lava que sube y cristales que vuelven a crecer.
+func _turno_mundo(j: JugadorSim) -> void:
+	match mundo:
+		"pradera":
+			var alto_franja: int = int(mundo_datos["rafaga_alto"])
+			rafaga_y0 = prng.rango(int(mundo_datos["rafaga_ymin"]), int(mundo_datos["rafaga_ymax"]) - alto_franja)
+			rafaga_y1 = rafaga_y0 + alto_franja
+			rafaga_fuerza = prng.rango(int(mundo_datos["rafaga_min"]), int(mundo_datos["rafaga_max"]))
+			if prng.rango(0, 1) == 0:
+				rafaga_fuerza = -rafaga_fuerza
+			# Algunos turnos hay calma: sin ráfaga.
+			if prng.rango(0, 99) < int(mundo_datos.get("calma_porcentaje", 0)):
+				rafaga_fuerza = 0
+			_emitir({"tipo": "rafaga", "y0": rafaga_y0, "y1": rafaga_y1, "fuerza": rafaga_fuerza})
+		"ceniza":
+			if turno >= int(mundo_datos["lava_desde_turno"]) and lava_y > int(mundo_datos["lava_tope"]):
+				lava_y = maxi(int(mundo_datos["lava_tope"]), lava_y - int(mundo_datos["lava_subida"]))
+				_emitir({"tipo": "lava_sube", "y": lava_y})
+			if j.vivo and j.y / Fijo.ESCALA >= lava_y:
+				_emitir({"tipo": "lava_quema", "jugador": j.id})
+				_danar(j, int(mundo_datos["lava_dano"]), "lava")
+		"cristal":
+			for c in cristales:
+				if int(c[3]) <= 0:
+					c[4] = int(c[4]) - 1
+					if int(c[4]) <= 0:
+						c[3] = int(mundo_datos["golpes"])
+						_emitir({"tipo": "cristal_crece", "x": int(c[0]), "y": int(c[1])})
+
+
+## Rebote en un cristal: refleja la velocidad respecto a la normal del punto de
+## choque (del centro del cristal hacia el proyectil) y pierde algo de fuerza. Solo
+## toca el proyectil; quien llama decide si el cristal se agrieta.
+func rebotar_cristal(p: ProyectilSim, indice: int) -> void:
+	var c: Array = cristales[indice]
+	var nx: int = p.x / Fijo.ESCALA - int(c[0])
+	var ny: int = p.y / Fijo.ESCALA - int(c[1])
+	if nx == 0 and ny == 0:
+		ny = -1
+	var n2: int = nx * nx + ny * ny
+	var punto: int = p.vx * nx + p.vy * ny
+	if punto < 0:
+		p.vx -= 2 * punto * nx / n2
+		p.vy -= 2 * punto * ny / n2
+	var conserva: int = int(mundo_datos["rebote_mil"])
+	p.vx = p.vx * conserva / 1000
+	p.vy = p.vy * conserva / 1000
+	p.rebotes_cristal += 1
 
 
 ## Lista limpia de potenciadores elegidos: solo nombres válidos, sin repetir y como
@@ -257,6 +361,7 @@ func _empezar_turno() -> void:
 		j.enfriamiento_especial -= 1
 	_cargar_ulti(j, int(reglas["ulti_por_turno"]))
 	_emitir({"tipo": "turno", "jugador": activo, "turno": turno, "viento": viento})
+	_turno_mundo(j)
 
 
 # --- Ítems -----------------------------------------------------------------------
@@ -397,7 +502,13 @@ func _aplicar_gravedad() -> void:
 				_danar(j, dano, "caida")
 		else:
 			j.y += j.vy
-			if j.y / Fijo.ESCALA > terreno.alto + 40:
+			if j.y / Fijo.ESCALA >= lava_y + 20:
+				# Ceniza: cayó al mar de lava.
+				j.vida = 0
+				j.vivo = false
+				j.cayendo = false
+				_emitir({"tipo": "muerte", "jugador": j.id, "causa": "lava"})
+			elif j.y / Fijo.ESCALA > terreno.alto + 40:
 				# Cayó al vacío: queda eliminado.
 				j.vida = 0
 				j.vivo = false
@@ -551,7 +662,7 @@ func fragmentar(p: ProyectilSim) -> Array[ProyectilSim]:
 
 
 ## Resultado de mover un proyectil un tick.
-enum Choque { NADA, FUERA, TERRENO, JUGADOR }
+enum Choque { NADA, FUERA, TERRENO, JUGADOR, CRISTAL, LAVA }
 
 
 ## Mueve el proyectil un tick (viento, gravedad y subpasos) y dice si chocó.
@@ -561,6 +672,11 @@ enum Choque { NADA, FUERA, TERRENO, JUGADOR }
 func avanzar_proyectil(p: ProyectilSim, atravesar_terreno: bool, paso_max: int = 1500) -> Choque:
 	p.ticks_vida += 1
 	p.vx += viento * int(reglas["aceleracion_por_viento"]) * p.viento_mil / 1000
+	# Pradera: dentro de la franja de la ráfaga se suma su empuje.
+	if rafaga_fuerza != 0:
+		var fy: int = p.y / Fijo.ESCALA
+		if fy >= rafaga_y0 and fy <= rafaga_y1:
+			p.vx += rafaga_fuerza * int(reglas["aceleracion_por_viento"]) * p.viento_mil / 1000
 	p.vy += int(reglas["gravedad"])
 	var subpasos: int = maxi(Fijo.absoluto(p.vx), Fijo.absoluto(p.vy)) / paso_max + 1
 	var dx: int = p.vx / subpasos
@@ -581,6 +697,8 @@ func avanzar_proyectil(p: ProyectilSim, atravesar_terreno: bool, paso_max: int =
 	var mascara := terreno.mascara
 	var ancho: int = terreno.ancho
 	var alto: int = terreno.alto
+	var max_cristal: int = int(mundo_datos.get("max_rebotes", 0))
+	_cristal_tocado = -1
 	for s in subpasos:
 		p.x += dx
 		p.y += dy
@@ -588,6 +706,21 @@ func avanzar_proyectil(p: ProyectilSim, atravesar_terreno: bool, paso_max: int =
 		var py: int = p.y / Fijo.ESCALA
 		if p.x < 0 or px >= ancho or py >= alto:
 			return Choque.FUERA
+		if py >= lava_y:
+			return Choque.LAVA
+		if p.rebotes_cristal < max_cristal:
+			for i in cristales.size():
+				var c: Array = cristales[i]
+				if int(c[3]) <= 0:
+					continue
+				var cx: int = px - int(c[0])
+				var cy2: int = py - int(c[1])
+				if cx * cx + cy2 * cy2 <= int(c[2]) * int(c[2]):
+					# Vuelve al subpaso anterior (fuera del cristal) para rebotar.
+					p.x -= dx
+					p.y -= dy
+					_cristal_tocado = i
+					return Choque.CRISTAL
 		for c in cercanos:
 			var ddx: int = (p.x - int(c[0])) / Fijo.ESCALA
 			var ddy: int = (p.y - int(c[1])) / Fijo.ESCALA
@@ -618,6 +751,20 @@ func _mover_proyectil(p: ProyectilSim) -> void:
 			return
 		Choque.JUGADOR:
 			_impacto(p, px, py)
+			return
+		Choque.CRISTAL:
+			var i := _cristal_tocado
+			rebotar_cristal(p, i)
+			var c: Array = cristales[i]
+			c[3] = int(c[3]) - 1
+			var roto: bool = int(c[3]) <= 0
+			if roto:
+				c[4] = int(mundo_datos["turnos_regreso"])
+			_emitir({"tipo": "cristal", "x": px, "y": py, "indice": i, "roto": roto})
+			return
+		Choque.LAVA:
+			_emitir({"tipo": "lava_salpica", "x": px, "y": lava_y})
+			_impacto(p, px, lava_y)
 			return
 		Choque.TERRENO:
 			if p.tipo == "semilla" and p.perforacion > 0:
@@ -824,6 +971,11 @@ func hash_estado() -> int:
 	for op in terreno.operaciones:
 		for v in op:
 			h = Fijo.hash_mezclar(h, int(v))
+	# Mundos (v0.9.0): solo entra en el hash lo que cambia.
+	for v in [rafaga_y0, rafaga_y1, rafaga_fuerza, mini(lava_y, 1 << 20)]:
+		h = Fijo.hash_mezclar(h, v)
+	for c in cristales:
+		h = Fijo.hash_mezclar(Fijo.hash_mezclar(h, int(c[3])), int(c[4]))
 	return h
 
 
@@ -854,6 +1006,9 @@ func probar_tiro(j: JugadorSim, angulo: int, potencia: int, modo: int,
 			continue
 		if choque == Choque.TERRENO and p.tipo == "rebote" and p.rebotes > 0:
 			rebotar(p, ax, ay)
+			continue
+		if choque == Choque.CRISTAL:
+			rebotar_cristal(p, _cristal_tocado)
 			continue
 		return {"x": p.x / Fijo.ESCALA, "y": p.y / Fijo.ESCALA,
 				"fuera": choque == Choque.FUERA, "jugador": choque == Choque.JUGADOR}

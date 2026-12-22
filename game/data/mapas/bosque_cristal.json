@@ -68,5 +68,71 @@
     "sol": "#E8E6FF",
     "islas_lejanas": "#3E4680",
     "nube": "#A9A8D8"
+  },
+  "mundo": {
+    "_comentario": "v0.9.0: cristales flotantes. En cada partida salen entre cantidad_min y cantidad_max, en huecos distintos de 'candidatos' ([x, y_min, y_max, radio_min, radio_max]). Un tiro rebota en ellos (máx. max_rebotes veces) y conserva rebote_mil/1000 de su velocidad. Cada cristal aguanta 'golpes' rebotes, se rompe y vuelve a crecer a los turnos_regreso turnos.",
+    "tipo": "cristal",
+    "candidatos": [
+      [
+        790,
+        330,
+        460,
+        42,
+        56
+      ],
+      [
+        1310,
+        220,
+        400,
+        46,
+        62
+      ],
+      [
+        1830,
+        330,
+        460,
+        42,
+        56
+      ],
+      [
+        1050,
+        120,
+        260,
+        34,
+        46
+      ],
+      [
+        1570,
+        120,
+        260,
+        34,
+        46
+      ],
+      [
+        500,
+        140,
+        280,
+        34,
+        44
+      ],
+      [
+        2100,
+        140,
+        280,
+        34,
+        44
+      ]
+    ],
+    "cantidad_min": 2,
+    "cantidad_max": 4,
+    "golpes": 3,
+    "turnos_regreso": 4,
+    "rebote_mil": 880,
+    "max_rebotes": 3
+  },
+  "variacion": {
+    "_comentario": "v0.9.0, mundos cambiantes: en cada partida cada isla sube o baja hasta 'altura' px, sus bordes se mueven hasta 'bordes' px y su relieve cambia entre el 70 % y el 150 %.",
+    "altura": 60,
+    "bordes": 25
   }
 }

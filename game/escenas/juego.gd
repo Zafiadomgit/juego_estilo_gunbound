@@ -34,6 +34,8 @@ var _espera: int = 0
 ## siguiente paso: la simulación no cambia.
 var _frenazo: int = 0
 var _rastro: RastroTiro
+## Mecánica del mundo (v0.9.0): cristales, ráfaga o lava.
+var _mundo: MundoVivo
 ## La experiencia del pase ya se sumó en esta partida (una sola vez).
 var _pase_sumado: bool = false
 ## Partida online clasificatoria (v0.7.2): cuenta para la liga. Puntos del rival al
@@ -210,6 +212,9 @@ func iniciar(p_semilla: int, p_config: Dictionary, fuente: Font, negrita: Font) 
 	_sonido.musica(str(partida.mapa.get("musica", "res://assets/audio/music/combate_pradera.ogg")))
 	if not Config.tutorial_visto and _lock == null:
 		mostrar_tutorial.call_deferred()
+	elif partida.mundo != "":
+		# Aviso de la mecánica del mundo al empezar.
+		_hud.mostrar_banner.call_deferred(Textos.t("MUNDO_" + partida.mundo))
 	# Eventos del primer turno (los generó Partida.nueva).
 	_manejar_eventos([{"tipo": "turno", "jugador": partida.activo, "turno": 1, "viento": partida.viento}])
 
@@ -265,6 +270,10 @@ func _construir_escena() -> void:
 		r.aspecto = _aspecto_de(j)
 		add_child(r)
 		_personajes.append(r)
+	_mundo = MundoVivo.new()
+	_mundo.partida = partida
+	_mundo.fuente = _negrita
+	add_child(_mundo)
 	_frenazo = 0
 	_rastro = RastroTiro.new()
 	_rastro.fuente = _negrita
@@ -643,6 +652,25 @@ func _manejar_eventos(eventos: Array) -> void:
 						_sonido.sfx("explosion", -2.0, randf_range(0.9, 1.1))
 			"excavando":
 				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_CORTEZA, 10)
+			"cristal":
+				var q := Vector2(e["x"], e["y"])
+				_mundo.golpe_cristal(int(e["indice"]))
+				_efectos.chispas(q, MundoVivo.CRISTAL_CLARO, 22 if e["roto"] else 12)
+				_camara.temblar(10.0 if e["roto"] else 4.0)
+				_sonido.sfx("bloqueado", -2.0, 1.5 if not e["roto"] else 0.8)
+				if e["roto"]:
+					_efectos.texto(q + Vector2(0, -40), Textos.t("CRISTAL_ROTO"), MundoVivo.CRISTAL_CLARO)
+			"cristal_crece":
+				_efectos.chispas(Vector2(e["x"], e["y"]), MundoVivo.CRISTAL, 10)
+			"lava_salpica":
+				_efectos.chispas(Vector2(e["x"], e["y"]), MundoVivo.LAVA, 24)
+			"lava_quema":
+				var j := partida.jugadores[int(e["jugador"])]
+				_efectos.texto(Vector2(j.x, j.centro_y()) / Fijo.ESCALA + Vector2(0, -70), Textos.t("QUEMA"), MundoVivo.LAVA)
+				_efectos.chispas(Vector2(j.x, j.y) / Fijo.ESCALA, MundoVivo.LAVA, 16)
+			"lava_sube":
+				if partida.turno == int(partida.mundo_datos["lava_desde_turno"]):
+					_hud.mostrar_banner(Textos.t("LAVA_SUBE"))
 			"rebote":
 				_efectos.chispas(Vector2(e["x"], e["y"]), DibujoPersonajes.COLOR_LUZ_LUMEN, 8)
 				_sonido.sfx("rebote", -6.0, randf_range(1.1, 1.3))

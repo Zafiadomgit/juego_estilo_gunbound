@@ -32,8 +32,22 @@ static func generar(p_semilla: int, mapa: Dictionary) -> Terreno:
 	t.mascara.resize(t.ancho * t.alto)
 	t.mascara.fill(VACIO)
 	var prng := Prng.new(p_semilla ^ 0x5EED7E44)
+	# Mundos cambiantes (v0.9.0): cada partida mueve un poco la altura y los bordes
+	# de cada isla (bloque "variacion" del mapa), con su propio generador para no
+	# alterar el resto del terreno.
+	var variacion: Dictionary = mapa.get("variacion", {})
+	var pv := Prng.new(p_semilla ^ 0x0BA2A7E5)
 	for isla in mapa["islas"]:
-		t._generar_isla(prng, isla)
+		var copia: Dictionary = isla
+		if not variacion.is_empty():
+			copia = isla.duplicate()
+			var dh: int = int(variacion.get("altura", 0))
+			var db: int = int(variacion.get("bordes", 0))
+			copia["altura_base"] = int(isla["altura_base"]) + pv.rango(-dh, dh)
+			copia["x0"] = int(isla["x0"]) + pv.rango(-db, db)
+			copia["x1"] = int(isla["x1"]) + pv.rango(-db, db)
+			copia["amplitud_superficie"] = int(isla["amplitud_superficie"]) * pv.rango(70, 150) / 100
+		t._generar_isla(prng, copia)
 	return t
 
 

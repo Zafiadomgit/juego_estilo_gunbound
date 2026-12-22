@@ -58,5 +58,21 @@
     "sol": "#F3E4CB",
     "islas_lejanas": "#5F8FA0",
     "nube": "#E2E2DA"
+  },
+  "mundo": {
+    "_comentario": "v0.9.0: cada turno sopla una ráfaga en una franja de rafaga_alto px entre rafaga_ymin y rafaga_ymax, hacia un lado al azar, con fuerza de rafaga_min a rafaga_max (en unidades de viento). rafaga_max cambia por partida (entre rafaga_max_min y rafaga_max_max). calma_porcentaje de los turnos no sopla.",
+    "tipo": "pradera",
+    "rafaga_alto": 150,
+    "rafaga_ymin": 60,
+    "rafaga_ymax": 560,
+    "rafaga_min": 6,
+    "rafaga_max_min": 11,
+    "rafaga_max_max": 18,
+    "calma_porcentaje": 20
+  },
+  "variacion": {
+    "_comentario": "v0.9.0, mundos cambiantes: en cada partida cada isla sube o baja hasta 'altura' px, sus bordes se mueven hasta 'bordes' px y su relieve cambia entre el 70 % y el 150 %.",
+    "altura": 60,
+    "bordes": 25
   }
 }

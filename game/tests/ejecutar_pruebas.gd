@@ -65,6 +65,8 @@ func _init() -> void:
 	_probar("Potenciadores: elegir 3, calma, espejo, vampiro y salto", _prueba_potenciadores)
 	_probar("Tienda: comprar con chispas, equipar y premios del pase", _prueba_tienda)
 	_probar("Retos: 3 diarios y 5 semanales, progreso, XP y cambio de día", _prueba_retos)
+	_probar("Mundos: cristales que rebotan, ráfaga de Pradera y lava de Ceniza", _prueba_mundos)
+	_probar("Mundos cambiantes: cada semilla da otro mundo, y la misma semilla el mismo", _prueba_mundos_cambiantes)
 	_probar("Audio: todos los efectos y la música de mapas, menú y final cargan", _prueba_audio)
 	print("\n%d pruebas pasadas, %d fallidas" % [_pasadas, _fallos])
 	quit(1 if _fallos > 0 else 0)
@@ -427,7 +429,7 @@ func _prueba_partidas_completas() -> String:
 				[Datos.PERSONAJES[semilla - 1], Datos.PERSONAJES[semilla % 3]])
 		var bot := Prng.new(semilla * 31)
 		var terminada := false
-		for t in 60 * 60 * 30:
+		for t in 60 * 60 * 45:  # v0.9.0: con cristales, los bots al azar tardan más
 			var entrada := {}
 			if p.fase == Partida.Fase.APUNTAR:
 				var r := bot.rango(0, 99)
@@ -1257,4 +1259,97 @@ func _prueba_audio() -> String:
 	for m in musicas:
 		if not load("res://assets/audio/music/%s.ogg" % m) is AudioStream:
 			return "no carga la música " + m
+	return ""
+
+
+## Mundos que juegan contigo (v0.9.0).
+func _prueba_mundos() -> String:
+	var pj := [Datos.personaje("brasa"), Datos.personaje("brasa")]
+	# Cristal: un tiro lanzado de lleno contra un cristal sale rebotado hacia atrás.
+	var c := Partida.nueva(5, Datos.reglas(), Datos.mapa("bosque_cristal"), pj.duplicate(true))
+	var cr: Array = c.cristales[1]
+	var p := ProyectilSim.new()
+	p.x = (int(cr[0]) - int(cr[2]) - 30) * Fijo.ESCALA
+	p.y = int(cr[1]) * Fijo.ESCALA
+	p.vx = 6000
+	p.dueno = 0
+	p.ticks_vida = 100
+	c.viento = 0
+	var choque := Partida.Choque.NADA
+	for i in 40:
+		choque = c.avanzar_proyectil(p, false)
+		if choque != Partida.Choque.NADA:
+			break
+	if choque != Partida.Choque.CRISTAL:
+		return "el tiro no tocó el cristal (%d)" % choque
+	c.rebotar_cristal(p, c._cristal_tocado)
+	if p.vx >= 0:
+		return "el cristal no devolvió el tiro (vx %d)" % p.vx
+	# Ráfaga: cada turno una franja dentro de los límites, con fuerza en el rango.
+	var pr := Partida.nueva(7, Datos.reglas(), Datos.mapa("pradera_flotante"), pj.duplicate(true))
+	var md: Dictionary = pr.mundo_datos
+	for t in 6:
+		var f := absi(pr.rafaga_fuerza)
+		if (f != 0 and f < int(md["rafaga_min"])) or f > int(md["rafaga_max"]) or pr.rafaga_y0 < int(md["rafaga_ymin"]) \
+				or pr.rafaga_y1 > int(md["rafaga_ymax"]):
+			return "ráfaga fuera de rango: %d..%d fuerza %d" % [pr.rafaga_y0, pr.rafaga_y1, pr.rafaga_fuerza]
+		pr._pasar_turno()
+	# Lava: sube cada turno hasta el tope, quema a quien está debajo y caer en ella mata.
+	var ce := Partida.nueva(9, Datos.reglas(), Datos.mapa("canon_ceniza"), pj.duplicate(true))
+	var antes := ce.lava_y
+	for t in 6:
+		ce._pasar_turno()
+	if ce.lava_y >= antes:
+		return "la lava no subió (%d)" % ce.lava_y
+	for t in 60:
+		ce._pasar_turno()
+	if ce.lava_y != int(ce.mundo_datos["lava_tope"]):
+		return "la lava no se para en el tope (%d)" % ce.lava_y
+	var j: JugadorSim = ce.jugadores[ce.activo]
+	var siguiente: JugadorSim = ce.jugadores[1 - ce.activo]
+	siguiente.vivo = true
+	siguiente.vida = siguiente.vida_max
+	siguiente.cayendo = false
+	siguiente.y = (ce.lava_y + 5) * Fijo.ESCALA
+	var vida := siguiente.vida
+	ce._pasar_turno()
+	if siguiente.vida >= vida:
+		return "la lava no quemó a quien estaba debajo"
+	var bala := ProyectilSim.new()
+	bala.x = 1050 * Fijo.ESCALA  # Hueco entre islas.
+	bala.y = (ce.lava_y - 10) * Fijo.ESCALA
+	bala.vy = 3000
+	bala.ticks_vida = 100
+	var choque_lava := Partida.Choque.NADA
+	for t in 30:
+		choque_lava = ce.avanzar_proyectil(bala, false)
+		if choque_lava != Partida.Choque.NADA:
+			break
+	if choque_lava != Partida.Choque.LAVA:
+		return "un tiro que cae en la lava no estalla en ella"
+	return ""
+
+
+## Mundos cambiantes (v0.9.0): semillas distintas dan cristales, lava, ráfagas y
+## terreno distintos; la misma semilla, exactamente lo mismo (lo necesita el online).
+func _prueba_mundos_cambiantes() -> String:
+	var pj := [Datos.personaje("brasa"), Datos.personaje("brasa")]
+	var cristales := {}
+	var lavas := {}
+	var terrenos := {}
+	for semilla in [1, 2, 3, 4, 5, 6]:
+		var c := Partida.nueva(semilla, Datos.reglas(), Datos.mapa("bosque_cristal"), pj.duplicate(true))
+		var otra := Partida.nueva(semilla, Datos.reglas(), Datos.mapa("bosque_cristal"), pj.duplicate(true))
+		if str(c.cristales) != str(otra.cristales) or c.terreno.mascara != otra.terreno.mascara:
+			return "la misma semilla dio dos mundos distintos"
+		var n := c.cristales.size()
+		if n < int(c.mundo_datos["cantidad_min"]) or n > int(c.mundo_datos["cantidad_max"]):
+			return "salieron %d cristales" % n
+		cristales[str(c.cristales)] = true
+		terrenos[c.terreno.mascara.hex_encode().sha256_text()] = true
+		var ce := Partida.nueva(semilla, Datos.reglas(), Datos.mapa("canon_ceniza"), pj.duplicate(true))
+		lavas["%d-%d-%d" % [int(ce.mundo_datos["lava_desde_turno"]), int(ce.mundo_datos["lava_subida"]),
+				int(ce.mundo_datos["lava_tope"])]] = true
+	if cristales.size() < 4 or lavas.size() < 4 or terrenos.size() < 6:
+		return "poca variedad: %d cristales, %d lavas, %d terrenos de 6" % [cristales.size(), lavas.size(), terrenos.size()]
 	return ""
