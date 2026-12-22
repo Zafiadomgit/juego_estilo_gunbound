@@ -574,13 +574,14 @@ func _pantalla_online() -> void:
 		_ir_a(_pantalla_personaje_online), Vector2(300, 60), 24))
 	fila_pj.add_child(col)
 	# Clasificatoria (v0.7.2): liga, puntos y botón de buscar rival por puntos.
-	var liga := TarjetaLiga.new()
-	liga.fuente = _negrita
-	liga.custom_minimum_size = Vector2(430, 150)
-	liga.pressed.connect(func() -> void:
-		_sonido.sfx("click", -6.0)
-		_nueva_sala().clasificatoria())
-	fila_pj.add_child(liga)
+	if Clasificatoria.ACTIVA:
+		var liga := TarjetaLiga.new()
+		liga.fuente = _negrita
+		liga.custom_minimum_size = Vector2(430, 150)
+		liga.pressed.connect(func() -> void:
+			_sonido.sfx("click", -6.0)
+			_nueva_sala().clasificatoria())
+		fila_pj.add_child(liga)
 	caja.add_child(fila_pj)
 	var botones := HBoxContainer.new()
 	botones.alignment = BoxContainer.ALIGNMENT_CENTER

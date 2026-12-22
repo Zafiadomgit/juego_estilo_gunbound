@@ -31,6 +31,9 @@ var _adelantados: Dictionary = {}
 ## Entradas locales aún sin mandar, y desde qué tick empezó el paquete.
 var _pendientes: Array = []
 var _ultimo_enviado: int = 0
+## Paquetes ya mandados, para repetirlos si al rival le faltó alguno.
+var _enviados: Array[Dictionary] = []
+const MAX_GUARDADOS := 600
 ## Hashes de control: turno → hash (los míos y los del rival).
 var _hash_local: Dictionary = {}
 var _hash_rival: Dictionary = {}
@@ -70,6 +73,9 @@ func registrar_local(tick: int, entrada: Dictionary, sigue_apuntando: bool) -> D
 		var paquete := {"desde": _ultimo_enviado + 1, "hasta": tick, "entradas": _pendientes.duplicate()}
 		_pendientes.clear()
 		_ultimo_enviado = tick
+		_enviados.append(paquete)
+		if _enviados.size() > MAX_GUARDADOS:
+			_enviados.pop_front()
 		return paquete
 	return {}
 
@@ -87,7 +93,19 @@ func recibir_control(datos: Dictionary) -> void:
 	_comparar(turno)
 
 
+## Paquetes míos que cubren del tick `desde` en adelante (el rival los pide si los perdió).
+func paquetes_desde(desde: int) -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for paquete in _enviados:
+		if int(paquete["hasta"]) >= desde:
+			lista.append(paquete)
+	return lista
+
+
 func recibir_paquete(datos: Dictionary) -> void:
+	# Un paquete repetido que ya se aplicó no se guarda.
+	if int(datos.get("hasta", 0)) <= confirmado_rival:
+		return
 	_adelantados[int(datos.get("desde", 0))] = datos
 	# Aplica en orden todos los paquetes que ya encajan.
 	while _adelantados.has(confirmado_rival + 1):

@@ -204,14 +204,16 @@ static func linea(ci: CanvasItem, a: Vector2, b: Vector2, color: Color, grosor: 
 		ci.draw_rect(Rect2(celda - Vector2(grosor - 1, grosor - 1) * P / 2.0, Vector2(P, P) * grosor), color)
 
 
-## Fuentes de píxel (Pixelify Sans, OFL): normal y negrita.
+## Fuente de píxel (Jersey 15, OFL): sus números no se confunden (5/S, 950/980).
+## Pixelify Sans queda de reserva para los símbolos que Jersey no tenga.
 static var _fuentes := {}
 
 
 static func fuente(peso: int = 700) -> Font:
 	if not _fuentes.has(peso):
 		var v := FontVariation.new()
-		v.base_font = load("res://assets/fuentes/PixelifySans.ttf")
-		v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): peso}
+		v.base_font = load("res://assets/fuentes/Jersey15.woff2")
+		v.fallbacks = [load("res://assets/fuentes/PixelifySans.ttf")]
+		v.variation_embolden = 0.2 if peso >= 700 else 0.0
 		_fuentes[peso] = v
 	return _fuentes[peso]

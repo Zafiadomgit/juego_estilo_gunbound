@@ -16,6 +16,9 @@ var _anillos: Array[Dictionary] = []
 ## Fogonazos en la boca del arma al disparar (aparte de la pose del campeón).
 var _fogonazos: Array[Dictionary] = []
 var _t: float = 0.0
+## Marcas de quemado que dejan las explosiones y se van apagando.
+var _marcas: Array[Dictionary] = []
+const DURA_MARCA := 6.0
 var _rng := RandomNumberGenerator.new()
 ## Cosméticos de cada jugador (v0.7.5), por id: {"rastro": "humo", "explosion": "veneno"}.
 var estilos: Array = [{}, {}]
@@ -48,6 +51,13 @@ func explosion(pos: Vector2, radio: float, tipo: String = "bala", estilo: String
 		radio = maxf(radio, 22.0)
 	var cols: Array = Cosmeticos.colores("explosion", estilo) if estilo != "" else []
 	_explosiones.append({"pos": pos, "radio": radio, "t": 0.0, "colores": cols})
+	_marcas.append({"pos": pos, "radio": radio, "t": 0.0})
+	# Cascotes grandes que saltan y caen (v0.8).
+	for i in int(radio * 0.18) + 3:
+		var a := _rng.randf_range(PI * 1.15, PI * 1.85)
+		_particulas.append({"pos": pos, "vel": Vector2(cos(a), sin(a)) * _rng.randf_range(220.0, 480.0),
+				"vida": _rng.randf_range(0.8, 1.4), "t": 0.0, "r": _rng.randf_range(4.0, 7.0), "cuadrado": true,
+				"color": [Paleta.ROCA, Paleta.ROCA_SOMBRA][_rng.randi() % 2]})
 	for i in int(radio * 0.6) + 8:
 		var a := _rng.randf_range(PI * 1.05, PI * 1.95)  # Sobre todo hacia arriba.
 		var v := _rng.randf_range(120.0, 380.0) * (radio / 46.0)
@@ -98,8 +108,8 @@ func fogonazo(pos: Vector2, direccion: Vector2, color: Color) -> void:
 				"color": color.lightened(0.3)})
 
 
-func texto(pos: Vector2, cadena: String, color: Color) -> void:
-	_textos.append({"pos": pos, "texto": cadena, "color": color, "t": 0.0})
+func texto(pos: Vector2, cadena: String, color: Color, tam: int = 30) -> void:
+	_textos.append({"pos": pos, "texto": cadena, "color": color, "t": 0.0, "tam": tam})
 
 
 func _process(delta: float) -> void:
@@ -115,6 +125,9 @@ func _process(delta: float) -> void:
 	for e in _estelas:
 		e["t"] += delta
 	_estelas = _estelas.filter(func(e: Dictionary) -> bool: return e["t"] < 0.45)
+	for m in _marcas:
+		m["t"] += delta
+	_marcas = _marcas.filter(func(m: Dictionary) -> bool: return m["t"] < DURA_MARCA)
 	for e in _explosiones:
 		e["t"] += delta
 	_explosiones = _explosiones.filter(func(e: Dictionary) -> bool: return e["t"] < 0.6)
@@ -140,6 +153,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	for m in _marcas:
+		# Arco oscuro en el fondo del cráter (la parte de arriba ya es aire).
+		var vivo: float = 1.0 - m["t"] / DURA_MARCA
+		draw_arc(m["pos"], m["radio"] * 0.96, PI * 0.1, PI * 0.9, 24, Color(0.08, 0.04, 0.03, 0.6 * vivo), 7.0, true)
+		draw_arc(m["pos"], m["radio"] * 0.9, PI * 0.25, PI * 0.75, 16, Color(Paleta.MAGMA, maxf(0.0, 1.0 - m["t"] / 1.5) * 0.8), 3.0, true)
 	for e in _estelas:
 		var k: float = 1.0 - e["t"] / 0.45
 		var r := (4.0 if e["especial"] else (10.0 if e["ulti"] else 6.0)) * k
@@ -190,7 +208,8 @@ func _draw() -> void:
 			var k: float = t["t"] / 1.4
 			var pos: Vector2 = t["pos"] + Vector2(0, -40.0 * k)
 			var alfa := 1.0 - maxf(0.0, k - 0.6) / 0.4
-			var tam := 30
+			# Aparece grande y se asienta (golpe).
+			var tam := int(int(t.get("tam", 30)) * (1.0 + maxf(0.0, 1.0 - t["t"] / 0.15) * 0.6))
 			var ancho := fuente.get_string_size(t["texto"], HORIZONTAL_ALIGNMENT_CENTER, -1, tam).x
 			draw_string_outline(fuente, pos - Vector2(ancho / 2.0, 0), t["texto"],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(Paleta.TINTA, alfa))

@@ -2,6 +2,7 @@
 
 Juego móvil original de artillería 2D por turnos para Android (Godot 4 + Supabase).
 
+- **v0.8.0, «El disparo»: cámara viva, impactos con peso y rastro del tiro anterior:** [`docs/v0.8.0.md`](docs/v0.8.0.md)
 - **v0.7.6, música y efectos CC0 de OpenGameArt (chiptunes RPG, cañonazos, impactos y ultis):** [`docs/v0.7.6.md`](docs/v0.7.6.md)
 - **v0.7.5, tienda de chispas, retos diarios y semanales, rastros, explosiones, títulos, marcos y emblemas en partida:** [`docs/v0.7.5.md`](docs/v0.7.5.md)
 - **v0.7.4, dificultad y ligas en píxel, IA normal más justa:** [`docs/v0.7.4.md`](docs/v0.7.4.md)

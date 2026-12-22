@@ -125,7 +125,7 @@ func _dibujar_mini(r: Rect2) -> void:
 	draw_rect(Rect2(placa.position, Vector2(placa.size.x, 3)), Color(color.lightened(0.2), 0.9))
 	var nombre := str(_datos.get("nombre", id)) if id != "" else Textos.t("ALEATORIO")
 	Estilo.texto(self, fuente, Vector2(placa.position.x, placa.end.y - 11), nombre, 22,
-			Estilo.TEXTO, placa.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			PixelUI.PERGAMINO_CLARO, placa.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _texto(pos: Vector2, cadena: String, tam: int, color: Color, ancho: float = -1.0,
@@ -211,7 +211,7 @@ func _dibujar_mapa(r: Rect2) -> void:
 	e.draw(get_canvas_item(), franja)
 	draw_rect(Rect2(franja.position, Vector2(franja.size.x, 3)), Color(_acento(), 0.8))
 	var nombre := Textos.nombre_mapa(_datos) if id != "" else Textos.t("ALEATORIO")
-	Estilo.texto(self, fuente, Vector2(franja.position.x, franja.end.y - 13), nombre, 26, Estilo.TEXTO,
+	Estilo.texto(self, fuente, Vector2(franja.position.x, franja.end.y - 13), nombre, 26, PixelUI.PERGAMINO_CLARO,
 			franja.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
